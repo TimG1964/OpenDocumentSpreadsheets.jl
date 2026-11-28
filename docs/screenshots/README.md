@@ -50,6 +50,10 @@ alike from one run to the next. The same run gives the same pictures byte for by
 | `cursor=A1`, `cursor=keep` | the cursor (default A1), or the one the example set |
 | `size=WxH` | the window's size in pixels (default 2400x1300) |
 
+The examples use DataFrames, a test dependency that the package's own environment doesn't have.
+Put an environment that has it on the load path, after the package's, for example
+`JULIA_LOAD_PATH="@;<an environment with DataFrames>;@stdlib"`.
+
 The Examples page's plot is made with CairoMakie, which the tests don't have, so its example is
 skipped unless `ODS_DOCS_MAKIE=true`. To make its picture, run the script in an environment that adds
 CairoMakie to the package's (a scratch project stacked on `JULIA_LOAD_PATH`) with that variable set:

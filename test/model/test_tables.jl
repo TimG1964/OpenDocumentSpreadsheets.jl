@@ -90,3 +90,22 @@ end
     @test readto(f, Tables.columntable).name[1] == "a"
     @test readto(f, "Table", "B:C", Tables.columntable) |> keys == (:id, :name)
 end
+
+# DataFrames, the most common sink and source (the docs' examples use it): to and from a file.
+import DataFrames
+@testset "DataFrames" begin
+    f = joinpath(DATA, "lo-tables.ods")
+    df = readto(f, "Table", DataFrames.DataFrame)
+    @test df isa DataFrames.DataFrame && DataFrames.nrow(df) == 4
+    @test names(df) == ["id", "name", "value", "day", "flag"]
+    @test df.id == [1, 2, 3, 4] && df.id isa Vector{Int64}
+    @test isequal(df.name, ["a", "b", missing, "d"])
+    @test isequal(DataFrames.DataFrame(readtable(f, "Table")), df)
+    @test names(readto(f, "Table", "B:C", DataFrames.DataFrame)) == ["id", "name"]
+
+    out = joinpath(mktempdir(), "df.ods")
+    writetable(out, "First" => df, "Second" => df[1:2, [:id, :day]])
+    @test isequal(readto(out, "First", DataFrames.DataFrame), df)
+    back = readto(out, "Second", DataFrames.DataFrame)
+    @test back.id == [1, 2] && back.day == Date(2024, 1, 1) .+ Day.(0:1)
+end

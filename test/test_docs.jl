@@ -38,7 +38,6 @@ end
     nblocks = 0
     for m in (OpenDocumentSpreadsheets, OpenDocumentSpreadsheets.Charts), n in names(m)
         for (k, b) in enumerate(_docstring_examples(m, n))
-            occursin("using DataFrames", b) && continue
             for f in readdir(dir)
                 f in ("logo.png", "chart.jpg") || rm(joinpath(dir, f); recursive = true)
             end

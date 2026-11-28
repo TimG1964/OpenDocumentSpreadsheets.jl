@@ -53,6 +53,8 @@ writetable("costs.ods", dt; sheetname = "Costs", overwrite = true)   # write it 
 ## Where to go next
 
 - [Getting started](tutorial/tutorial.md) walks through reading, writing and editing a file.
+- The [Cookbook](cookbook.md) answers common questions, such as how to freeze the header row, in a
+  few lines each.
 - [Supported features](features.md) lists what the package does.
 - The guide's sections cover data, formatting, layout, sheets, pictures and notes, and charts, each
   with pictures of the result in LibreOffice.

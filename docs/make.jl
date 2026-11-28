@@ -15,6 +15,7 @@ makedocs(
         "Supported features" => "features.md",
         "Getting started" => Any[
             "Tutorial" => "tutorial/tutorial.md",
+            "Cookbook" => "cookbook.md",
             "Creating and editing files" => "tutorial/creatingFiles.md",
             "Addressing cells and ranges" => "concepts/addressing.md",
             "Values and types" => "concepts/values.md",

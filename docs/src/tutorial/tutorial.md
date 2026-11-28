@@ -7,7 +7,7 @@ CurrentModule = OpenDocumentSpreadsheets
 This tutorial makes a small budget file, reads it, writes and formats a new file, then edits the
 budget. Run the examples in order, in one Julia session: each uses what the ones before it made. The
 files are written to the current directory (`pwd()`). Each step links to the page that covers it in
-full.
+full. For a quick answer to one question, see the [Cookbook](../cookbook.md).
 
 In these examples and throughout the guide, `xf` is an open file and `sh` is one of its sheets.
 
