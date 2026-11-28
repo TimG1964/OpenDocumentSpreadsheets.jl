@@ -261,15 +261,34 @@ end
 @testset "LibreOffice reads the converted files" begin
     if lo_ok(; what = "the conversion oracle")
         dir = mktempdir()
-        files = String[]
+        profile = lo_profile_url(joinpath(dir, "lo-profile"))
+        files = Pair{String,String}[]
         for src in vcat([joinpath(DATA, n) for n in ("lo-values.ods", "lo-values.fods", "lo-tables.ods", "lo-scenarios.fods", "lo-named-styles.ods")],
                         [joinpath(DATA, "charts", "lo-charts-own.ods"), joinpath(DATA, "charts", "lo-charts-flat-cf.fods"),
                          joinpath(DATA, "images", "lo-images-own.ods"), joinpath(DATA, "images", "lo-images-own.fods"),
                          joinpath(DATA, "links", "lo-links-own.fods"), _cv("lo-features.ods"), _cv("lo-features.fods"), _cv("collide.ods")])
-            push!(files, _quiet(() -> _other(src, mktempdir(dir))))
+            push!(files, src => _quiet(() -> _other(src, mktempdir(dir))))
         end
-        for f in files                           # one at a time: several have the same name
-            lo_convert(f, endswith(f, ".fods") ? "ods" : "fods"; outdir = dirname(f), profile = lo_profile_url(joinpath(dir, "lo-profile")))
+        for (src, f) in files                    # one at a time: several have the same name
+            # `lo-features` (Basic, a formula, a page background) was made by LibreOffice 26.8. An older one
+            # (CI's 26.2) may not load it at all: then its own file of the converted form is tried first,
+            # and if that fails too, the version is the cause, not the conversion.
+            if startswith(basename(src), "lo-features") && lo_version(SOFFICE) < LO_FIXTURE_VERSION
+                own = _cv("lo-features" * splitext(f)[2])
+                ok = try
+                    lo_convert(own, endswith(own, ".fods") ? "ods" : "fods"; outdir = mktempdir(dir), profile)
+                    true
+                catch e
+                    e isa ErrorException || rethrow()
+                    false
+                end
+                if !ok
+                    @info "LibreOffice $(lo_version(SOFFICE)) can't load LibreOffice $(LO_FIXTURE_VERSION)'s own $(basename(own)); its reading of the converted one is not checked"
+                    @test_skip false
+                    continue
+                end
+            end
+            lo_convert(f, endswith(f, ".fods") ? "ods" : "fods"; outdir = dirname(f), profile)
             l = joinpath(dirname(f), splitext(basename(f))[1] * (endswith(f, ".fods") ? ".ods" : ".fods"))
             a, b = openods(f), openods(l)
             @test O_CV.sheetnames(a) == O_CV.sheetnames(b)

@@ -190,8 +190,9 @@ function _write_merged(io::IO, docs::Vector{Pair{Symbol,String}}, rootattrs::Abs
         elseif tag == "office:automatic-styles"
             (ca === nothing && sa === nothing) && continue
             print(io, "<office:automatic-styles>")
-            foreach(((t, x),) -> out(renamed_def(t, x)), sstyles)
+            # content.xml's, then styles.xml's, as LibreOffice's flat files have them (F-096)
             foreach(((_, x),) -> out(x), cstyles)
+            foreach(((t, x),) -> out(renamed_def(t, x)), sstyles)
             print(io, "</office:automatic-styles>")
         elseif tag == "office:styles" || tag == "office:master-styles"
             x = something(find(s, tag), find(c, tag), Some(nothing)); x === nothing || out(sren(x))
