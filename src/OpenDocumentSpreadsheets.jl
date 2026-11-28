@@ -16,7 +16,7 @@ import XML
 import ZipArchives
 using Printf: @printf
 using SHA: sha1                       # protection keys (phase 5 step 9)
-using Base64: base64encode
+using Base64: base64encode, base64decode
 
 # The format-independent core, shared in future with XLSX.jl (D-001). OpenDocumentSpreadsheets uses it by
 # qualified name (`SheetCore.CellRef`), or through the names imported below.
@@ -98,6 +98,7 @@ include("write/collate.jl")
 include("write/autofilter.jl")
 include("write/sort.jl")
 include("write/save.jl")
+include("write/convert.jl")         # saving in the other container form (D-117)
 include("write/stream.jl")
 include("write/writetable.jl")
 include("write/fileforms.jl")      # the cell-level functions' file forms (Phase 5, R6)

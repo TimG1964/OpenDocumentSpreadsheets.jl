@@ -14,3 +14,5 @@ julia --project=bench bench/run.jl bench/results/<name>.tsv
 - **Output:** one TSV row per case, with fixture, case, both times, the ratio OpenDocumentSpreadsheets/XLSX.jl, and the allocations.
 
 The results over time are summarised in the workspace's `records/benchmarks.md`.
+
+`convert.jl` times saving a read file in the other container form (`.ods` → `.fods` and back, D-117) against saving it in its own form, with LibreOffice's `soffice --convert-to` of the same file for comparison when LibreOffice is installed: `julia --project=bench bench/convert.jl bench/results/<name>-convert.tsv`.

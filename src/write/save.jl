@@ -280,8 +280,12 @@ Write `ods` to `dest`, a file path or an `IO`.
 - The format follows the extension of a path: `.ods`, `.ots` (a template) or `.fods` (flat
   XML). Writing to an `IO` keeps the format the file was read in (`.ods` for a new one).
 - A file that was read is written by patching it: what OpenDocumentSpreadsheets does not edit is
-  kept exactly as it was. It can be written as a template or a document, but not converted
-  between zipped and flat XML yet.
+  kept exactly as it was. It can be written as a template or a document, and zipped or flat:
+  an `.ods` saved as `.fods` is one XML document, with its pictures and charts inside it, as
+  LibreOffice's *Save As* ▸ *Flat XML ODF Spreadsheet* writes it, and a `.fods` can be saved as
+  `.ods` again. Its links to files beside it still point at them. What a flat file has no place
+  for is left out, as LibreOffice leaves it out: the thumbnail, and a dialog, a toolbar, a
+  signature or a part another program added, which a warning names.
 - A new file is written in ODF 1.4, or 1.3 with `version="1.3"`.
 - `display_text=false` leaves out the display text (`text:p`) of the number, date, time and
   boolean cells that OpenDocumentSpreadsheets writes; readers recompute it from the value. Files are then
@@ -295,6 +299,7 @@ or `nothing` for an `IO`.
 ods = openods("budget.ods"; mode = "rw")
 ods["Income"]["D1"] = "Checked"
 writeods("budget-checked.ods", ods)      # a copy: budget.ods is unchanged
+writeods("budget.fods", ods)             # flat XML, to keep in version control
 
 writeods("template.ots", newods("Sheet1"); overwrite = true)   # a template
 ```
@@ -328,14 +333,15 @@ function writeods(dest::Union{AbstractString,IO}, xf::ODSFile; overwrite::Bool =
         end
     else
         wasflat = xf.container.format === :fods
-        wasflat == (fmt === :fods) ||
-            throw(ODSError("Can't write a file read as $(wasflat ? "flat XML (.fods)" : "a zipped package") as $(wasflat ? "a zipped package" : "flat XML (.fods)") yet."))
-        if fmt === :fods
+        # the file's own version, in both forms (D-094, D-117)
+        v = something(xf.version, DEFAULT_ODF_VERSION)
+        if wasflat != (fmt === :fods)
+            _write_converted(dest, xf, fmt, mt, v; display)
+        elseif fmt === :fods
             write_flat(dest, io -> _write_flat_patched(io, xf; display))
         else
             # the manifest gives content.xml's version, which the file keeps: LibreOffice refuses a
             # package whose two differ (F-067, D-094). A file without one (ODF 1.0/1.1) gets 1.4.
-            v = something(xf.version, DEFAULT_ODF_VERSION)
             write_package(dest, _patched_parts(xf; display); mediatype = mt, version = v, check_version = false)
         end
     end
@@ -345,6 +351,31 @@ function writeods(dest::Union{AbstractString,IO}, xf::ODSFile; overwrite::Bool =
         return abspath(dest)
     end
     return nothing
+end
+
+# A file that was read, saved in the other container form (D-117): the patched save in its own form,
+# converted. What the other form can't hold is dropped, as LibreOffice drops it; a warning names what
+# was the user's.
+function _write_converted(dest, xf::ODSFile, fmt::Symbol, mt::AbstractString, v::AbstractString; display::Bool = true)
+    if fmt === :fods
+        parts = _materialize(_patched_parts(xf; display))
+        lost = String[]
+        write_flat(dest, io -> append!(lost, _write_flat_from_parts(io, parts, mt, v)))
+        _warn_dropped(lost, "flat XML (.fods)")
+    else
+        buf = IOBuffer()
+        _write_chunked(o -> _write_flat_patched(o, xf; display), buf)
+        parts, lost = _parts_from_flat(String(take!(buf)), v)
+        write_package(dest, parts; mediatype = mt, version = v, check_version = false)
+        _warn_dropped(lost, "a zipped package")
+    end
+    return nothing
+end
+
+function _warn_dropped(lost, form)
+    isempty(lost) && return
+    shown = join(first(lost, 10), ", ") * (length(lost) > 10 ? " and $(length(lost) - 10) more" : "")
+    @warn "Saved as $form without what that form doesn't hold, as LibreOffice saves it: $shown. Save as the original form to keep them."
 end
 
 """

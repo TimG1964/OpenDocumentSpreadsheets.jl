@@ -215,6 +215,21 @@ function _append_parts!(w::ZipArchives.ZipWriter, parts, manifest::Union{String,
     ZipArchives.zip_commitfile(w)
 end
 
+# The parts as a package would hold them, without zipping them: `(name, bytes, media type)` for each
+# part written, in order (each made when its turn comes and kept as `_append_parts!` decides), `bytes`
+# `nothing` for a directory the manifest lists. For a conversion to a flat file (D-117).
+function _materialize(parts)
+    out = Tuple{String,Union{Nothing,Vector{UInt8}},String}[]
+    for p in parts
+        _kept(p) || continue
+        data = p.data === nothing ? nothing :
+               p.data isa Function ? (b = IOBuffer(); _write_chunked(p.data, b); take!(b)) :
+               p.data isa String ? Vector{UInt8}(codeunits(p.data)) : p.data
+        push!(out, (p.name, endswith(p.name, "/") ? nothing : data, p.mediatype))
+    end
+    return out
+end
+
 """
     write_package(dest, parts; mediatype = MEDIATYPE_ODS, version = "1.4")
 

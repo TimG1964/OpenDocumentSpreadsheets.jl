@@ -383,11 +383,13 @@ The file's extension says what is written:
 
 ```julia
 writeods("form.ots", readods("form.ods"))   # a template: LibreOffice opens each use as a new document
-writetable("sales.fods", sales; sheetname = "Sales", overwrite = true)   # flat XML: one file, no zip
+writeods("sales.fods", readods("sales.ods"); overwrite = true)   # flat XML: one file, no zip
 ```
 
-A flat file is easy to read and compare. A file read from a zipped `.ods` is saved as `.ods` or
-`.ots`, not yet as `.fods`. See [Saving and large files](saving.md).
+A flat file is easy to read and compare, so git can show what changed in it. It holds everything
+the `.ods` did, its pictures and charts included, as LibreOffice's Save As ▸ Flat XML ODF
+Spreadsheet writes it, and saves back to `.ods` the same way. See
+[Saving and large files](saving.md).
 
 ### How do I write a file too large to hold in memory?
 

@@ -271,7 +271,8 @@ end
     xf["S02-identical"]["C1"] = "mid"
     saveods(xf)
     @test readods(pf)["S02-identical"]["A1:E1"] == Any[7 7 "mid" 7 7]
-    @test_throws ODSError writeods(tmp("x.ods"), openods(pf; mode = "rw"))   # no flat → zip yet
+    zf = writeods(tmp("x.ods"), openods(pf; mode = "rw"))                    # flat → zipped (D-117)
+    @test readods(zf).container.format === :ods && readods(zf)["S02-identical"]["A1:E1"] == Any[7 7 "mid" 7 7]
     # as a template
     pt = writeods(tmp("t.ots"), openods(joinpath(DATA, "lo-tables.ods"); mode = "rw"))
     @test readods(pt).container.format === :ots
