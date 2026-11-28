@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Examples · OpenDocumentSpreadsheets.jl</title><meta name="title" content="Examples · OpenDocumentSpreadsheets.jl"/><meta property="og:title" content="Examples · OpenDocumentSpreadsheets.jl"/><meta property="twitter:title" content="Examples · OpenDocumentSpreadsheets.jl"/><meta name="description" content="Documentation for OpenDocumentSpreadsheets.jl."/><meta property="og:description" content="Documentation for OpenDocumentSpreadsheets.jl."/><meta property="twitter:description" content="Documentation for OpenDocumentSpreadsheets.jl."/><meta property="og:url" content="https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/dev/examples/"/><meta property="twitter:url" content="https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/dev/examples/"/><link rel="canonical" href="https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/dev/examples/"/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../">OpenDocumentSpreadsheets.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../">Home</a></li><li><a class="tocitem" href="../features/">Supported features</a></li><li><span class="tocitem">Getting started</span><ul><li><a class="tocitem" href="../tutorial/tutorial/">Tutorial</a></li><li><a class="tocitem" href="../tutorial/creatingFiles/">Creating and editing files</a></li><li><a class="tocitem" href="../concepts/addressing/">Addressing cells and ranges</a></li><li><a class="tocitem" href="../concepts/values/">Values and types</a></li></ul></li><li><span class="tocitem">Data</span><ul><li><a class="tocitem" href="../data/formulas/">Formulas</a></li><li><a class="tocitem" href="../data/namedRanges/">Named ranges</a></li><li><a class="tocitem" href="../data/tables/">Database ranges</a></li><li><a class="tocitem" href="../data/validity/">Validity</a></li><li><a class="tocitem" href="../data/autoFilter/">AutoFilter and sorting</a></li></ul></li><li><span class="tocitem">Formatting</span><ul><li><a class="tocitem" href="../formatting/cellFormatting/">Cell formats</a></li><li><a class="tocitem" href="../formatting/conditionalFormatting/">Conditional formats</a></li><li><a class="tocitem" href="../formatting/mergedCells/">Merged cells</a></li></ul></li><li><span class="tocitem">Layout and view</span><ul><li><a class="tocitem" href="../layout/widthAndHeight/">Column width and row height</a></li><li><a class="tocitem" href="../layout/insertDelete/">Inserting and deleting rows and columns</a></li><li><a class="tocitem" href="../layout/hideAndGroup/">Hiding and grouping</a></li><li><a class="tocitem" href="../layout/panesAndView/">Panes, the view and tab colours</a></li></ul></li><li><span class="tocitem">Sheets</span><ul><li><a class="tocitem" href="../sheets/sheets/">Managing sheets</a></li><li><a class="tocitem" href="../sheets/protection/">Protecting sheets</a></li><li><a class="tocitem" href="../sheets/printing/">Page setup and printing</a></li><li><a class="tocitem" href="../sheets/properties/">Document properties</a></li></ul></li><li><span class="tocitem">Pictures, notes and links</span><ul><li><a class="tocitem" href="../objects/pictures/">Pictures</a></li><li><a class="tocitem" href="../objects/notes/">Notes and comments</a></li><li><a class="tocitem" href="../objects/hyperlinks/">Hyperlinks</a></li></ul></li><li><span class="tocitem">Charts</span><ul><li><a class="tocitem" href="../charts/overview/">Overview</a></li><li><a class="tocitem" href="../charts/creating/">Creating charts</a></li><li><a class="tocitem" href="../charts/formatting/">Formatting charts</a></li><li><a class="tocitem" href="../charts/reading/">Reading charts</a></li><li><a class="tocitem" href="../charts/sparklines/">Sparklines</a></li></ul></li><li><a class="tocitem" href="../saving/">Saving and large files</a></li><li class="is-active"><a class="tocitem" href>Examples</a><ul class="internal"><li><a class="tocitem" href="#Summarising-data-with-formulas"><span>Summarising data with formulas</span></a></li><li><a class="tocitem" href="#Formatting-a-table"><span>Formatting a table</span></a></li><li><a class="tocitem" href="#A-form-to-fill-in"><span>A form to fill in</span></a></li><li><a class="tocitem" href="#Data-bars-in-several-colours"><span>Data bars in several colours</span></a></li><li><a class="tocitem" href="#A-plot-as-a-picture"><span>A plot as a picture</span></a></li><li><a class="tocitem" href="#A-chart-LibreOffice-draws"><span>A chart LibreOffice draws</span></a></li><li><a class="tocitem" href="#A-diverging-stacked-bar-chart"><span>A diverging stacked bar chart</span></a></li><li><a class="tocitem" href="#Not-available"><span>Not available</span></a></li></ul></li><li><a class="tocitem" href="../xlsx/">Coming from XLSX.jl</a></li><li><span class="tocitem">API reference</span><ul><li><a class="tocitem" href="../api/">Files, cells and tables</a></li><li><a class="tocitem" href="../api-formatting/">Formatting</a></li><li><a class="tocitem" href="../api-sheets/">Sheets and settings</a></li><li><a class="tocitem" href="../api-objects/">Links, notes and objects</a></li><li><a class="tocitem" href="../api-charts/">Charts</a></li><li><a class="tocitem" href="../api-charts-all/">Charts: every function</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li class="is-active"><a href>Examples</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Examples</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/TimG1964/OpenDocumentSpreadsheets.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/blob/master/docs/src/examples.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Examples"><a class="docs-heading-anchor" href="#Examples">Examples</a><a id="Examples-1"></a><a class="docs-heading-anchor-permalink" href="#Examples" title="Permalink"></a></h1><p>Seven complete tasks, each done the way LibreOffice Calc would do it: named ranges and array formulas for a summary, cell styles and conditional formats for a table, a protected template for a form, data bars, a picture, and two charts that LibreOffice draws from the cells.</p><h2 id="Summarising-data-with-formulas"><a class="docs-heading-anchor" href="#Summarising-data-with-formulas">Summarising data with formulas</a><a id="Summarising-data-with-formulas-1"></a><a class="docs-heading-anchor-permalink" href="#Summarising-data-with-formulas" title="Permalink"></a></h2><p>A table of plant measurements is summarised by species and year with formulas, so that the summary changes when the measurements do. The data are made here, by a fixed rule, so the example gives the same result every time.</p><pre><code class="language-julia hljs">using OpenDocumentSpreadsheets
+
+species = repeat([&quot;setosa&quot;, &quot;versicolor&quot;, &quot;virginica&quot;]; inner = 8)
+k = repeat(0:7, 3)                                   # the plant&#39;s number within its species
+base = Dict(&quot;setosa&quot; =&gt; (5.0, 3.4, 1.5, 0.2), &quot;versicolor&quot; =&gt; (5.9, 2.8, 4.3, 1.3),
+            &quot;virginica&quot; =&gt; (6.6, 3.0, 5.5, 2.0))
+measure(j) = [round(base[s][j] + 0.1 * ((3i + j) % 5 - 2); digits = 1) for (s, i) in zip(species, k)]
+year = [1993 + i % 3 for i in k]
+
+xf = newods(&quot;Plants&quot;)
+sh = xf[&quot;Plants&quot;]
+writetable!(sh, [species, measure(1), measure(2), measure(3), measure(4), year],
+            [&quot;Species&quot;, &quot;Sepal length&quot;, &quot;Sepal width&quot;, &quot;Petal length&quot;, &quot;Petal width&quot;, &quot;Year&quot;];
+            as_table = true, table_name = &quot;Measurements&quot;)
+addDefinedName(xf, &quot;Species&quot;, &quot;Plants.\$A\$2:\$A\$25&quot;)
+addDefinedName(xf, &quot;Year&quot;, &quot;Plants.\$F\$2:\$F\$25&quot;)</code></pre><p><code>as_table = true</code> makes the table a database range, so that LibreOffice&#39;s Data ▸ Sort and AutoFilter work on it. The two names (Sheet ▸ Named Ranges and Expressions) make the formulas below easier to read.</p><p>The summary uses ordinary formulas and <strong>array formulas</strong>: one formula over a range, whose results fill the range, as LibreOffice&#39;s Ctrl+Shift+Enter enters it. An array formula&#39;s range is fixed, so it is given the size of its results: three species, three years.</p><pre><code class="language-julia hljs">sh[&quot;H1&quot;] = &quot;Size&quot;
+setFormula(sh, &quot;H2:H25&quot;; val = &quot;=B2:B25+C2:C25+D2:D25+E2:E25&quot;, array = true)
+
+sh[&quot;J1&quot;] = &quot;Averages by species&quot;
+sh[&quot;J2:N2&quot;] = [&quot;Species&quot; &quot;Sepal length&quot; &quot;Sepal width&quot; &quot;Petal length&quot; &quot;Petal width&quot;]
+setFormula(sh, &quot;J3:J5&quot;; val = &quot;=UNIQUE(Species)&quot;, array = true)
+for (col, m) in zip(&#39;K&#39;:&#39;N&#39;, &#39;B&#39;:&#39;E&#39;), r in 3:5
+    setFormula(sh, &quot;$col$r&quot;; val = &quot;=AVERAGEIFS($(m)\$2:$(m)\$25,Species,\$J$r)&quot;)
+end
+
+sh[&quot;J7&quot;] = &quot;Plants by species and year&quot;
+setFormula(sh, &quot;K8:M8&quot;; val = &quot;=TRANSPOSE(SORT(UNIQUE(Year)))&quot;, array = true)
+setFormula(sh, &quot;J9:J11&quot;; val = &quot;=J3:J5&quot;, array = true)
+for (col, r) in Iterators.product(&#39;K&#39;:&#39;M&#39;, 9:11)
+    setFormula(sh, &quot;$col$r&quot;; val = &quot;=COUNTIFS(Species,\$J$r,Year,$(col)\$8)&quot;)
+end
+
+sh[&quot;P2&quot;] = &quot;Petal length of&quot;
+sh[&quot;P3&quot;] = &quot;versicolor&quot;
+setFormula(sh, &quot;P4&quot;; val = &quot;=VLOOKUP(P3,J3:N5,4,0)&quot;)
+
+sh[&quot;J13&quot;] = &quot;Virginica, longest petals first&quot;
+setFormula(sh, &quot;J14:M21&quot;; val = &quot;=SORT(FILTER(A2:D25,A2:A25=\&quot;virginica\&quot;),4,-1)&quot;, array = true)
+
+setFont(sh, &quot;H1,J1,J7,P2,J13&quot;; bold = true)
+setFormat(sh, &quot;K3:N5,P4&quot;; format = &quot;0.00&quot;)
+setColumnWidth(sh, &quot;A:P&quot;; width = 12)</code></pre><p>Each array formula&#39;s cells show the formula in braces, as LibreOffice&#39;s formula bar does:</p><!-- shot: examples_formulas cells=16x22 cursor=J15 bar zoom=80 --><p><img src="../images/examples_formulas.png" alt="The plant measurements in columns A to F, with each plant&#39;s size beside them in column H, a table of averages by species, a count of plants by species and year, a looked-up petal length and the virginica rows sorted by petal length; the formula bar shows the array formula {=SORT(FILTER(A2:D25,A2:A25=&quot;virginica&quot;),4,-1)}"/></p><ul><li><code>UNIQUE</code>, <code>SORT</code>, <code>FILTER</code> and <code>TRANSPOSE</code> give all their results only in an array formula; in an ordinary one, LibreOffice shows the first.</li><li><code>J9:J11</code> repeats the species with an array formula of its own, <code>=J3:J5</code>.</li><li>The formulas have no values until LibreOffice opens the file and calculates them.</li></ul><h2 id="Formatting-a-table"><a class="docs-heading-anchor" href="#Formatting-a-table">Formatting a table</a><a id="Formatting-a-table-1"></a><a class="docs-heading-anchor-permalink" href="#Formatting-a-table" title="Permalink"></a></h2><p>A table of mixed values, written as it comes:</p><pre><code class="language-julia hljs">using OpenDocumentSpreadsheets, Dates
+
+xf = newods(&quot;Sheet1&quot;)
+sh = xf[&quot;Sheet1&quot;]
+names = [&quot;Integers&quot;, &quot;Strings&quot;, &quot;Floats&quot;, &quot;Booleans&quot;, &quot;Dates&quot;, &quot;Times&quot;, &quot;DateTimes&quot;,
+         &quot;AbstractStrings&quot;, &quot;Rational&quot;, &quot;Irrationals&quot;, &quot;MixedStringNothingMissing&quot;]
+data = Any[[1, 2, missing, UInt8(4)],
+           [&quot;Hey&quot;, &quot;You&quot;, &quot;Out&quot;, &quot;There&quot;],
+           [101.5, 102.5, missing, 104.5],
+           [true, false, missing, true],
+           [Date(2018, 2, 1), Date(2018, 3, 1), Date(2018, 5, 20), Date(2018, 6, 2)],
+           [Time(19, 10), Time(19, 20), Time(19, 30), Time(0, 0)],
+           [DateTime(2018, 5, 20, 19, 10), DateTime(2018, 5, 20, 19, 20),
+            DateTime(2018, 5, 20, 19, 30), DateTime(2018, 5, 20, 19, 40)],
+           SubString.([&quot;Hey&quot;, &quot;You&quot;, &quot;Out&quot;, &quot;There&quot;], 1, 2),
+           [1 // 2, 1 // 3, missing, 22 // 3],
+           [pi, sqrt(2), missing, sqrt(5)],
+           [nothing, &quot;middle&quot;, missing, &quot;rotated&quot;]]
+writetable!(sh, data, names; anchor_cell = &quot;B2&quot;)
+writeods(&quot;table_plain.ods&quot;, xf)</code></pre><!-- shot: examples_table_plain file=table_plain.ods cells=13x7 --><p><img src="../images/examples_table_plain.png" alt="The table as written: eleven columns of numbers, text, booleans, dates, times and fractions under their names in row 2, with no formatting and some cells empty"/></p><p>The same table formatted. The header and the body each get a <strong>cell style</strong> of their own (the Styles deck lists them), so changing a style later changes every cell that uses it. A few cells then get formatting of their own.</p><pre><code class="language-julia hljs">addCellStyle(xf, &quot;Table header&quot;; font = (bold = true, color = &quot;FFFFFF&quot;),
+             fill = (pattern = &quot;solid&quot;, fgColor = &quot;444444&quot;),
+             alignment = (horizontal = &quot;center&quot;, vertical = &quot;center&quot;, wrapText = true),
+             border = (bottom = [&quot;style&quot; =&gt; &quot;medium&quot;, &quot;color&quot; =&gt; &quot;000000&quot;],))
+addCellStyle(xf, &quot;Table body&quot;; font = (color = &quot;444444&quot;,),
+             border = (top = [&quot;style&quot; =&gt; &quot;hair&quot;, &quot;color&quot; =&gt; &quot;000000&quot;], bottom = [&quot;style&quot; =&gt; &quot;hair&quot;, &quot;color&quot; =&gt; &quot;000000&quot;],
+                       left = [&quot;style&quot; =&gt; &quot;thin&quot;, &quot;color&quot; =&gt; &quot;000000&quot;], right = [&quot;style&quot; =&gt; &quot;thin&quot;, &quot;color&quot; =&gt; &quot;000000&quot;]))
+setCellStyle(sh, &quot;B2:L2&quot;, &quot;Table header&quot;)
+setCellStyle(sh, &quot;B3:L6&quot;, &quot;Table body&quot;)
+setBorder(sh, &quot;B6:L6&quot;; top = [&quot;style&quot; =&gt; &quot;double&quot;, &quot;color&quot; =&gt; &quot;000000&quot;])
+setBorder(sh, &quot;B2:L6&quot;; outside = [&quot;style&quot; =&gt; &quot;thick&quot;, &quot;color&quot; =&gt; &quot;000000&quot;])
+
+setFont(sh, &quot;C3&quot;; name = &quot;Liberation Serif&quot;)
+setFont(sh, &quot;C6&quot;; name = &quot;Liberation Mono&quot;, color = &quot;2F75B5&quot;)
+setAlignment(sh, &quot;C4&quot;; indent = 2)
+setAlignment(sh, &quot;F4&quot;; vertical = &quot;top&quot;)
+setAlignment(sh, &quot;G3:G6&quot;; horizontal = &quot;center&quot;)
+setAlignment(sh, &quot;H3:H6&quot;; shrink = true)
+setAlignment(sh, &quot;I4,I6&quot;; horizontal = &quot;right&quot;)
+setAlignment(sh, &quot;L4&quot;; horizontal = &quot;center&quot;, vertical = &quot;center&quot;)
+setAlignment(sh, &quot;L6&quot;; horizontal = &quot;center&quot;, rotation = 90, wrapText = true)
+setRowHeight(sh, 4; height = 50)
+setColumnWidth(sh, &quot;I&quot;; width = 20.5)
+
+setFormat(sh, &quot;J3&quot;; format = &quot;Percentage&quot;)
+setFormat(sh, &quot;J4&quot;; format = &quot;Currency&quot;)
+setFormat(sh, &quot;J6&quot;; format = &quot;Number&quot;)
+setFormat(sh, &quot;K3&quot;; format = &quot;0.0&quot;)
+setFormat(sh, &quot;K4&quot;; format = &quot;0.000&quot;)
+setFormat(sh, &quot;K6&quot;; format = &quot;0.0000&quot;)</code></pre><p>The cells picked out by their values get <strong>conditional formats</strong>, which LibreOffice applies again whenever the values change. The formats are cell styles: LibreOffice&#39;s built-in <em>Good</em> and <em>Bad</em>, and one made here for empty cells, with a grey fill and both diagonals.</p><pre><code class="language-julia hljs">addCellStyle(xf, &quot;Blank&quot;; fill = (pattern = &quot;solid&quot;, fgColor = &quot;BFBFBF&quot;),
+             border = (diagonal = [&quot;style&quot; =&gt; &quot;thin&quot;, &quot;color&quot; =&gt; &quot;000000&quot;, &quot;direction&quot; =&gt; &quot;both&quot;],))
+setConditionalFormat(sh, &quot;B3:L6&quot;, :containsBlanks; style = &quot;Blank&quot;)
+setConditionalFormat(sh, &quot;E3:E6&quot;, :cellIs; operator = &quot;equal&quot;, value = &quot;TRUE&quot;,
+                     font = [&quot;color&quot; =&gt; &quot;548235&quot;, &quot;bold&quot; =&gt; &quot;true&quot;])
+setConditionalFormat(sh, &quot;E3:E6&quot;, :cellIs; operator = &quot;equal&quot;, value = &quot;FALSE&quot;,
+                     font = [&quot;color&quot; =&gt; &quot;C00000&quot;, &quot;bold&quot; =&gt; &quot;true&quot;])
+for col in (&quot;D&quot;, &quot;J&quot;, &quot;K&quot;)
+    setConditionalFormat(sh, &quot;$(col)3:$(col)6&quot;, :top10; operator = &quot;topN&quot;, value = &quot;1&quot;, style = &quot;Good&quot;)
+    setConditionalFormat(sh, &quot;$(col)3:$(col)6&quot;, :top10; operator = &quot;bottomN&quot;, value = &quot;1&quot;, style = &quot;Bad&quot;)
+end
+writeods(&quot;table_formatted.ods&quot;, xf)</code></pre><!-- shot: examples_table_styled file=table_formatted.ods cells=13x7 --><p><img src="../images/examples_table_styled.png" alt="The same table formatted: a dark header row with white bold text, thin and hair borders and a thick border round it, wrapped and rotated text, number formats, empty cells grey with crossed diagonals, TRUE in bold green and FALSE in bold red, and each of three numeric columns&#39; largest value on light green and smallest on light red"/></p><ul><li><strong>Fonts:</strong> Liberation Serif and Liberation Mono come with LibreOffice, so the table looks the same on any computer that has it.</li><li><strong>Fills</strong> are solid colours: ODF cells have no fill patterns.</li><li><strong>Number formats:</strong> <code>&quot;Percentage&quot;</code>, <code>&quot;Currency&quot;</code> and <code>&quot;Number&quot;</code> are named formats; the others are format codes, as Format ▸ Cells ▸ Numbers takes them.</li></ul><h2 id="A-form-to-fill-in"><a class="docs-heading-anchor" href="#A-form-to-fill-in">A form to fill in</a><a id="A-form-to-fill-in-1"></a><a class="docs-heading-anchor-permalink" href="#A-form-to-fill-in" title="Permalink"></a></h2><p>A form, saved as a <strong>template</strong> (<code>.ots</code>): LibreOffice opens each use of it as a new, untitled document, so the template itself stays blank. Its cells are formatted with four cell styles, its entry boxes are the only cells that can be changed, and two of them accept only a date or a list.</p><pre><code class="language-julia hljs">using OpenDocumentSpreadsheets
+
+xf = newods(&quot;Entry&quot;)
+s = xf[&quot;Entry&quot;]
+addCellStyle(xf, &quot;Form&quot;; fill = (pattern = &quot;solid&quot;, fgColor = &quot;D9D9D9&quot;))
+addCellStyle(xf, &quot;Form title&quot;; parent = &quot;Form&quot;, font = (size = 18, bold = true))
+addCellStyle(xf, &quot;Form section&quot;; parent = &quot;Form&quot;, font = (size = 14, bold = true))
+addCellStyle(xf, &quot;Form box&quot;; fill = (pattern = &quot;solid&quot;, fgColor = &quot;FFFFFF&quot;),
+             border = (allsides = [&quot;style&quot; =&gt; &quot;thin&quot;, &quot;color&quot; =&gt; &quot;000000&quot;],),
+             alignment = (vertical = &quot;top&quot;, wrapText = true))
+setCellStyle(s, &quot;A1:K40&quot;, &quot;Form&quot;)
+
+s[&quot;B2&quot;] = &quot;Catalogue Entry Form&quot;
+s[&quot;B5&quot;] = &quot;User Data&quot;
+s[[7, 9, 11, 14, 16], 2] = [&quot;Recipient ID&quot;, &quot;Recipient Name&quot;, &quot;Address&quot;, &quot;Town&quot;, &quot;Postcode&quot;]
+s[[18, 20], 2] = [&quot;Ward&quot;, &quot;Region&quot;]
+s[[18, 20], 8] = [&quot;Local Authority&quot;, &quot;Constituency&quot;]
+s[&quot;B22:J22&quot;] = [&quot;Grant ID&quot; &quot;&quot; &quot;Grant Date&quot; &quot;&quot; &quot;Grant Amount&quot; &quot;&quot; &quot;Grant Title&quot; &quot;&quot; &quot;Distributor&quot;]
+s[&quot;B29&quot;] = &quot;Summary&quot;
+s[[31, 33, 35], 2] = [&quot;Summary Name&quot;, &quot;Headline&quot;, &quot;Description&quot;]
+s[31, 8] = &quot;Use for Comms&quot;
+
+setCellStyle(s, &quot;B2&quot;, &quot;Form title&quot;)
+setCellStyle(s, &quot;B5,B29&quot;, &quot;Form section&quot;)
+setCellStyle(s, &quot;D7,D9:H9,D11:G13,D14,D16,D18,D20,J18,J20,B23:J27,D31:F31,J31,D33:J33,D35:J39&quot;, &quot;Form box&quot;)
+mergeCells(s, &quot;D9:H9,D11:G11,D12:G12,D13:G13,D31:F31,D33:J33,D35:J39&quot;)
+
+setColumnWidth(s, 1:2:11; width = 1.3)
+setColumnWidth(s, 2:2:10; width = 18)
+setRowHeight(s, [3, 4, 6, 8, 10, 15, 17, 19, 21, 28, 30, 32, 34]; height = 5.5)
+setRowHeight(s, [5, 29]; height = 18)
+setRowHeight(s, 2; height = 23)
+
+addDataValidation(s, &quot;D23:D27&quot;; type = :date, operator = :greaterThan, formula1 = &quot;2020-01-01&quot;,
+                  error = &quot;A date after 2020&quot;)
+addDataValidation(s, &quot;J31&quot;; type = :list, values = [&quot;Yes&quot;, &quot;No&quot;])
+setCellProtection(s, &quot;D7,D9,D11:D13,D14,D16,D18,D20,J18,J20,B23:J27,D31,J31,D33,D35&quot;; locked = false)
+protectSheet(s)
+writeods(&quot;catalogue.ots&quot;, xf)</code></pre><!-- shot: examples_form file=catalogue.ots cells=11x27 zoom=90 --><p><img src="../images/examples_form.png" alt="The top of the form: its title, then the User Data section, with labelled white entry boxes on a grey background, some merged across several columns, and a grid of white boxes under the Grant ID, Grant Date, Grant Amount, Grant Title and Distributor headings"/></p><ul><li><strong>Lists of cells and lines:</strong> <code>&quot;D9:H9,D11:G11&quot;</code> names several ranges at once, and <code>s[[7, 9, 11], 2] = …</code> and <code>1:2:11</code> several rows or columns.</li><li><strong>Protection:</strong> Tools ▸ Protect Sheet is on with no password, so only the unlocked boxes take input; Tools ▸ Protect Sheet again turns it off.</li><li><strong>Validity:</strong> the grant dates must be after 2020, and <em>Use for Comms</em> has a Yes/No drop-down.</li></ul><h2 id="Data-bars-in-several-colours"><a class="docs-heading-anchor" href="#Data-bars-in-several-colours">Data bars in several colours</a><a id="Data-bars-in-several-colours-1"></a><a class="docs-heading-anchor-permalink" href="#Data-bars-in-several-colours" title="Permalink"></a></h2><p>A data bar&#39;s length shows its cell&#39;s value; its colour is one for the whole range. Three ways to show more, side by side:</p><pre><code class="language-julia hljs">using OpenDocumentSpreadsheets
+
+xf = newods(&quot;Bars&quot;)
+s = xf[&quot;Bars&quot;]
+s[&quot;A1:D1&quot;] = [&quot;Value&quot; &quot;Data bar&quot; &quot;Banded&quot; &quot;Gain or loss&quot;]
+v = [0.08, 0.15, 0.27, 0.33, 0.48, 0.52, 0.64, 0.71, 0.86, 0.97]
+s[&quot;A2:A11&quot;] = v
+s[&quot;B2:B11&quot;] = v
+s[&quot;C2:C11&quot;] = v
+s[&quot;D2:D11&quot;] = round.(v .- 0.45; digits = 2)
+
+setConditionalFormat(s, &quot;B2:B11&quot;, :dataBar; showVal = &quot;false&quot;)
+OpenDocumentSpreadsheets.setColoredDataBars(s, &quot;C2:C11&quot;; breaks = [0.2, 0.4, 0.6, 0.8],
+    colors = [&quot;red&quot;, &quot;orange&quot;, &quot;gold&quot;, &quot;yellowgreen&quot;, &quot;green&quot;], min_type = &quot;num&quot;, min_val = &quot;0&quot;,
+    max_type = &quot;num&quot;, max_val = &quot;1&quot;, showVal = &quot;false&quot;)
+setConditionalFormat(s, &quot;D2:D11&quot;, :dataBar; gradient = &quot;false&quot;, fill_col = &quot;2E7D32&quot;,
+                     neg_fill_col = &quot;C62828&quot;, axis_pos = &quot;middle&quot;, axis_col = &quot;000000&quot;,
+                     minLength = 0, maxLength = 100)
+setColumnWidth(s, &quot;A:D&quot;; width = 14)</code></pre><!-- shot: examples_databars cells=5x12 --><p><img src="../images/examples_databars.png" alt="Ten values from 0.08 to 0.97: in column B as blue data bars of one colour; in column C as solid bars coloured by value from red through orange, gold and yellow-green to green; and in column D, the values less 0.45, as green bars to the right of a black middle line for gains and red bars to its left for losses"/></p><ul><li><strong>Column B</strong> is LibreOffice&#39;s data bar (Format ▸ Conditional ▸ Data Bar), here without the values.</li><li><strong>Column C</strong> is split into bands of value by <code>setColoredDataBars</code>, each with a solid bar of its colour on a shared scale from 0 to 1. The bands are those of the values when it is called: if a value changes later, its bar&#39;s length follows but its colour doesn&#39;t. It needs values, so cells whose formulas LibreOffice hasn&#39;t yet calculated can&#39;t be banded. It is public but not exported.</li><li><strong>Column D</strong> uses a data bar&#39;s own options: a solid colour for gains and another for losses, an axis in the middle of the cell, and bars from 0 to 100% of its width. These follow the values as they change.</li></ul><h2 id="A-plot-as-a-picture"><a class="docs-heading-anchor" href="#A-plot-as-a-picture">A plot as a picture</a><a id="A-plot-as-a-picture-1"></a><a class="docs-heading-anchor-permalink" href="#A-plot-as-a-picture" title="Permalink"></a></h2><p>A plot made in Julia from a sheet&#39;s data, added to the sheet as a picture. First the data:</p><pre><code class="language-julia hljs">using OpenDocumentSpreadsheets
+
+xf = newods(&quot;Sales&quot;)
+sh = xf[&quot;Sales&quot;]
+sh[&quot;A1:B1&quot;] = [&quot;Month&quot; &quot;Sales&quot;]
+sh[&quot;A2:A7&quot;] = [&quot;Jan&quot;; &quot;Feb&quot;; &quot;Mar&quot;; &quot;Apr&quot;; &quot;May&quot;; &quot;Jun&quot;;;]
+sh[&quot;B2:B7&quot;] = [120; 135; 128; 160; 172; 190;;]
+writeods(&quot;sales.ods&quot;, xf)</code></pre><p>Then the plot, made with <a href="https://docs.makie.org/">CairoMakie</a> (installed with <code>Pkg.add</code>), written to an <code>IOBuffer</code> as a PNG and placed over D2:H12:</p><pre><code class="language-julia hljs">using CairoMakie, OpenDocumentSpreadsheets
+
+xf = openods(&quot;sales.ods&quot;; mode = &quot;rw&quot;)
+sh = xf[&quot;Sales&quot;]
+months = string.(vec(sh[&quot;A2:A7&quot;]))
+sales = Float64.(vec(sh[&quot;B2:B7&quot;]))
+
+fig = Figure(size = (600, 360))
+ax = Axis(fig[1, 1]; xticks = (1:6, months), ylabel = &quot;Sales&quot;)
+barplot!(ax, 1:6, sales)
+io = IOBuffer()
+show(io, MIME(&quot;image/png&quot;), fig)
+
+addImage(sh, &quot;D2:H12&quot;, io; alt = &quot;Sales by month, a bar chart&quot;)
+writeods(&quot;sales_plot.ods&quot;, xf)</code></pre><!-- shot: examples_plot file=sales_plot.ods cells=9x13 --><p><img src="../images/examples_plot.png" alt="The sales table in columns A and B, with a bar chart of the six months&#39; sales, drawn by CairoMakie, placed beside it as a picture"/></p><p>The picture is anchored to the cells and resizes with them. It doesn&#39;t change when the data do.</p><h2 id="A-chart-LibreOffice-draws"><a class="docs-heading-anchor" href="#A-chart-LibreOffice-draws">A chart LibreOffice draws</a><a id="A-chart-LibreOffice-draws-1"></a><a class="docs-heading-anchor-permalink" href="#A-chart-LibreOffice-draws" title="Permalink"></a></h2><p>The same data as a chart that LibreOffice draws from the cells, so it follows the data when they change and can be edited in LibreOffice like any chart made there. <code>data</code> gives the whole range, as LibreOffice&#39;s chart wizard takes it, with the first row and column as labels:</p><pre><code class="language-julia hljs">using OpenDocumentSpreadsheets, OpenDocumentSpreadsheets.Charts
+
+xf = openods(&quot;sales.ods&quot;; mode = &quot;rw&quot;)
+sh = xf[&quot;Sales&quot;]
+addChart(sh, :column; anchor = &quot;D2:H12&quot;, data = &quot;A1:B7&quot;, firstRowLabels = true, firstColumnLabels = true)
+writeods(&quot;sales_chart.ods&quot;, xf)</code></pre><!-- shot: examples_chart file=sales_chart.ods cells=9x13 --><p><img src="../images/examples_chart.png" alt="The sales table in columns A and B, with a LibreOffice column chart of the six months&#39; sales beside it, in LibreOffice&#39;s default look"/></p><h2 id="A-diverging-stacked-bar-chart"><a class="docs-heading-anchor" href="#A-diverging-stacked-bar-chart">A diverging stacked bar chart</a><a id="A-diverging-stacked-bar-chart-1"></a><a class="docs-heading-anchor-permalink" href="#A-diverging-stacked-bar-chart" title="Permalink"></a></h2><p>Survey answers on a five-point scale, from <em>strongly disagree</em> to <em>strongly agree</em>, are often shown as a diverging stacked bar chart. Each question gets one bar, the disagreeing answers run left of a central line, the agreeing ones right, and the neutral ones straddle it. Here it is built from the raw counts, with the proportions calculated by formulas, so editing the counts or sorting the table in LibreOffice changes the chart.</p><h3 id="The-counts"><a class="docs-heading-anchor" href="#The-counts">The counts</a><a id="The-counts-1"></a><a class="docs-heading-anchor-permalink" href="#The-counts" title="Permalink"></a></h3><p>Six questions, with the number of answers at each level. Not every respondent answered every question, so the totals differ. The counts are a database range, so Data ▸ Sort sorts them.</p><pre><code class="language-julia hljs">using OpenDocumentSpreadsheets, OpenDocumentSpreadsheets.Charts
+
+questions = [&quot;The course objectives were clear&quot;,
+             &quot;The pace of the course was about right&quot;,
+             &quot;The course materials were useful&quot;,
+             &quot;The assessments were fair&quot;,
+             &quot;I would recommend this course to others&quot;,
+             &quot;The venue was comfortable&quot;]
+levels = [&quot;Strongly disagree&quot;, &quot;Disagree&quot;, &quot;Neutral&quot;, &quot;Agree&quot;, &quot;Strongly agree&quot;]
+counts = [2  5  8 20 15
+          4 10 12 15  7
+          1  3  6 22 18
+          6 12  9 12  6
+          3  6  9 18 14
+          9 12  9  8  4]
+n = length(questions)
+last = n + 1
+
+xf = newods(&quot;Survey&quot;)
+s = xf[&quot;Survey&quot;]
+writetable!(s, [questions, collect.(eachcol(counts))...], [&quot;Question&quot;; levels];
+            as_table = true, table_name = &quot;Answers&quot;)</code></pre><h3 id="The-proportions"><a class="docs-heading-anchor" href="#The-proportions">The proportions</a><a id="The-proportions-1"></a><a class="docs-heading-anchor-permalink" href="#The-proportions" title="Permalink"></a></h3><p>Each count is divided by its question&#39;s total. To make the bars diverge, the disagreeing proportions are made negative, and the neutral one is split into two halves, one negative and one positive, so that it straddles zero. LibreOffice stacks the negative values outwards from zero in series order, so the neutral half comes first, then <em>disagree</em>, then <em>strongly disagree</em>.</p><p>Each column of proportions is one array formula over the six questions, and a column of zeros follows for the legend (below):</p><pre><code class="language-julia hljs">headers = [&quot;Neutral (left half)&quot;, &quot;Disagree&quot;, &quot;Strongly disagree&quot;,
+           &quot;Neutral (right half)&quot;, &quot;Agree&quot;, &quot;Strongly agree&quot;, &quot;Key&quot;]
+s[&quot;H1:N1&quot;] = permutedims(headers)
+
+total = &quot;(B2:B$last+C2:C$last+D2:D$last+E2:E$last+F2:F$last)&quot;
+setFormula(s, &quot;H2:H$last&quot;; val = &quot;=-D2:D$last/2/$total&quot;, array = true)   # neutral, left half
+setFormula(s, &quot;I2:I$last&quot;; val = &quot;=-C2:C$last/$total&quot;, array = true)     # disagree
+setFormula(s, &quot;J2:J$last&quot;; val = &quot;=-B2:B$last/$total&quot;, array = true)     # strongly disagree
+setFormula(s, &quot;K2:K$last&quot;; val = &quot;=D2:D$last/2/$total&quot;, array = true)    # neutral, right half
+setFormula(s, &quot;L2:L$last&quot;; val = &quot;=E2:E$last/$total&quot;, array = true)      # agree
+setFormula(s, &quot;M2:M$last&quot;; val = &quot;=F2:F$last/$total&quot;, array = true)      # strongly agree
+s[&quot;N2:N$last&quot;] = 0                                                      # the key: plots nothing
+setFormat(s, &quot;H2:M$last&quot;; format = &quot;Percentage&quot;)</code></pre><p>The value axis runs from the furthest reach on the left to the furthest on the right, each rounded out to the next 20%. An axis&#39;s bounds are numbers, not formulas, so they are calculated here, from the same counts: −80% and 100%.</p><pre><code class="language-julia hljs">p = counts ./ sum(counts; dims = 2)
+half = p[:, 3] ./ 2
+left = vec(sum(p[:, 1:2]; dims = 2)) .+ half
+right = vec(sum(p[:, 4:5]; dims = 2)) .+ half
+lo = -ceil(maximum(left) * 5) / 5
+hi = ceil(maximum(right) * 5) / 5</code></pre><h3 id="The-chart"><a class="docs-heading-anchor" href="#The-chart">The chart</a><a id="The-chart-1"></a><a class="docs-heading-anchor-permalink" href="#The-chart" title="Permalink"></a></h3><p>A horizontal stacked bar chart below the data, one series per column of proportions, with the questions as categories. The two neutral halves have the same colour, so the split doesn&#39;t show.</p><pre><code class="language-julia hljs">palette = [&quot;C00000&quot;, &quot;F4B183&quot;, &quot;FFD966&quot;, &quot;A9D18E&quot;, &quot;548235&quot;]
+cats = &quot;Survey.A2:A$last&quot;
+c = addChart(s, :stackedBar; anchor = &quot;A9:N40&quot;, title = &quot;Course feedback&quot;)
+for (col, level) in [(&#39;H&#39;, 3), (&#39;I&#39;, 2), (&#39;J&#39;, 1), (&#39;K&#39;, 3), (&#39;L&#39;, 4), (&#39;M&#39;, 5)]
+    addSeries(c, &quot;Survey.$(col)2:$(col)$last&quot;; categories = cats, name = levels[level], color = palette[level])
+end</code></pre><p>The legend has an entry for each series, in series order: two <em>Neutral</em> entries, and the disagreeing levels in reverse. So the chart gets five more series, one per level in order, each plotting the column of zeros. They draw nothing, but each has a legend entry, and the entries of the six series that draw the data are hidden:</p><pre><code class="language-julia hljs">for level in 1:5
+    addSeries(c, &quot;Survey.N2:N$last&quot;; categories = cats, name = levels[level], color = palette[level])
+end
+setLegendEntryDeleted(c, 1:6, true)
+setLegendPos(c, :b)</code></pre><h3 id="Its-format"><a class="docs-heading-anchor" href="#Its-format">Its format</a><a id="Its-format-1"></a><a class="docs-heading-anchor-permalink" href="#Its-format" title="Permalink"></a></h3><p>Thin black borders on the bars, and narrower gaps between them:</p><pre><code class="language-julia hljs">for i in 1:11
+    setSeriesLine(c, i; color = &quot;000000&quot;, width = 0.75)
+end
+setGroupGapWidth(c, only(getChartGroups(c)), 50)</code></pre><p>A bar chart draws its first category at the bottom. Reversing the category axis puts the first question at the top, and the value axis then crosses at the category axis&#39;s other end, the bottom. The questions are placed at the left edge of the plot, not beside the zero line where the category axis now sits.</p><pre><code class="language-julia hljs">catax = only(getChartAxes(c, :category))
+valax = only(getChartAxes(c, :value))
+setAxisOrientation(c, catax, :maxMin)
+setAxisTickLabelPos(c, catax, :low)
+setAxisCrosses(c, valax, :max)</code></pre><p>The value axis gets the range calculated above, a mark every 20%, and the number format <code>0%;0%</code>, whose second part, for negative values, has no minus sign, so both sides read as positive.</p><pre><code class="language-julia hljs">setAxisScaling(c, valax; min = lo, max = hi)
+setAxisMajorUnit(c, valax, 0.2)
+setAxisNumberFormatCode(c, valax, &quot;0%;0%&quot;)
+setAxisTitleText(c, valax, &quot;Proportion of answers&quot;)</code></pre><p>Last, no grid lines, a black border round the plot area, black axes, and all the text in DejaVu Sans, which comes with LibreOffice:</p><pre><code class="language-julia hljs">setAxisGridlines(c, valax; major = false)
+setPlotAreaLine(c; color = &quot;000000&quot;)
+font, black = &quot;DejaVu Sans&quot;, &quot;000000&quot;
+for (ax, size, mark) in ((catax, 12, :cross), (valax, 10, :out))
+    setAxisLine(c, ax; color = black)
+    setAxisMajorTickMark(c, ax, mark)
+    setAxisTextProp(c, ax, :size, size)
+    setAxisTextProp(c, ax, :font, font)
+    setAxisTextProp(c, ax, :color, black)
+end
+setAxisTitleTextProp(c, valax, :size, 11)
+setAxisTitleTextProp(c, valax, :font, font)
+setChartTitleTextProp(c, :size, 16)
+setChartTitleTextProp(c, :font, font)
+setLegendTextProp(c, :size, 11)
+setLegendTextProp(c, :font, font)
+writeods(&quot;survey.ods&quot;, xf)</code></pre><!-- shot: examples_likert file=survey.ods cells=14x40 zoom=70 --><p><img src="../images/examples_likert.png" alt="A diverging stacked bar chart of six survey questions under the table of counts and proportions: for each question, disagreement in red and orange to the left of a central line, agreement in light and dark green to the right, and neutral answers in yellow across the line, with a legend from strongly disagree to strongly agree below"/></p><h2 id="Not-available"><a class="docs-heading-anchor" href="#Not-available">Not available</a><a id="Not-available-1"></a><a class="docs-heading-anchor-permalink" href="#Not-available" title="Permalink"></a></h2><ul><li><strong>GROUPBY, PIVOTBY and LAMBDA:</strong> LibreOffice has no such functions. A summary by group is made with <code>AVERAGEIFS</code>, <code>COUNTIFS</code> and the like, as above.</li><li><strong>Pivot tables</strong> (LibreOffice&#39;s Insert ▸ Pivot Table) can&#39;t be made or read.</li><li><strong>Formulas that spill</strong> into as many cells as their results need: LibreOffice&#39;s array formulas have a fixed range.</li><li><strong>Table styles:</strong> LibreOffice&#39;s database ranges have none; a table is formatted with cell styles, as above.</li></ul></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../saving/">« Saving and large files</a><a class="docs-footer-nextpage" href="../xlsx/">Coming from XLSX.jl »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Saturday 28 November 2026 11:35">Saturday 28 November 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
