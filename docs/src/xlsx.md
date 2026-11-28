@@ -13,6 +13,8 @@ OpenDocumentSpreadsheets follows XLSX.jl's interface, so most code needs only it
 | `XLSX.streamxlsx` | [`streamods`](@ref) |
 | `XLSXFile`, `XLSXError` | [`ODSFile`](@ref), [`ODSError`](@ref) |
 
+In these docs an open file is called `ods`, where XLSX.jl's docs call it `xf`.
+
 These work as in XLSX.jl: `readtable`, `gettable`, `eachtablerow`, `readdata`, `getdata`,
 indexing, `getcell`, `getcellrange`, `eachrow`, `iserror`, `geterror`, `setdata!`,
 `writetable`, `writetable!`, `addsheet!`, `writerow!`, `writerows!` and the Tables.jl

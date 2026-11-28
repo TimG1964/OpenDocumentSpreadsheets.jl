@@ -612,7 +612,7 @@ end
 """
     setFont(sheet, ref; bold, italic, under, strike, size, color, name) -> String or -1
     setFont(sheet, row, col; …)
-    setFont(xf, "Sheet1.A1:B2"; …)
+    setFont(ods, "Sheet1.A1:B2"; …)
 
 Set font attributes of a cell, a range, whole columns (`"A:C"`, `(sheet, :, 2:4)`), whole
 rows (`"3:5"`, `(sheet, 2, :)`), a list of ranges (`"A1:B2,D4"`) or a defined name; rows and
@@ -731,7 +731,7 @@ end
 
 """
     getFont(sheet, ref) -> CellFont
-    getFont(sheet, row, col) / getFont(xf, "Sheet1.A1")
+    getFont(sheet, row, col) / getFont(ods, "Sheet1.A1")
 
 The font of one cell: `font` holds `"b"`, `"i"`, `"strike"`
 (`=> nothing` when set), `"u"` (`nothing` for single, `Dict("val" => "double")`), `"sz"`,

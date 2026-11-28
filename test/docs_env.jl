@@ -5,7 +5,7 @@
 # A page that reads `budget.ods` without making it first (the home page) gets the one the Tutorial's
 # first example makes; a file a page wrote itself is never replaced, so the Tutorial's examples run on
 # the file as its earlier examples left it. Two pictures are there too. The variables some reference
-# pages' prose describes are defined (`sh`, a sheet with values and an error; `xf`, its file). A block
+# pages' prose describes are defined (`sh`, a sheet with values and an error; `ods`, its file). A block
 # that needs a package the tests don't have (CairoMakie, unless ODS_DOCS_MAKIE=true) is
 # skipped, and a million rows become a thousand. Outputs in comments aren't checked: the point is that what the docs show works.
 #
@@ -47,18 +47,18 @@ function _docs_budget()
     return nothing
 end
 
-# The variables the prose of some reference pages describes (`xf`, `sh`, the names on the Addressing
+# The variables the prose of some reference pages describes (`ods`, `sh`, the names on the Addressing
 # page, and an error result in C2 as if LibreOffice had saved it).
 const _DOCS_PRELUDE = """
 using OpenDocumentSpreadsheets, Dates
-xf = newods("Sheet1")
-sh = xf["Sheet1"]
+ods = newods("Sheet1")
+sh = ods["Sheet1"]
 sh["A1"] = 1; sh["B1"] = 2; sh["A2"] = 3; sh["B2"] = 4.5; sh["A3"] = 5; sh["A4"] = 6
 setFormula(sh, "C1"; val = "=SUM(A1:B2,1)")
 setFormula(sh, "C2"; val = "=1/0")
-addsheet!(xf, "My sheet")["A1"] = "x"
-addsheet!(xf, "Data")["B2"] = 1
-addDefinedName(xf, "Totals", "Sheet1.A1:A4")
+addsheet!(ods, "My sheet")["A1"] = "x"
+addsheet!(ods, "Data")["B2"] = 1
+addDefinedName(ods, "Totals", "Sheet1.A1:A4")
 addDefinedName(sh, "LocalRange", "Sheet1.B1:B2")
 df = (Month = ["Jan", "Feb"], Amount = [1025.0, 1050.0], Source = ["Sales", "Grants"])   # as the Tutorial reads it
 """

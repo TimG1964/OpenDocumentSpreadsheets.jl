@@ -39,9 +39,9 @@ The [Tutorial](tutorial/tutorial.md) makes this `budget.ods` in its first step.
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = readods("budget.ods")        # open a file
-sheetnames(xf)                    # ["Income", "Costs"]
-sh = xf["Costs"]
+ods = readods("budget.ods")       # open a file
+sheetnames(ods)                   # ["Income", "Costs"]
+sh = ods["Costs"]
 sh["B3"]                          # one value
 sh["A1:C10"]                      # a matrix of values
 

@@ -18,8 +18,8 @@ Adding or changing a database range needs a file open for writing (`mode="rw"`, 
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Sales")
-sh = xf["Sales"]
+ods = newods("Sales")
+sh = ods["Sales"]
 sh["A1:C1"] = ["Region" "Product" "Revenue"]
 rows = [("North", "Tea", 1200), ("South", "Cake", 950), ("East", "Tea", 1430),
         ("West", "Soup", 610), ("North", "Cake", 880), ("South", "Soup", 1020)]
@@ -30,7 +30,7 @@ setColumnWidth(sh, "A:C"; width = 12)
 
 t = addtable!(sh, "A1:C7"; name = "Sales")
 settotals!(t, "Region" => "Total", "Revenue" => :sum)     # a totals row under the range
-writeods("sales.ods", xf)
+writeods("sales.ods", ods)
 ```
 
 ```@raw html
@@ -43,8 +43,8 @@ writeods("sales.ods", xf)
 ```julia
 appendtable!(t, (Region = ["East"], Product = ["Cake"], Revenue = [700]))   # rows added inside it
 gettablerange(t, "Revenue")                     # the column's data cells
-OpenDocumentSpreadsheets.table(xf, "Sales")     # the range, by name
-writeods("sales.ods", xf; overwrite = true)
+OpenDocumentSpreadsheets.table(ods, "Sales")    # the range, by name
+writeods("sales.ods", ods; overwrite = true)
 
 readtable("sales.ods", "Sales"; table_name = "Sales")         # read it by name
 people = (Name = ["Ann", "Bob"], Team = ["North", "South"])     # or a DataFrame

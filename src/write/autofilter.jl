@@ -513,7 +513,7 @@ end
 """
     setAutoFilter(sheet, rng; filters=nothing, sort=nothing, caseSensitive=false, noDuplicates=false,
                   naturalSort=false, includeFormats=true)
-    setAutoFilter(xf, "Sheet1.A1:D20"; kw...)
+    setAutoFilter(ods, "Sheet1.A1:D20"; kw...)
 
 Add filter buttons to the first row of `rng`, as LibreOffice's Data ▸ AutoFilter does, stored as
 LibreOffice stores a sheet's AutoFilter: the sheet's anonymous database range. `rng`
@@ -587,7 +587,7 @@ are and moves only the values, notes, links and pictures (which allows merged ce
 The file must be writable.
 
 ```julia
-st = addsheet!(xf, "Stock")
+st = addsheet!(ods, "Stock")
 st["A1:B1"] = ["Colour" "Amount"]
 for (i, (colour, amount)) in enumerate([("Red", 120), ("Green", 80), ("Blue", 150), ("Red", 60)])
     st[i+1, 1] = colour; st[i+1, 2] = amount

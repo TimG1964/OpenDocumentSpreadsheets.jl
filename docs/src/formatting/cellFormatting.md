@@ -11,15 +11,15 @@ getters and their `setUniform*` variants. A file must be open for writing (`mode
 
 They take a cell (`"B2"`), a range (`"B2:D4"`), whole columns (`"A:C"`) or rows (`"3:5"`), a list of
 ranges (`"A1:B2,D4"`), a named range, or rows and columns as integers, ranges, vectors or `:`. On a
-file, the reference names its sheet: `setFont(xf, "Sheet1.A1"; bold = true)`.
+file, the reference names its sheet: `setFont(ods, "Sheet1.A1"; bold = true)`.
 
 ## Fonts, fills, borders and alignment
 
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Report")
-sh = xf["Report"]
+ods = newods("Report")
+sh = ods["Report"]
 sh["A1"] = "Quarterly report"
 sh["A3:D3"] = ["Region" "Q1" "Q2" "Q3"]
 sh["A4:D6"] = ["North" 1200.5 1310 1405.25; "South" 980 1012.75 1100; "East" 1430 1388 1502.5]
@@ -70,7 +70,7 @@ everything else. The `setUniform*` functions instead make the range alike: they 
 (top-left) cell, then give every cell that cell's font, fill, border, alignment or number format.
 
 ```julia
-regions = addsheet!(xf, "Regions")
+regions = addsheet!(ods, "Regions")
 regions["A1:C2"] = ["North" 1 2; "South" 3 4]
 setFont(regions, "A1"; bold = true, size = 14)
 
@@ -118,14 +118,14 @@ own.
 - [`getCellStyle`](@ref OpenDocumentSpreadsheets.getCellStyle) gives a cell's style.
 
 ```julia
-xf = newods("Styles")
-styled = xf["Styles"]
+ods = newods("Styles")
+styled = ods["Styles"]
 styled["A1"] = "Heading 1"; styled["A2"] = "Good"; styled["A3"] = "Bad"; styled["A4"] = "Accent 1"
 styled["A5"] = "Total"; styled["B5"] = 4321.5
 for r in 1:4
     setCellStyle(styled, "A$r", styled[r, 1])  # LibreOffice's built-in styles
 end
-addCellStyle(xf, "Total"; parent = "Default",
+addCellStyle(ods, "Total"; parent = "Default",
               font = (bold = true,), border = (top = ["style" => "double"],), format = "#,##0.00")
 setCellStyle(styled, "A5:B5", "Total")
 setColumnWidth(styled, "A"; width = 14)

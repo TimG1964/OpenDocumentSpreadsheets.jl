@@ -11,8 +11,8 @@ A sheet's AutoFilter is LibreOffice's Data ▸ AutoFilter: filter buttons on a r
 using OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: getAutoFilter
 
-xf = newods("Sales")
-sh = xf["Sales"]
+ods = newods("Sales")
+sh = ods["Sales"]
 sh["A1:C1"] = ["Region" "Product" "Revenue"]
 rows = [("North", "Tea", 1200), ("South", "Cake", 950), ("East", "Tea", 1430),
         ("West", "Soup", 610), ("North", "Cake", 880), ("South", "Soup", 1020)]

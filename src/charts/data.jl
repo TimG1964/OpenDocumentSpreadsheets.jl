@@ -95,8 +95,8 @@ gives a 3-D chart's 3-D type.
 ```julia
 using OpenDocumentSpreadsheets.Charts
 
-xf = openods("budget.ods"; mode = "rw")
-c = addChart(xf["Costs"], :stackedBar; anchor = "E2:L18")
+ods = openods("budget.ods"; mode = "rw")
+c = addChart(ods["Costs"], :stackedBar; anchor = "E2:L18")
 getChartKind(c)           # :stackedBar
 getChartTypes(c)          # [:barChart]
 ```

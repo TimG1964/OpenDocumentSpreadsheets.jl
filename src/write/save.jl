@@ -82,7 +82,7 @@ new_styles_xml(version, named::AbstractString = "", ns::AbstractString = "", fac
            "</office:document-styles>")
 
 """
-    used_styles(xf) -> Union{UsedStyles, Nothing}
+    used_styles(ods) -> Union{UsedStyles, Nothing}
 
 The cell, column and row styles the loaded sheets refer to, so that only the added styles in
 use are written. `nothing` when OpenDocumentSpreadsheets added none: then nothing is scanned. A
@@ -273,9 +273,9 @@ function _patched_parts(xf::ODSFile; display::Bool = true)
 end
 
 """
-    writeods(dest, xf::ODSFile; overwrite=false, version="1.4") -> path or nothing
+    writeods(dest, ods::ODSFile; overwrite=false, version="1.4") -> path or nothing
 
-Write `xf` to `dest`, a file path or an `IO`.
+Write `ods` to `dest`, a file path or an `IO`.
 
 - The format follows the extension of a path: `.ods`, `.ots` (a template) or `.fods` (flat
   XML). Writing to an `IO` keeps the format the file was read in (`.ods` for a new one).
@@ -292,9 +292,9 @@ A path becomes the file's new `source` (for [`saveods`](@ref)). Returns the abso
 or `nothing` for an `IO`.
 
 ```julia
-xf = openods("budget.ods"; mode = "rw")
-xf["Income"]["D1"] = "Checked"
-writeods("budget-checked.ods", xf)       # a copy: budget.ods is unchanged
+ods = openods("budget.ods"; mode = "rw")
+ods["Income"]["D1"] = "Checked"
+writeods("budget-checked.ods", ods)      # a copy: budget.ods is unchanged
 
 writeods("template.ots", newods("Sheet1"); overwrite = true)   # a template
 ```
@@ -348,9 +348,9 @@ function writeods(dest::Union{AbstractString,IO}, xf::ODSFile; overwrite::Bool =
 end
 
 """
-    saveods(xf::ODSFile)
+    saveods(ods::ODSFile)
 
-Save `xf` back to where it was opened from: its file, or the `IO` it was read from (which
+Save `ods` back to where it was opened from: its file, or the `IO` it was read from (which
 must be writable and seekable; its content is replaced). A file made with
 [`newods`](@ref) has nowhere to go: use [`writeods`](@ref).
 """

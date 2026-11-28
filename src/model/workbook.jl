@@ -83,8 +83,8 @@ abstract type RefOp end
     ODSFile
 
 An opened spreadsheet, as [`openods`](@ref) and [`readods`](@ref) return it. Index it by
-sheet name or number (`xf["Sheet1"]`, `xf[1]`), or with a sheet-qualified reference or a
-defined name (`xf["Sheet1.A1:B2"]`, `xf["Sheet1!A1"]`, `xf["myrange"]`).
+sheet name or number (`ods["Sheet1"]`, `ods[1]`), or with a sheet-qualified reference or a
+defined name (`ods["Sheet1.A1:B2"]`, `ods["Sheet1!A1"]`, `ods["myrange"]`).
 """
 Base.@kwdef mutable struct ODSFile
     source::String                    # the file path, "IOBuffer"/"IO", or "blank.ods" for a new file
@@ -204,13 +204,13 @@ Writing modes need `enable_cache=true`. With the do-block form, a file opened fo
 is saved to `source` after `f` returns (not if `f` throws).
 
 ```julia
-openods("budget.ods"; mode = "rw") do xf    # saved when the block ends
-    xf["Costs"]["C2"] = "Paid"
+openods("budget.ods"; mode = "rw") do ods   # saved when the block ends
+    ods["Costs"]["C2"] = "Paid"
 end
 
-xf = openods("budget.ods"; mode = "rw")     # or saved by hand
-xf["Costs"]["C3"] = "Paid"
-saveods(xf)
+ods = openods("budget.ods"; mode = "rw")    # or saved by hand
+ods["Costs"]["C3"] = "Paid"
+saveods(ods)
 ```
 
 See also [`readods`](@ref), [`newods`](@ref).
@@ -253,9 +253,9 @@ Read an OpenDocument spreadsheet from a file path or an `IO`: [`openods`](@ref) 
 cache enabled. Each sheet is parsed the first time it is used.
 
 ```julia
-xf = readods("budget.ods")
-sheetnames(xf)            # ["Income", "Costs"]
-sh = xf["Costs"]          # or xf[2]
+ods = readods("budget.ods")
+sheetnames(ods)           # ["Income", "Costs"]
+sh = ods["Costs"]         # or ods[2]
 sh["B3"]                  # 100.0
 sh["A1:C3"]               # a 3×3 matrix
 ```
@@ -417,14 +417,14 @@ _store_for(ws::Worksheet) = _store_for(ws, 1:SheetCore.MAX_ROWS)
 #
 
 """
-    sheetnames(xf::ODSFile) -> Vector{String}
+    sheetnames(ods::ODSFile) -> Vector{String}
 
 The names of the sheets, in order.
 """
 sheetnames(xf::ODSFile) = [s.name for s in _sheets(xf)]
 
 """
-    sheetcount(xf::ODSFile) -> Int
+    sheetcount(ods::ODSFile) -> Int
 
 The number of sheets.
 """
@@ -461,7 +461,7 @@ end
 _same_sheetname(a::AbstractString, b::AbstractString) = a == b || lowercase(a) == lowercase(b)
 
 """
-    hassheet(xf::ODSFile, sheetname) -> Bool
+    hassheet(ods::ODSFile, sheetname) -> Bool
 
 Whether the file has a sheet named `sheetname`. Names match without regard to case, as in
 LibreOffice, which does not allow two sheets whose names differ only in case.
@@ -552,7 +552,7 @@ end
 is_defined_name_value_a_reference(v) = v isa Union{SheetCellRef,SheetCellRange,SheetColumnRange,SheetRowRange,NonContiguousRange}
 
 """
-    defined_names(xf::ODSFile) -> Vector{NameDef}
+    defined_names(ods::ODSFile) -> Vector{NameDef}
     defined_names(ws::Worksheet) -> Vector{NameDef}
 
 The workbook's named ranges and expressions, or those local to a sheet.

@@ -56,8 +56,8 @@ Tutorial's [Reading a table](tutorial/tutorial.md#Reading-a-table).
 ### How do I write a DataFrame into an existing file, below other cells?
 
 ```julia
-openods("report.ods"; mode = "rw") do xf
-    s = addsheet!(xf, "Summary")
+openods("report.ods"; mode = "rw") do ods
+    s = addsheet!(ods, "Summary")
     s["A1"] = "Costs, 2025"
     writetable!(s, costs; anchor_cell = "A3")      # the header in row 3, the rows below it
 end
@@ -71,8 +71,8 @@ top-left cell at `anchor_cell`.
 ```julia
 readdata("report.ods", "Sales.B2:B5")       # a 4×1 matrix: 1000, 1500, 900, 1200
 
-xf = readods("report.ods")
-xf["Sales"]["A2"]                           # "North"
+ods = readods("report.ods")
+ods["Sales"]["A2"]                          # "North"
 ```
 
 A reference names its sheet with a dot, as LibreOffice writes it: `Sales.B2`. See
@@ -81,8 +81,8 @@ A reference names its sheet with a dot, as LibreOffice writes it: `Sales.B2`. Se
 ### How do I add a sheet to an existing file?
 
 ```julia
-openods("report.ods"; mode = "rw") do xf
-    notes = addsheet!(xf, "Notes")
+openods("report.ods"; mode = "rw") do ods
+    notes = addsheet!(ods, "Notes")
     notes["A1"] = "Figures are provisional."
 end
 ```
@@ -92,8 +92,8 @@ The file is saved when the block ends. See [Managing sheets](sheets/sheets.md).
 ### How do I name a range and read it by its name?
 
 ```julia
-openods("report.ods"; mode = "rw") do xf
-    addDefinedName(xf, "Revenue", "Sales.B2:B5")     # Sheet ▸ Named Ranges and Expressions
+openods("report.ods"; mode = "rw") do ods
+    addDefinedName(ods, "Revenue", "Sales.B2:B5")    # Sheet ▸ Named Ranges and Expressions
 end
 
 revenue = vec(readods("report.ods")["Revenue"])
@@ -105,8 +105,8 @@ name can be used in formulas too: `=SUM(Revenue)`. See [Named ranges](data/named
 ### How do I add a formula?
 
 ```julia
-openods("report.ods"; mode = "rw") do xf
-    s = xf["Sales"]
+openods("report.ods"; mode = "rw") do ods
+    s = ods["Sales"]
     s["A6"] = "Total"
     setFormula(s, "B6"; val = "=SUM(B2:B5)")
     s["C1"] = "Share"
@@ -126,15 +126,15 @@ Make a **cell style** for it, and give the header that style. The style is liste
 Styles deck, and changing it there changes every cell that uses it:
 
 ```julia
-xf = openods("sales.ods"; mode = "rw")
-s = xf["Sales"]
-addCellStyle(xf, "Header"; font = (bold = true, color = "FFFFFF"),
+ods = openods("sales.ods"; mode = "rw")
+s = ods["Sales"]
+addCellStyle(ods, "Header"; font = (bold = true, color = "FFFFFF"),
              fill = (pattern = "solid", fgColor = "4472C4"),
              border = (bottom = ["style" => "medium", "color" => "000000"],))
 setCellStyle(s, "A1:B1", "Header")
 setBorder(s, "A1:B5"; outside = ["style" => "thin", "color" => "000000"])   # a box round the table
 setColumnWidth(s, "A:B"; width = 14)
-writeods("sales_formatted.ods", xf)
+writeods("sales_formatted.ods", ods)
 ```
 
 ```@raw html
@@ -148,8 +148,8 @@ See [Cell formats](formatting/cellFormatting.md).
 ### How do I show numbers as currency, percentages or dates?
 
 ```julia
-xf = newods("Formats")
-s = xf["Formats"]
+ods = newods("Formats")
+s = ods["Formats"]
 s["A1:A4"] = ["Price"; "Share"; "Date"; "Count";;]
 s["B1:B4"] = Any[1234.5; 0.256; Date(2025, 3, 9); 9876543;;]
 setFormat(s, "B1"; format = "Currency")
@@ -157,7 +157,7 @@ setFormat(s, "B2"; format = "0.0%")
 setFormat(s, "B3"; format = "D MMMM YYYY")
 setFormat(s, "B4"; format = "#,##0")
 setColumnWidth(s, "A:B"; width = 16)
-writeods("formats.ods", xf)
+writeods("formats.ods", ods)
 ```
 
 ```@raw html
@@ -175,10 +175,10 @@ A conditional format, which LibreOffice applies again whenever the values change
 cells LibreOffice's built-in *Good* style:
 
 ```julia
-xf = openods("sales.ods"; mode = "rw")
-setConditionalFormat(xf["Sales"], "B2:B5", :cellIs; operator = "greaterThan", value = "1100",
+ods = openods("sales.ods"; mode = "rw")
+setConditionalFormat(ods["Sales"], "B2:B5", :cellIs; operator = "greaterThan", value = "1100",
                      style = "Good")
-writeods("sales_highlight.ods", xf)
+writeods("sales_highlight.ods", ods)
 ```
 
 ```@raw html
@@ -192,9 +192,9 @@ sets and the other conditions.
 ### How do I set column widths?
 
 ```julia
-openods("report.ods"; mode = "rw") do xf
-    setColumnWidth(xf["Costs"], "A"; width = 20)    # in characters of the default font
-    autofitColumns(xf["Sales"], "A:C")              # LibreOffice's optimal width
+openods("report.ods"; mode = "rw") do ods
+    setColumnWidth(ods["Costs"], "A"; width = 20)   # in characters of the default font
+    autofitColumns(ods["Sales"], "A:C")             # LibreOffice's optimal width
 end
 ```
 
@@ -226,10 +226,10 @@ styles of their own: format one with cell styles. See [Database ranges](data/tab
 ```julia
 using OpenDocumentSpreadsheets.Charts
 
-xf = openods("sales.ods"; mode = "rw")
-addChart(xf["Sales"], :column; anchor = "D2:K17", data = "A1:B5", title = "Revenue by region",
+ods = openods("sales.ods"; mode = "rw")
+addChart(ods["Sales"], :column; anchor = "D2:K17", data = "A1:B5", title = "Revenue by region",
          firstRowLabels = true, firstColumnLabels = true)
-writeods("sales_chart.ods", xf)
+writeods("sales_chart.ods", ods)
 ```
 
 ```@raw html
@@ -246,12 +246,12 @@ labels. LibreOffice draws the chart from the cells, so it follows them when they
 A sparkline: a line or column chart of a row or column of values, drawn inside one cell.
 
 ```julia
-xf = newods("Trend")
-s = xf["Trend"]
+ods = newods("Trend")
+s = ods["Trend"]
 s["A1:F1"] = ["Region" "Q1" "Q2" "Q3" "Q4" "Trend"]
 s["A2:E3"] = ["North" 10 14 12 18; "South" 20 17 15 11]
 addSparklines(s, "F2:F3", "B2:E3")      # one per row
-writeods("trend.ods", xf)
+writeods("trend.ods", ods)
 ```
 
 See [Sparklines](charts/sparklines.md).
@@ -259,8 +259,8 @@ See [Sparklines](charts/sparklines.md).
 ### How do I make a drop-down list?
 
 ```julia
-openods("sales.ods"; mode = "rw") do xf
-    s = xf["Sales"]
+openods("sales.ods"; mode = "rw") do ods
+    s = ods["Sales"]
     s["C1"] = "Status"
     addDataValidation(s, "C2:C5"; type = :list, values = ["Open", "Closed", "On hold"])
 end
@@ -272,8 +272,8 @@ their range as `formula1`. See [Validity](data/validity.md).
 ### How do I freeze the header row?
 
 ```julia
-openods("sales.ods"; mode = "rw") do xf
-    freezePanes(xf["Sales"]; nrows = 1)     # row 1 stays in view as the sheet scrolls
+openods("sales.ods"; mode = "rw") do ods
+    freezePanes(ods["Sales"]; nrows = 1)    # row 1 stays in view as the sheet scrolls
 end
 ```
 
@@ -283,13 +283,13 @@ This is View ▸ Freeze Cells ▸ Freeze First Row. See
 ### How do I group detail rows so they can be collapsed?
 
 ```julia
-xf = newods("Budget")
-s = xf["Budget"]
+ods = newods("Budget")
+s = ods["Budget"]
 s["A1:A7"] = ["Item"; "Rent"; "Rates"; "Premises total"; "Salaries"; "Pensions"; "Staff total";;]
 s["B1:B7"] = Any["Cost"; 400; 120; 520; 2500; 300; 2800;;]
 groupRows(s, 2:3)                        # shown, with a button beside them
 groupRows(s, 5:6; collapsed = true)      # hidden, with a button to show them
-writeods("budget_grouped.ods", xf)
+writeods("budget_grouped.ods", ods)
 ```
 
 This is Data ▸ Group and Outline ▸ Group. See [Hiding and grouping](layout/hideAndGroup.md).
@@ -297,8 +297,8 @@ This is Data ▸ Group and Outline ▸ Group. See [Hiding and grouping](layout/h
 ### How do I insert a picture or logo?
 
 ```julia
-openods("report.ods"; mode = "rw") do xf
-    addImage(xf["Notes"], "D2", "logo.png"; alt = "The company logo")   # PNG, JPEG or GIF
+openods("report.ods"; mode = "rw") do ods
+    addImage(ods["Notes"], "D2", "logo.png"; alt = "The company logo")  # PNG, JPEG or GIF
 end
 ```
 
@@ -308,8 +308,8 @@ including how to insert a plot made in Julia.
 ### How do I link to another sheet?
 
 ```julia
-openods("report.ods"; mode = "rw") do xf
-    addHyperlink(xf["Notes"], "A3"; location = "Costs.A1", display = "See the costs")
+openods("report.ods"; mode = "rw") do ods
+    addHyperlink(ods["Notes"], "A3"; location = "Costs.A1", display = "See the costs")
 end
 ```
 
@@ -323,8 +323,8 @@ A `url` links to a web page instead. See [Hyperlinks](objects/hyperlinks.md).
 ### How do I add a comment to a cell?
 
 ```julia
-openods("report.ods"; mode = "rw") do xf
-    addComment(xf["Costs"], "B3", "Includes overtime"; author = "Finance")
+openods("report.ods"; mode = "rw") do ods
+    addComment(ods["Costs"], "B3", "Includes overtime"; author = "Finance")
 end
 ```
 
@@ -336,16 +336,16 @@ the cell. See [Notes and comments](objects/notes.md).
 ### How do I make a copy of a sheet for each region?
 
 ```julia
-xf = newods("Template")
-template = xf["Template"]
+ods = newods("Template")
+template = ods["Template"]
 template["A1"] = "Region:"
 for region in ["North", "South", "East"]
     sheet = copysheet!(template, region)
     sheet["B1"] = region
 end
 setSheetVisibility(template, :hidden)
-setTabColor(xf["North"], "4472C4")
-writeods("regions.ods", xf)
+setTabColor(ods["North"], "4472C4")
+writeods("regions.ods", ods)
 ```
 
 See [Managing sheets](sheets/sheets.md).
@@ -353,12 +353,12 @@ See [Managing sheets](sheets/sheets.md).
 ### How do I protect a sheet but leave some cells editable?
 
 ```julia
-xf = newods("Form")
-s = xf["Form"]
+ods = newods("Form")
+s = ods["Form"]
 s["A1:A3"] = ["Name"; "Email"; "Phone";;]
 setCellProtection(s, "B1:B3"; locked = false)    # the cells to fill in
 protectSheet(s; password = "secret")
-writeods("form.ods", xf)
+writeods("form.ods", ods)
 ```
 
 This is Tools ▸ Protect Sheet. Sheet protection prevents mistakes; it is not security. See
@@ -367,8 +367,8 @@ This is Tools ▸ Protect Sheet. Sheet protection prevents mistakes; it is not s
 ### How do I set a sheet up for printing?
 
 ```julia
-openods("report.ods"; mode = "rw") do xf
-    s = xf["Sales"]
+openods("report.ods"; mode = "rw") do ods
+    s = ods["Sales"]
     setPageSetup(s; orientation = :landscape, paperSize = :A4, fitToWidth = 1, fitToHeight = 0)
     setPrintTitles(s; rows = 1)        # the header row on every page
 end

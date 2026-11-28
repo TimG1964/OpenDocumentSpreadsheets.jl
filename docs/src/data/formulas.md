@@ -12,8 +12,8 @@ OpenFormula syntax (`of:=SUM([.A1:.B2];1)`), which `raw = true` reads and writes
 using OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: getFormula
 
-xf = newods("Prices")
-sh = xf["Prices"]
+ods = newods("Prices")
+sh = ods["Prices"]
 sh["A1:C1"] = ["Item" "Price" "With VAT"]
 sh["A2:B4"] = ["Tea" 3.5; "Cake" 4.25; "Soup" 6]
 for r in 2:4

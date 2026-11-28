@@ -192,7 +192,7 @@ end
 """
     getCellStyle(sheet, ref) -> String
     getCellStyle(sheet, row, col)
-    getCellStyle(xf, "Sheet1.A1")
+    getCellStyle(ods, "Sheet1.A1")
 
 The named cell style of a cell, by the name LibreOffice shows ("Heading 1", "Good",
 "Default"). A cell with direct formatting reports the named style under it. Works on
@@ -249,7 +249,7 @@ end
 """
     setCellStyle(sheet, ref, name) -> String or -1
     setCellStyle(sheet, row, col, name)
-    setCellStyle(xf, "Sheet1.A1:B2", name)
+    setCellStyle(ods, "Sheet1.A1:B2", name)
 
 Apply the named cell style `name` to cells (address forms as [`setFont`](@ref)). `name` is
 the name LibreOffice shows ("Heading 1") or the style's name in the file (`Heading_20_1`).
@@ -290,7 +290,7 @@ _family_kw(x::AbstractVector{<:Pair}) = (Symbol(k) => v for (k, v) in x)
 _family_kw(x) = throw(ODSError("A style's font, fill, border or alignment is a NamedTuple of the setter's keywords, such as `font = (bold = true, size = 14)`; got $(repr(x))."))
 
 """
-    addCellStyle(xf, name; parent="Default", font, fill, border, alignment, format) -> String
+    addCellStyle(ods, name; parent="Default", font, fill, border, alignment, format) -> String
 
 Define the named cell style `name` in the file, to be applied with
 [`setCellStyle`](@ref). Its properties are given as the setters take them:

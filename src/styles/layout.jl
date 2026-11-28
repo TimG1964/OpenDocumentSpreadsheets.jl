@@ -72,7 +72,7 @@ end
 """
     setColumnWidth(sheet, ref; width, unit=:chars) -> 0
     setColumnWidth(sheet, row, col; width, unit=:chars)
-    setColumnWidth(sheet, col; width) / setColumnWidth(xf, "Sheet1.B:D"; width)
+    setColumnWidth(sheet, col; width) / setColumnWidth(ods, "Sheet1.B:D"; width)
 
 Set the width of the columns `ref` names (a cell, range, column range, defined name, or rows
 and columns as integers, ranges, vectors or `:`; only the columns are used).

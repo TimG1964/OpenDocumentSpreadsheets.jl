@@ -8,8 +8,8 @@ CurrentModule = OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: getImages
 
-xf = newods("Report")
-sh = xf["Report"]
+ods = newods("Report")
+sh = ods["Report"]
 sh["A1"] = "Our logo:"
 addImage(sh, "B2", "logo.png")                              # its own size: a cell per 64 × 20 pixels
 addImage(sh, "D2:G12", "chart.jpg"; alt = "Sales by month")  # stretched to fill D2:G12

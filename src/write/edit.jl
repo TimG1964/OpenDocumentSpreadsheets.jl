@@ -42,11 +42,11 @@ A new, empty spreadsheet with one sheet (`Sheet1`, or `sheetname`), open for wri
 Write it with [`writeods`](@ref).
 
 ```julia
-xf = newods("Results")
-sh = xf["Results"]
+ods = newods("Results")
+sh = ods["Results"]
 sh["A1:B1"] = ["Item" "Total"]
 sh["A2"] = "Paper"; sh["B2"] = 12.5
-writeods("results.ods", xf; overwrite = true)
+writeods("results.ods", ods; overwrite = true)
 ```
 """
 function newods(sheetname::AbstractString = "")
@@ -72,15 +72,15 @@ function _check_sheetname(xf::ODSFile, name::AbstractString)
 end
 
 """
-    addsheet!(xf::ODSFile, name="") -> Worksheet
+    addsheet!(ods::ODSFile, name="") -> Worksheet
 
 Add an empty sheet at the end. Without a name, it is called `SheetN` (the first free N).
 
 ```julia
-xf = newods("Income")
-costs = addsheet!(xf, "Costs")
+ods = newods("Income")
+costs = addsheet!(ods, "Costs")
 costs["A1"] = "Month"
-sheetnames(xf)            # ["Income", "Costs"]
+sheetnames(ods)           # ["Income", "Costs"]
 ```
 """
 function addsheet!(xf::ODSFile, name::AbstractString = "")

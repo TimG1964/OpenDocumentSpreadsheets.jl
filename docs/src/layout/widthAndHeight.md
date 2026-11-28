@@ -11,8 +11,8 @@ LibreOffice's Format ▸ Columns ▸ Width dialog does. Row heights are in point
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Sizes")
-sh = xf["Sizes"]
+ods = newods("Sizes")
+sh = ods["Sizes"]
 sh["A1:D1"] = ["Narrow" "Width 20" "3 cm" "A long heading that needs room"]
 sh["A2:D2"] = [1 2 3 4]
 

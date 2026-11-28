@@ -245,7 +245,7 @@ _props_dict(p::AbstractString) = Dict{String,String}(String(m.captures[1]) => _u
 """
     getRichTextString(sheet, ref) -> Union{RichTextString, Nothing}
     getRichTextString(sheet, row, col) -> Union{RichTextString, Nothing}
-    getRichTextString(xf, "Sheet1!A1") -> Union{RichTextString, Nothing}
+    getRichTextString(ods, "Sheet1!A1") -> Union{RichTextString, Nothing}
 
 A text cell's rich text: its runs and their attributes, or `nothing` for a cell whose
 text has no runs of its own formatting (plain text, a number, an empty cell). It reads the cells

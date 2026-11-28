@@ -11,16 +11,16 @@ spreadsheet formats, and the charts made here.
 using OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets.Charts
 
-xf = newods("Data")
-sh = xf["Data"]
+ods = newods("Data")
+sh = ods["Data"]
 sh["A1:B1"] = ["Month" "Sales"]
 sh["A2:B4"] = ["Jan" 10; "Feb" 20; "Mar" 15]
 addSeries(addChart(sh, :column; anchor = "D2:J16", title = "Sales"), "B2:B4"; categories = "A2:A4", name_ref = "B1")
-writeods("sales.ods", xf; overwrite = true)
+writeods("sales.ods", ods; overwrite = true)
 
-xf = readods("sales.ods")
-getCharts(xf)                          # every chart in the file
-c = getChart(xf, "Object 1")           # by object name, path, or the frame's name
+ods = readods("sales.ods")
+getCharts(ods)                         # every chart in the file
+c = getChart(ods, "Object 1")          # by object name, path, or the frame's name
 getChartKind(c)                        # :column, as addChart names it
 getChartTypes(c)                       # [:barChart] (see below)
 getChartTitleText(c)                   # "Sales"

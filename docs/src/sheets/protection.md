@@ -11,13 +11,13 @@ stops sheets being added, deleted, moved or renamed.
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Form")
-sh = xf["Form"]
+ods = newods("Form")
+sh = ods["Form"]
 sh["A1:A3"] = ["Name"; "Email"; "Days"]
 setCellProtection(sh, "B1:B3"; locked = false)         # cells left editable
 setFill(sh, "B1:B3"; pattern = "solid", fgColor = "FFF2CC")
 protectSheet(sh; password = "secret", insertRows = true, deleteRows = true)
-protectWorkbook(xf; password = "secret")
+protectWorkbook(ods; password = "secret")
 
 OpenDocumentSpreadsheets.getSheetProtection(sh)  # the permissions, and whether there is a password
 unprotectSheet(sh)

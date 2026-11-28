@@ -440,7 +440,7 @@ function _append_in(s::String, e::_XElement, text::AbstractString)
 end
 
 """
-    _settings_views(xf, s) -> String
+    _settings_views(ods, s) -> String
 
 The settings `s` (an `office:settings` element, or a whole settings.xml) with OpenDocumentSpreadsheets' view
 items written over the file's: in the first view's entry for each sheet, and in the view's own

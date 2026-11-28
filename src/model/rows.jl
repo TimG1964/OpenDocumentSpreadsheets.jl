@@ -128,7 +128,7 @@ rows are given one by one. With the cache on, the sheet is read into the cache f
 `enable_cache=false` ([`openods`](@ref)), rows are read as they are iterated.
 
 ```julia
-for r in eachrow(xf["Sheet1"])
+for r in eachrow(ods["Sheet1"])
     println(row_number(r), ": ", r[1], ", ", r["B"])
 end
 ```

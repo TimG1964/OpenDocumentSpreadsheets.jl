@@ -87,7 +87,7 @@ end
 """
     addChartEx(ws::Worksheet, kind::Symbol, values; anchor, categories = nothing, name = nothing,
                name_ref = nothing, title = nothing) -> ChartEx
-    addChartEx(xf::ODSFile, kind::Symbol, values; sheetname = "", …) -> ChartEx
+    addChartEx(ods::ODSFile, kind::Symbol, values; sheetname = "", …) -> ChartEx
 
 A histogram of `values` (`kind = :histogram`), on a sheet or on a new chart sheet: the same as
 [`addChart`](@ref)`(ws, :histogram; anchor, title)` followed by `addSeries(h, values; name, name_ref)`,
@@ -120,7 +120,7 @@ function addChartEx(xf::ODSFile, kind::Symbol, values; sheetname::AbstractString
 end
 
 """
-    addChart(xf::ODSFile, kind::Symbol; sheetname = "", title = nothing, xtitle = nothing, ytitle = nothing,
+    addChart(ods::ODSFile, kind::Symbol; sheetname = "", title = nothing, xtitle = nothing, ytitle = nothing,
              kw...) -> Chart
 
 A chart on a new chart sheet (a [`ChartEx`](@ref) for `:histogram`): LibreOffice's form of one, an ordinary sheet

@@ -10,8 +10,8 @@ are in the main module:
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Trends")
-sh = xf["Trends"]
+ods = newods("Trends")
+sh = ods["Trends"]
 sh["A1:F1"] = ["Region" "Q1" "Q2" "Q3" "Q4" "Trend"]
 sh["A2:E5"] = ["North" 12 15 11 18; "South" 9 8 12 14; "East" 20 18 17 15; "West" 5 9 7 11]
 addSparklines(sh, "F2:F5", "B2:E5"; high = true, highColor = "red")   # one per row

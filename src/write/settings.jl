@@ -83,10 +83,10 @@ end
 _settings_edited(xf::ODSFile) = any(op -> !(op isa LineShift), xf.ops) || xf.tstyles.shown_changed || _views_edited(xf)
 
 """
-    patched_settings(xf, s) -> String
+    patched_settings(ods, s) -> String
 
 The settings `s` (settings.xml, or a flat document's office:settings) after the sheet operations
-in `xf.ops`, in order, and with the active sheet moved off a sheet that was hidden (phase 5 step 6).
+in `ods.ops`, in order, and with the active sheet moved off a sheet that was hidden (phase 5 step 6).
 """
 function patched_settings(xf::ODSFile, s::String)
     s = _settings_ops(xf, s)

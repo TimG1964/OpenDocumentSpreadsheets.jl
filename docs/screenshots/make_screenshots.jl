@@ -37,8 +37,8 @@ function ensure_profile()
     write(xcu, replace(s, "</oor:items>" => item * "</oor:items>"))
 end
 
-# The workbook a marker shows: a file the block saved (`file=`), or a variable of the page (`xf=`, by
-# default `xf`), saved to a file of its own, then opened for writing so that its view can be set.
+# The workbook a marker shows: a file the block saved (`file=`), or a variable of the page (`ods=`, by
+# default `ods`), saved to a file of its own, then opened for writing so that its view can be set.
 function shot_file(m::Module, dir::AbstractString, shot::DocsShot)
     path = joinpath(WORK, shot.name * ".ods")
     for f in readdir(WORK)                                 # LibreOffice's lock files, if one was killed
@@ -48,14 +48,14 @@ function shot_file(m::Module, dir::AbstractString, shot::DocsShot)
     if haskey(shot.opts, "file")
         cp(joinpath(dir, shot.opts["file"]), path)
     else
-        xf = Core.eval(m, Symbol(get(shot.opts, "xf", "xf")))
-        cd(() -> writeods(path, xf), dir)
+        ods = Core.eval(m, Symbol(get(shot.opts, "ods", "ods")))
+        cd(() -> writeods(path, ods), dir)
     end
-    openods(path; mode = "rw") do xf
+    openods(path; mode = "rw") do ods
         name = get(shot.opts, "sheet", "")
-        hassheet(xf, name) || (name = replace(name, '_' => ' '))    # a marker writes a space as `_`
-        ws = isempty(name) ? xf[1] : xf[name]
-        ws === xf[1] || movesheet!(ws; before = 1)      # LibreOffice opens on the first sheet
+        hassheet(ods, name) || (name = replace(name, '_' => ' '))    # a marker writes a space as `_`
+        ws = isempty(name) ? ods[1] : ods[name]
+        ws === ods[1] || movesheet!(ws; before = 1)      # LibreOffice opens on the first sheet
         view = Dict{Symbol,Any}(:zoom => parse(Int, get(shot.opts, "zoom", "100")))
         top = get(shot.opts, "top", "A1")
         top == "keep" || (view[:topLeftCell] = top)

@@ -105,7 +105,7 @@ end
 """
     ref_chooser(f, ws::Worksheet, ref::AbstractString)
 
-Resolve `ref` on `ws` and call `f(ws, typed_ref)`, or `f(xf, …)` for a defined name, the sheet's
+Resolve `ref` on `ws` and call `f(ws, typed_ref)`, or `f(ods, …)` for a defined name, the sheet's
 own or the workbook's, that refers to cells: its reference names its sheet, which may be another
 one, as in LibreOffice (Q-031). Tried in order: a cell (`A1`, `\$A\$1`), a cell range, a column
 range (`A:C`), a row range (`2:5`), a name local to the sheet, a workbook name, a list of

@@ -46,8 +46,8 @@ using OpenDocumentSpreadsheets
 dt = readtable("data.ods", "Sheet1")
 
 # Read single values
-xf = readods("data.ods")
-xf["Sheet1"]["B2"]
+ods = readods("data.ods")
+ods["Sheet1"]["B2"]
 
 # Write a table
 writetable("out.ods", "Results" => (a = [1, 2, 3], b = ["x", "y", "z"]))

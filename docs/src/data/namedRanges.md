@@ -13,23 +13,23 @@ reading.
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Data")
-sh = xf["Data"]
+ods = newods("Data")
+sh = ods["Data"]
 sh["A1:B1"] = ["Month" "Rate"]
 for i in 1:12
     sh[i+1, 1] = i; sh[i+1, 2] = 0.01i
 end
 
-addDefinedName(xf, "rates", "Data.B2:B13")                  # a named range, absolute ($Data.$B$2:$B$13)
-addDefinedName(xf, "vat", 0.2)                              # a named expression
+addDefinedName(ods, "rates", "Data.B2:B13")                 # a named range, absolute ($Data.$B$2:$B$13)
+addDefinedName(ods, "vat", 0.2)                             # a named expression
 addDefinedName(sh, "first", "A1"; absolute = false)         # local to the sheet, relative
-addDefinedName(xf, "total", raw"=SUM($Data.$B$2:$B$13)")    # a formula
+addDefinedName(ods, "total", raw"=SUM($Data.$B$2:$B$13)")   # a formula
 setFormula(sh, "D1"; val = "=SUM(rates)*(1+vat)")
 
-xf["rates"]                                         # the range's values
-OpenDocumentSpreadsheets.getDefinedNames(xf)        # the file's names
-OpenDocumentSpreadsheets.getAllDefinedNames(xf)     # every name, with its scope and value
-deleteDefinedName(xf, "total")
+ods["rates"]                                        # the range's values
+OpenDocumentSpreadsheets.getDefinedNames(ods)       # the file's names
+OpenDocumentSpreadsheets.getAllDefinedNames(ods)    # every name, with its scope and value
+deleteDefinedName(ods, "total")
 ```
 
 Names are used in formulas, and wherever a reference can be ([Addressing cells and

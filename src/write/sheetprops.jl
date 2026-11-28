@@ -32,7 +32,7 @@ end
 
 """
     setRowHidden(sheet, rows; hidden=true)
-    setRowHidden(xf, "Sheet1.3:5"; hidden=true)
+    setRowHidden(ods, "Sheet1.3:5"; hidden=true)
 
 Hide the rows `rows`, or show them again with `hidden=false`. `rows` is a row number, a range
 or vector of them, or a string naming rows (`"3"`, `"3:5"`), cells (`"A3:D5"`: their rows), a
@@ -52,7 +52,7 @@ setRowHidden(xf::ODSFile, ref::AbstractString; hidden::Bool = true) = setRowHidd
 
 """
     setColumnHidden(sheet, cols; hidden=true)
-    setColumnHidden(xf, "Sheet1.B:D"; hidden=true)
+    setColumnHidden(ods, "Sheet1.B:D"; hidden=true)
 
 Hide the columns `cols`, or show them again with `hidden=false`. `cols` is a column number, a
 range or vector of them, or a string naming columns (`"B"`, `"B:D"`), cells (`"B2:D5"`: their
@@ -80,7 +80,7 @@ end
 
 """
     isRowHidden(sheet, row) -> Bool
-    isRowHidden(xf, "Sheet1.5") -> Bool
+    isRowHidden(ods, "Sheet1.5") -> Bool
 
 Whether row `row` (a number, or a string naming a row or a cell in it) is hidden: by hand, or by
 a filter (`table:visibility="filter"`). Works on read-only files.
@@ -93,7 +93,7 @@ isRowHidden(xf::ODSFile, ref::AbstractString) = isRowHidden(_hide_sheet(xf, ref)
 
 """
     isColumnHidden(sheet, col) -> Bool
-    isColumnHidden(xf, "Sheet1.C") -> Bool
+    isColumnHidden(ods, "Sheet1.C") -> Bool
 
 Whether column `col` (a number, or a string naming a column or a cell in it) is hidden. Works
 on read-only files.

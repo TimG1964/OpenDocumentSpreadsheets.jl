@@ -876,7 +876,7 @@ function _apply_splices(src::AbstractString, splices::Vector{<:Tuple{Int,Int,Any
 end
 
 """
-    write_patched_content(out::_ChunkedIO, xf::ODSFile)
+    write_patched_content(out::_ChunkedIO, ods::ODSFile)
 
 Writes the content.xml (or flat document) of a file that was read, with its edits, new
 sheets and new styles, to `out` as it is made. A flat document also gets
@@ -1078,7 +1078,7 @@ const _CONTENT_PARTS = (_ns_splices!, _face_and_named_style_splices!, _table_spl
                         _wbprot_splices!, _auto_style_splices!)
 
 """
-    patched_styles(xf::ODSFile, xml) -> String
+    patched_styles(ods::ODSFile, xml) -> String
 
 A file's styles.xml (`xml`) with the named styles OpenDocumentSpreadsheets added, their data styles in
 `office:styles` and the font faces they name in `office:font-face-decls`.

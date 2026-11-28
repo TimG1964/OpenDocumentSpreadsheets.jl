@@ -24,13 +24,13 @@ base = Dict("setosa" => (5.0, 3.4, 1.5, 0.2), "versicolor" => (5.9, 2.8, 4.3, 1.
 measure(j) = [round(base[s][j] + 0.1 * ((3i + j) % 5 - 2); digits = 1) for (s, i) in zip(species, k)]
 year = [1993 + i % 3 for i in k]
 
-xf = newods("Plants")
-sh = xf["Plants"]
+ods = newods("Plants")
+sh = ods["Plants"]
 writetable!(sh, [species, measure(1), measure(2), measure(3), measure(4), year],
             ["Species", "Sepal length", "Sepal width", "Petal length", "Petal width", "Year"];
             as_table = true, table_name = "Measurements")
-addDefinedName(xf, "Species", "Plants.\$A\$2:\$A\$25")
-addDefinedName(xf, "Year", "Plants.\$F\$2:\$F\$25")
+addDefinedName(ods, "Species", "Plants.\$A\$2:\$A\$25")
+addDefinedName(ods, "Year", "Plants.\$F\$2:\$F\$25")
 ```
 
 `as_table = true` makes the table a database range, so that LibreOffice's Data ▸ Sort and
@@ -90,8 +90,8 @@ A table of mixed values, written as it comes:
 ```julia
 using OpenDocumentSpreadsheets, Dates
 
-xf = newods("Sheet1")
-sh = xf["Sheet1"]
+ods = newods("Sheet1")
+sh = ods["Sheet1"]
 names = ["Integers", "Strings", "Floats", "Booleans", "Dates", "Times", "DateTimes",
          "AbstractStrings", "Rational", "Irrationals", "MixedStringNothingMissing"]
 data = Any[[1, 2, missing, UInt8(4)],
@@ -107,7 +107,7 @@ data = Any[[1, 2, missing, UInt8(4)],
            [pi, sqrt(2), missing, sqrt(5)],
            [nothing, "middle", missing, "rotated"]]
 writetable!(sh, data, names; anchor_cell = "B2")
-writeods("table_plain.ods", xf)
+writeods("table_plain.ods", ods)
 ```
 
 ```@raw html
@@ -120,11 +120,11 @@ Styles deck lists them), so changing a style later changes every cell that uses 
 then get formatting of their own.
 
 ```julia
-addCellStyle(xf, "Table header"; font = (bold = true, color = "FFFFFF"),
+addCellStyle(ods, "Table header"; font = (bold = true, color = "FFFFFF"),
              fill = (pattern = "solid", fgColor = "444444"),
              alignment = (horizontal = "center", vertical = "center", wrapText = true),
              border = (bottom = ["style" => "medium", "color" => "000000"],))
-addCellStyle(xf, "Table body"; font = (color = "444444",),
+addCellStyle(ods, "Table body"; font = (color = "444444",),
              border = (top = ["style" => "hair", "color" => "000000"], bottom = ["style" => "hair", "color" => "000000"],
                        left = ["style" => "thin", "color" => "000000"], right = ["style" => "thin", "color" => "000000"]))
 setCellStyle(sh, "B2:L2", "Table header")
@@ -157,7 +157,7 @@ whenever the values change. The formats are cell styles: LibreOffice's built-in 
 made here for empty cells, with a grey fill and both diagonals.
 
 ```julia
-addCellStyle(xf, "Blank"; fill = (pattern = "solid", fgColor = "BFBFBF"),
+addCellStyle(ods, "Blank"; fill = (pattern = "solid", fgColor = "BFBFBF"),
              border = (diagonal = ["style" => "thin", "color" => "000000", "direction" => "both"],))
 setConditionalFormat(sh, "B3:L6", :containsBlanks; style = "Blank")
 setConditionalFormat(sh, "E3:E6", :cellIs; operator = "equal", value = "TRUE",
@@ -168,7 +168,7 @@ for col in ("D", "J", "K")
     setConditionalFormat(sh, "$(col)3:$(col)6", :top10; operator = "topN", value = "1", style = "Good")
     setConditionalFormat(sh, "$(col)3:$(col)6", :top10; operator = "bottomN", value = "1", style = "Bad")
 end
-writeods("table_formatted.ods", xf)
+writeods("table_formatted.ods", ods)
 ```
 
 ```@raw html
@@ -191,12 +191,12 @@ entry boxes are the only cells that can be changed, and two of them accept only 
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Entry")
-s = xf["Entry"]
-addCellStyle(xf, "Form"; fill = (pattern = "solid", fgColor = "D9D9D9"))
-addCellStyle(xf, "Form title"; parent = "Form", font = (size = 18, bold = true))
-addCellStyle(xf, "Form section"; parent = "Form", font = (size = 14, bold = true))
-addCellStyle(xf, "Form box"; fill = (pattern = "solid", fgColor = "FFFFFF"),
+ods = newods("Entry")
+s = ods["Entry"]
+addCellStyle(ods, "Form"; fill = (pattern = "solid", fgColor = "D9D9D9"))
+addCellStyle(ods, "Form title"; parent = "Form", font = (size = 18, bold = true))
+addCellStyle(ods, "Form section"; parent = "Form", font = (size = 14, bold = true))
+addCellStyle(ods, "Form box"; fill = (pattern = "solid", fgColor = "FFFFFF"),
              border = (allsides = ["style" => "thin", "color" => "000000"],),
              alignment = (vertical = "top", wrapText = true))
 setCellStyle(s, "A1:K40", "Form")
@@ -227,7 +227,7 @@ addDataValidation(s, "D23:D27"; type = :date, operator = :greaterThan, formula1 
 addDataValidation(s, "J31"; type = :list, values = ["Yes", "No"])
 setCellProtection(s, "D7,D9,D11:D13,D14,D16,D18,D20,J18,J20,B23:J27,D31,J31,D33,D35"; locked = false)
 protectSheet(s)
-writeods("catalogue.ots", xf)
+writeods("catalogue.ots", ods)
 ```
 
 ```@raw html
@@ -249,8 +249,8 @@ show more, side by side:
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Bars")
-s = xf["Bars"]
+ods = newods("Bars")
+s = ods["Bars"]
 s["A1:D1"] = ["Value" "Data bar" "Banded" "Gain or loss"]
 v = [0.08, 0.15, 0.27, 0.33, 0.48, 0.52, 0.64, 0.71, 0.86, 0.97]
 s["A2:A11"] = v
@@ -290,12 +290,12 @@ A plot made in Julia from a sheet's data, added to the sheet as a picture. First
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Sales")
-sh = xf["Sales"]
+ods = newods("Sales")
+sh = ods["Sales"]
 sh["A1:B1"] = ["Month" "Sales"]
 sh["A2:A7"] = ["Jan"; "Feb"; "Mar"; "Apr"; "May"; "Jun";;]
 sh["B2:B7"] = [120; 135; 128; 160; 172; 190;;]
-writeods("sales.ods", xf)
+writeods("sales.ods", ods)
 ```
 
 Then the plot, made with [CairoMakie](https://docs.makie.org/) (installed with `Pkg.add`), written
@@ -304,8 +304,8 @@ to an `IOBuffer` as a PNG and placed over D2:H12:
 ```julia
 using CairoMakie, OpenDocumentSpreadsheets
 
-xf = openods("sales.ods"; mode = "rw")
-sh = xf["Sales"]
+ods = openods("sales.ods"; mode = "rw")
+sh = ods["Sales"]
 months = string.(vec(sh["A2:A7"]))
 sales = Float64.(vec(sh["B2:B7"]))
 
@@ -316,7 +316,7 @@ io = IOBuffer()
 show(io, MIME("image/png"), fig)
 
 addImage(sh, "D2:H12", io; alt = "Sales by month, a bar chart")
-writeods("sales_plot.ods", xf)
+writeods("sales_plot.ods", ods)
 ```
 
 ```@raw html
@@ -335,10 +335,10 @@ LibreOffice's chart wizard takes it, with the first row and column as labels:
 ```julia
 using OpenDocumentSpreadsheets, OpenDocumentSpreadsheets.Charts
 
-xf = openods("sales.ods"; mode = "rw")
-sh = xf["Sales"]
+ods = openods("sales.ods"; mode = "rw")
+sh = ods["Sales"]
 addChart(sh, :column; anchor = "D2:H12", data = "A1:B7", firstRowLabels = true, firstColumnLabels = true)
-writeods("sales_chart.ods", xf)
+writeods("sales_chart.ods", ods)
 ```
 
 ```@raw html
@@ -378,8 +378,8 @@ counts = [2  5  8 20 15
 n = length(questions)
 last = n + 1
 
-xf = newods("Survey")
-s = xf["Survey"]
+ods = newods("Survey")
+s = ods["Survey"]
 writetable!(s, [questions, collect.(eachcol(counts))...], ["Question"; levels];
             as_table = true, table_name = "Answers")
 ```
@@ -504,7 +504,7 @@ setChartTitleTextProp(c, :size, 16)
 setChartTitleTextProp(c, :font, font)
 setLegendTextProp(c, :size, 11)
 setLegendTextProp(c, :font, font)
-writeods("survey.ods", xf)
+writeods("survey.ods", ods)
 ```
 
 ```@raw html

@@ -8,9 +8,9 @@ CurrentModule = OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: getHyperlink, getHyperlinks
 
-xf = newods("Links")
-sh = xf["Links"]
-addsheet!(xf, "Data")["B10"] = 42
+ods = newods("Links")
+sh = ods["Links"]
+addsheet!(ods, "Data")["B10"] = 42
 sh["A1"] = "Links"
 addHyperlink(sh, "A2"; url = "https://example.org/", display = "Our site")
 addHyperlink(sh, "A3"; location = "Data.B10", display = "See the data")

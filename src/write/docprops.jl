@@ -109,7 +109,7 @@ function _parse_meta_datetime(s::AbstractString)
 end
 
 """
-    setDocumentProperties(xf; title, subject, creator, keywords, description, lastModifiedBy,
+    setDocumentProperties(ods; title, subject, creator, keywords, description, lastModifiedBy,
                           category, contentStatus, created, modified, company, manager)
 
 Set the file's document properties, as LibreOffice's *File → Properties* shows them. Only the
@@ -167,7 +167,7 @@ function setDocumentProperties(xf::ODSFile; kw...)
 end
 
 """
-    getDocumentProperties(xf) -> NamedTuple
+    getDocumentProperties(ods) -> NamedTuple
 
 The file's document properties, the fields of [`setDocumentProperties`](@ref), each `nothing` if
 the file doesn't have it. `keywords` are joined by `", "`; `created` and `modified` are
@@ -215,7 +215,7 @@ function _custom_value(x::AbstractString)
 end
 
 """
-    setCustomProperty(xf, name, value)
+    setCustomProperty(ods, name, value)
 
 Set the custom document property `name` (replacing one of that name, without regard to case) to a
 string, a number, a `Bool`, or a `Date` or `DateTime`. Stored as LibreOffice's user-defined
@@ -239,7 +239,7 @@ function setCustomProperty(xf::ODSFile, name::AbstractString, value)
 end
 
 """
-    getCustomProperties(xf) -> Vector{Pair{String,Any}}
+    getCustomProperties(ods) -> Vector{Pair{String,Any}}
 
 The file's custom document properties, in the file's order: `String`, `Int64` (a whole `float`, on 32-bit Julia too),
 `Float64`, `Bool` or `DateTime` values, or the text for other types. The four that hold the
@@ -258,7 +258,7 @@ function getCustomProperties(xf::ODSFile)
 end
 
 """
-    getCustomProperty(xf, name)
+    getCustomProperty(ods, name)
 
 The value of custom property `name` (without regard to case), or `nothing`.
 """
@@ -270,7 +270,7 @@ function getCustomProperty(xf::ODSFile, name::AbstractString)
 end
 
 """
-    deleteCustomProperty(xf, name) -> Bool
+    deleteCustomProperty(ods, name) -> Bool
 
 Delete custom property `name` (without regard to case). `false` if the file hasn't it.
 """

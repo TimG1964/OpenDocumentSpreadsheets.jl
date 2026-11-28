@@ -11,8 +11,8 @@ LibreOffice's View ▸ Freeze Cells keeps rows and columns in place while the re
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Grid")
-sh = xf["Grid"]
+ods = newods("Grid")
+sh = ods["Grid"]
 for r in 1:40, c in 1:12
     sh[r, c] = r == 1 ? "Col $c" : c == 1 ? "Row $r" : r * c
 end
@@ -55,10 +55,10 @@ The view is saved with the file, as LibreOffice saves it:
 ## Tab colours and hidden sheets
 
 ```julia
-addsheet!(xf, "Plan"); addsheet!(xf, "Notes")
+addsheet!(ods, "Plan"); addsheet!(ods, "Notes")
 setTabColor(sh, "FF8000")                  # or a colour name: "orange"
-setTabColor(xf["Plan"], "4472C4")
-setSheetVisibility(xf["Notes"], :hidden)
+setTabColor(ods["Plan"], "4472C4")
+setSheetVisibility(ods["Notes"], :hidden)
 ```
 
 ```@raw html
@@ -68,7 +68,7 @@ setSheetVisibility(xf["Notes"], :hidden)
 
 ```julia
 deleteTabColor(sh)
-setSheetVisibility(xf["Notes"], :visible)
+setSheetVisibility(ods["Notes"], :visible)
 ```
 
 Tab colours are hex (`"FF8000"`) or colour names. The last visible sheet can't be hidden.

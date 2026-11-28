@@ -362,7 +362,7 @@ addImage(ws::Worksheet, row::Integer, col::Integer, image; kw...) = addImage(ws,
 
 """
     getImages(sheet) -> Vector{NamedTuple}
-    getImages(xf::ODSFile) -> Vector{NamedTuple}
+    getImages(ods::ODSFile) -> Vector{NamedTuple}
 
 The pictures of a sheet, or of every sheet, as `(sheet, media_name, from, to, alt, description)`, by their first
 cell: those anchored in cells or to the page, read from the file or added. `to` is the cell a

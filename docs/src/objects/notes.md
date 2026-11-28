@@ -11,8 +11,8 @@ in the cell's corner.
 using OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: getComment, getThreadedComment
 
-xf = newods("Invoices")
-sh = xf["Invoices"]
+ods = newods("Invoices")
+sh = ods["Invoices"]
 sh["A1:B1"] = ["Invoice" "Amount"]
 sh["A2:B4"] = ["INV-101" 420; "INV-102" 1250; "INV-103" 87]
 addComment(sh, "B3", "Checked against the invoice"; author = "Ann", visible = true)

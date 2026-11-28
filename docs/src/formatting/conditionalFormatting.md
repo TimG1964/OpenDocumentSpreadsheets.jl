@@ -12,8 +12,8 @@ that apply a cell style when they hold, and data bars, colour scales and icon se
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Sales")
-sh = xf["Sales"]
+ods = newods("Sales")
+sh = ods["Sales"]
 for i in 1:10
     sh[i, 1] = i * 3 - 7
     sh[i, 2] = isodd(i) ? "north" : "south"
@@ -73,8 +73,8 @@ Each entry of LibreOffice's Format ▸ Conditional ▸ Condition dialog is a typ
 ## Data bars, colour scales and icon sets
 
 ```julia
-xf = newods("Scales")
-scales = xf["Scales"]
+ods = newods("Scales")
+scales = ods["Scales"]
 for i in 1:10
     scales[i, 1] = i^2; scales[i, 2] = i^2; scales[i, 3] = i^2
 end

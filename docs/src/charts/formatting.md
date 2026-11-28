@@ -11,8 +11,8 @@ the axes, titles and labels. They work on the charts made here and on a file's o
 using OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets.Charts
 
-xf = newods("Data")
-sh = xf["Data"]
+ods = newods("Data")
+sh = ods["Data"]
 sh["A1"] = "Month"; sh["B1"] = "North"; sh["C1"] = "South"
 for (i, m) in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun"])
     sh[i+1, 1] = m; sh[i+1, 2] = 10i; sh[i+1, 3] = 40 - 5i
@@ -39,8 +39,8 @@ setLabelFlag(c, 1, :value, true)
 LibreOffice's Insert ▸ Trend Line and Insert ▸ Y Error Bars:
 
 ```julia
-xf = newods("Trend")
-trend = xf["Trend"]
+ods = newods("Trend")
+trend = ods["Trend"]
 trend["A1:B1"] = ["x" "y"]
 for (i, y) in enumerate([2.1, 3.9, 6.2, 7.8, 10.1, 12.2, 13.8])
     trend[i+1, 1] = i; trend[i+1, 2] = y

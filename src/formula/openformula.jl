@@ -244,7 +244,7 @@ end
 """
     getFormula(sheet, ref; raw=false) -> Union{String, Nothing}
     getFormula(sheet, row, col; raw=false)
-    getFormula(xf, "Sheet1.A1"; raw=false)
+    getFormula(ods, "Sheet1.A1"; raw=false)
 
 The formula of a cell, as LibreOffice shows it (`"=SUM(A1:B2,1)"`, `"='My sheet'.A1*2"`),
 or `nothing` if the cell has none. With `raw=true`, the formula as stored in the file

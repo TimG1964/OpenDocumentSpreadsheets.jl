@@ -144,7 +144,7 @@ end
 
 """
     groupRows(sheet, rows; collapsed=false)
-    groupRows(xf, "Sheet1.3:5"; collapsed=false)
+    groupRows(ods, "Sheet1.3:5"; collapsed=false)
 
 Group the rows `rows` (given as for [`setRowHidden`](@ref); each run of adjacent rows is a
 group), as LibreOffice's *Data → Group and Outline → Group* does:
@@ -163,7 +163,7 @@ groupRows(xf::ODSFile, ref::AbstractString; collapsed::Bool = false) = groupRows
 
 """
     groupColumns(sheet, cols; collapsed=false)
-    groupColumns(xf, "Sheet1.B:D"; collapsed=false)
+    groupColumns(ods, "Sheet1.B:D"; collapsed=false)
 
 Group the columns `cols`, as [`groupRows`](@ref) groups rows.
 """
@@ -172,7 +172,7 @@ groupColumns(xf::ODSFile, ref::AbstractString; collapsed::Bool = false) = groupC
 
 """
     ungroupRows(sheet, rows)
-    ungroupRows(xf, "Sheet1.3:5")
+    ungroupRows(ods, "Sheet1.3:5")
 
 Remove a level of grouping from the rows `rows`, as LibreOffice does: the groups at the deepest
 level the rows meet are removed whole (even where they reach beyond `rows`), and the groups
@@ -184,7 +184,7 @@ ungroupRows(xf::ODSFile, ref::AbstractString) = ungroupRows(_hide_sheet(xf, ref)
 
 """
     ungroupColumns(sheet, cols)
-    ungroupColumns(xf, "Sheet1.B:D")
+    ungroupColumns(ods, "Sheet1.B:D")
 
 Remove a level of grouping from the columns `cols`, as [`ungroupRows`](@ref) does for rows.
 """
@@ -193,7 +193,7 @@ ungroupColumns(xf::ODSFile, ref::AbstractString) = ungroupColumns(_hide_sheet(xf
 
 """
     getRowOutlineLevel(sheet, row) -> Int
-    getRowOutlineLevel(xf, "Sheet1.5") -> Int
+    getRowOutlineLevel(ods, "Sheet1.5") -> Int
 
 How many groups hold row `row`: 0 if none. Works on read-only files.
 """
@@ -202,7 +202,7 @@ getRowOutlineLevel(xf::ODSFile, ref::AbstractString) = getRowOutlineLevel(_hide_
 
 """
     getColumnOutlineLevel(sheet, col) -> Int
-    getColumnOutlineLevel(xf, "Sheet1.C") -> Int
+    getColumnOutlineLevel(ods, "Sheet1.C") -> Int
 
 How many groups hold column `col`: 0 if none. Works on read-only files.
 """

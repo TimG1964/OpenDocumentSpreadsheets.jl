@@ -13,10 +13,10 @@ on files opened for reading.
 using OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: getDataValidation
 
-xf = newods("Orders")
-sh = xf["Orders"]
+ods = newods("Orders")
+sh = ods["Orders"]
 sh["A1:C1"] = ["Colour" "Quantity" "Size"]
-lists = addsheet!(xf, "Lists")
+lists = addsheet!(ods, "Lists")
 lists["A1:A3"] = ["Small"; "Medium"; "Large";;]
 
 addDataValidation(sh, "A2:A20"; type = :list, values = ["Red", "Green", "Blue"])

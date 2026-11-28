@@ -67,8 +67,8 @@ end
 
 """
     deletesheet!(sheet) -> ODSFile
-    deletesheet!(xf, name) -> ODSFile
-    deletesheet!(xf, i::Integer) -> ODSFile
+    deletesheet!(ods, name) -> ODSFile
+    deletesheet!(ods, i::Integer) -> ODSFile
 
 Delete a sheet (by itself, its name or its position). As in LibreOffice:
 references to it in the other sheets' formulas, and in defined names, become `#REF!`; a 3-D
@@ -111,11 +111,11 @@ _sheet_arg(xf::ODSFile, s::AbstractString) = (hassheet(xf, s) ? getsheet(xf, s) 
 
 """
     movesheet!(sheet; before = nothing, after = nothing) -> ODSFile
-    movesheet!(xf, sheet; before = nothing, after = nothing) -> ODSFile
+    movesheet!(ods, sheet; before = nothing, after = nothing) -> ODSFile
 
 Move a sheet next to another: immediately `before` or `after` it (give exactly one). Each of
 `sheet`, `before` and `after` can be a `Worksheet`, a sheet name or a position (as before the
-move): `before = 1` moves it to the start, `after = sheetcount(xf)` to the end.
+move): `before = 1` moves it to the start, `after = sheetcount(ods)` to the end.
 
 Nothing is rewritten, as in LibreOffice: references name their sheets. A 3-D
 reference (`Sheet1.A1:Sheet3.A1`) covers the sheets between its two ends in the order they are

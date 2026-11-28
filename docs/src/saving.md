@@ -28,9 +28,9 @@ using OpenDocumentSpreadsheets
 squares = (n = collect(1:1000), square = collect(1:1000) .^ 2)
 writetable("squares.ods", squares; display_text = false, overwrite = true)
 
-xf = newods("Data")
-xf["Data"]["A1:B2"] = [1 2; 3 4]
-writeods("small.ods", xf; display_text = false, overwrite = true)
+ods = newods("Data")
+ods["Data"]["A1:B2"] = [1 2; 3 4]
+writeods("small.ods", ods; display_text = false, overwrite = true)
 
 streamods("rows.ods"; display_text = false, overwrite = true) do s
     writerow!(addsheet!(s, "rows"), (1, 2))

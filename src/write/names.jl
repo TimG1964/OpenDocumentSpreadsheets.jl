@@ -339,7 +339,7 @@ function _add_name!(x::Union{ODSFile,Worksheet}, name::AbstractString, value; ab
 end
 
 """
-    addDefinedName(xf::ODSFile, name, value; absolute=true)
+    addDefinedName(ods::ODSFile, name, value; absolute=true)
     addDefinedName(sheet::Worksheet, name, value; absolute=true)
 
 Add a defined name to the file, or to a sheet (a name only that sheet's formulas see). `value`
@@ -366,9 +366,9 @@ same as a file's name, and then hides it on that sheet.
 
 # Examples
 ```julia
-addDefinedName(xf, "Prices", "Data.B2:B20")
-addDefinedName(xf["Data"], "Rate", 0.2)
-addDefinedName(xf, "Total", "=SUM(Data.B2:B20)")
+addDefinedName(ods, "Prices", "Data.B2:B20")
+addDefinedName(ods["Data"], "Rate", 0.2)
+addDefinedName(ods, "Total", "=SUM(Data.B2:B20)")
 ```
 
 See also [`getDefinedNames`](@ref), [`deleteDefinedName`](@ref).
@@ -412,7 +412,7 @@ function _checked_name(dn::DefinedName, scope::Union{Nothing,String}, where_::St
 end
 
 """
-    deleteDefinedName(xf::ODSFile, name; force=false)
+    deleteDefinedName(ods::ODSFile, name; force=false)
     deleteDefinedName(sheet::Worksheet, name; force=false)
     deleteDefinedName(xf_or_sheet, names; force=false)
 
@@ -438,7 +438,7 @@ deleteDefinedName(ws::Worksheet, dns::AbstractVector{DefinedName}; force::Bool =
     _delete_names!(ws, [_checked_name(dn, ws.name, "the sheet \"$(ws.name)\"") for dn in dns])
 
 """
-    deleteAllDefinedNames(xf::ODSFile; force=false)
+    deleteAllDefinedNames(ods::ODSFile; force=false)
 
 Delete every defined name of the file: its own and every sheet's. `force` changes nothing, as in
 [`deleteDefinedName`](@ref).
@@ -457,7 +457,7 @@ end
 #
 
 """
-    getDefinedNames(xf::ODSFile; include_system=false) -> Vector{DefinedName}
+    getDefinedNames(ods::ODSFile; include_system=false) -> Vector{DefinedName}
     getDefinedNames(sheet::Worksheet; include_system=false) -> Vector{DefinedName}
 
 The file's own defined names, or a sheet's, sorted by name (without regard to case). A sheet's
@@ -476,7 +476,7 @@ getDefinedNames(ws::Worksheet; include_system::Bool = false) =
     sort!(DefinedName[DefinedName(dn) for dn in _local_names(ws)]; by = dn -> uppercase(dn.name))
 
 """
-    getAllDefinedNames(xf::ODSFile; include_system=false) -> Vector{DefinedName}
+    getAllDefinedNames(ods::ODSFile; include_system=false) -> Vector{DefinedName}
 
 Every defined name of the file, the file's own and every sheet's, sorted by scope (the file's
 first, then by sheet name) and then by name.

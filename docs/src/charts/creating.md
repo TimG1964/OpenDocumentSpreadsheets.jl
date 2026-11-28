@@ -12,8 +12,8 @@ CurrentModule = OpenDocumentSpreadsheets.Charts
 using OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets.Charts
 
-xf = newods("Data")
-sh = xf["Data"]
+ods = newods("Data")
+sh = ods["Data"]
 sh["A1"] = "Month"; sh["B1"] = "North"; sh["C1"] = "South"
 for (i, m) in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun"])
     sh[i+1, 1] = m; sh[i+1, 2] = 10i; sh[i+1, 3] = 40 - 5i
@@ -22,7 +22,7 @@ end
 c = addChart(sh, :column; anchor = "E2:L18", title = "Sales", xtitle = "Month", ytitle = "£k")
 addSeries(c, "B2:B7"; categories = "A2:A7", name_ref = "B1")
 addSeries(c, "C2:C7"; categories = "A2:A7", name_ref = "C1")
-writeods("sales.ods", xf)
+writeods("sales.ods", ods)
 ```
 
 ```@raw html
@@ -50,8 +50,8 @@ sheet, or `"Data.B2:B7"` on another.
 | `:histogram` | a histogram (see [below](#Histograms)) |
 
 ```julia
-xf = newods("Kinds")
-kinds = xf["Kinds"]
+ods = newods("Kinds")
+kinds = ods["Kinds"]
 kinds["A1:C1"] = ["x" "a" "b"]
 for i in 1:6
     kinds[i+1, 1] = i; kinds[i+1, 2] = i^2 / 4 + 2; kinds[i+1, 3] = 8 - i
@@ -82,8 +82,8 @@ end
 chart: its last series becomes a line on a secondary y axis, the others columns.
 
 ```julia
-xf = newods("Units")
-units = xf["Units"]
+ods = newods("Units")
+units = ods["Units"]
 units["A1:C1"] = ["Quarter" "Units" "Margin"]
 units["A2:C5"] = ["Q1" 120 0.21; "Q2" 150 0.24; "Q3" 135 0.19; "Q4" 180 0.27]
 c = addChart(units, :column; anchor = "E2:L18", title = "Units and margin")
@@ -103,8 +103,8 @@ A histogram counts the values of one series that fall in each bin, as the Histog
 LibreOffice's Insert ▸ Chart does:
 
 ```julia
-xf = newods("Heights")
-heights = xf["Heights"]
+ods = newods("Heights")
+heights = ods["Heights"]
 heights["A1"] = "Height (cm)"
 for i in 1:200
     heights[i+1, 1] = round(170 + 9 * sin(i) * cos(i / 7) + 4 * sin(i / 3); digits = 1)
@@ -140,12 +140,12 @@ A chart sheet is a sheet that holds only a chart, anchored to the page. Give `ad
 a `sheetname`, rather than a sheet and an anchor:
 
 ```julia
-c = addChart(xf, :column; sheetname = "Chart", title = "Heights")
+c = addChart(ods, :column; sheetname = "Chart", title = "Heights")
 addSeries(c, "Heights.A2:A21"; name_ref = "Heights.A1")
 ```
 
 It is an ordinary sheet in the file, so its references name their sheet: `"Heights.A2:A21"`.
-`addChart(xf, :histogram; sheetname)` makes a histogram on a sheet of its own.
+`addChart(ods, :histogram; sheetname)` makes a histogram on a sheet of its own.
 
 ## LibreOffice's options
 

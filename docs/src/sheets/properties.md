@@ -10,14 +10,14 @@ its Description tab, the author and dates on its General tab, and its Custom Pro
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Sheet1")
-setDocumentProperties(xf; title = "Budget 2027", creator = "Finance", keywords = "budget; plan")
-setCustomProperty(xf, "Approved", true)
-setCustomProperty(xf, "Version", 3)
+ods = newods("Sheet1")
+setDocumentProperties(ods; title = "Budget 2027", creator = "Finance", keywords = "budget; plan")
+setCustomProperty(ods, "Approved", true)
+setCustomProperty(ods, "Version", 3)
 
-OpenDocumentSpreadsheets.getDocumentProperties(xf).title     # "Budget 2027"
-OpenDocumentSpreadsheets.getCustomProperties(xf)             # ["Approved" => true, "Version" => 3]
-deleteCustomProperty(xf, "Version")
+OpenDocumentSpreadsheets.getDocumentProperties(ods).title    # "Budget 2027"
+OpenDocumentSpreadsheets.getCustomProperties(ods)            # ["Approved" => true, "Version" => 3]
+deleteCustomProperty(ods, "Version")
 ```
 
 - Custom properties are text, numbers, booleans and dates, kept in name order, as LibreOffice

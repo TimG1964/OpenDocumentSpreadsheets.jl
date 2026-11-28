@@ -697,7 +697,7 @@ end
     addDataValidation(sheet, rng; type, operator, formula1, formula2, values, allowBlank=true, dropdown,
                       showInputMessage=true, promptTitle, prompt, showErrorMessage=true, errorTitle, error,
                       errorStyle=:stop, caseSensitive=false, sortEntries=false) -> NamedTuple
-    addDataValidation(xf, "Sheet1.B2:B20"; kw...)
+    addDataValidation(ods, "Sheet1.B2:B20"; kw...)
 
 Restrict what may be typed into the cells of `rng` (a cell, range, whole columns `"B:B"` or rows,
 a list of ranges `"A1:A5,C1:C5"`, or a defined name), as LibreOffice's Data ▸ Validity does.
@@ -810,7 +810,7 @@ end
 
 """
     deleteDataValidation(sheet, rng) -> Int
-    deleteDataValidation(xf, "Sheet1.B2:B20") -> Int
+    deleteDataValidation(ods, "Sheet1.B2:B20") -> Int
 
 Remove every validation whose cells all lie inside `rng` (the forms of
 [`addDataValidation`](@ref); `:` for the whole sheet), from all its cells on the sheet. Returns how
@@ -836,7 +836,7 @@ end
 
 """
     getDataValidations(sheet) -> Vector{NamedTuple}
-    getDataValidations(xf::ODSFile) -> Vector{NamedTuple}
+    getDataValidations(ods::ODSFile) -> Vector{NamedTuple}
 
 Every validation of a sheet, or of every sheet: `(sheet, range, type,
 operator, formula1, formula2, allowBlank, dropdown, showInputMessage, promptTitle, prompt,

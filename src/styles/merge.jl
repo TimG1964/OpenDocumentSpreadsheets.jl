@@ -70,7 +70,7 @@ _overlaps(a::CellRange, b::CellRange) =
 
 """
     mergeCells(sheet, ref) -> 0
-    mergeCells(sheet, row, col) / mergeCells(xf, "Sheet1.A1:C2")
+    mergeCells(sheet, row, col) / mergeCells(ods, "Sheet1.A1:C2")
 
 Merge the cells of a range. The merged cell shows the value of the range's first (top-left)
 cell; the other cells are emptied, and become covered cells

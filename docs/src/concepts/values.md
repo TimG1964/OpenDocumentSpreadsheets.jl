@@ -27,8 +27,8 @@ as `7.0`), and floats are written exactly.
 ```julia
 using Dates
 
-xf = newods("Types")
-types = xf["Types"]
+ods = newods("Types")
+types = ods["Types"]
 types["A1:A8"] = ["Integer", "Float", "Text", "Boolean", "Date", "Date and time", "Time", "Duration"]
 types["B1"] = 42
 types["B2"] = 3.14159

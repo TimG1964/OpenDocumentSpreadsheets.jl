@@ -4,8 +4,8 @@ CurrentModule = OpenDocumentSpreadsheets
 
 # Addressing cells and ranges
 
-In the examples, `xf` is an open file (`xf = readods("budget.ods")`) and `sh` is one of its sheets
-(`sh = xf["Costs"]`).
+In the examples, `ods` is an open file (`ods = readods("budget.ods")`) and `sh` is one of its sheets
+(`sh = ods["Costs"]`).
 
 ## Within a sheet
 
@@ -33,8 +33,8 @@ On a file, a reference names its sheet as LibreOffice's Name Box shows it:
 | `Sheet1.A1~Sheet1.C3` | a list of areas |
 
 ```julia
-xf["Sheet1.B2"]            # a value from the file
-xf["'My sheet'.A1:C3"]
+ods["Sheet1.B2"]           # a value from the file
+ods["'My sheet'.A1:C3"]
 ```
 
 The form other spreadsheet programs use, `Sheet1!A1`, is accepted too. References the package
@@ -46,7 +46,7 @@ Named ranges and named expressions, for the whole file or for one sheet, can be 
 reference can:
 
 ```julia
-xf["Totals"]              # a name of the file
+ods["Totals"]             # a name of the file
 sh["LocalRange"]          # a name local to the sheet
 ```
 

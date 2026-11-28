@@ -222,7 +222,7 @@ _doc(c::AbstractChart) = _cached_doc(_frame(c))
 
 """
     getCharts(ws::Worksheet) -> Vector{AbstractChart}
-    getCharts(xf::ODSFile) -> Vector{AbstractChart}
+    getCharts(ods::ODSFile) -> Vector{AbstractChart}
 
 The charts on a sheet, or in a file (sheet by sheet), as they are now: those made in LibreOffice,
 those it made when it opened a file in another format, and those added here. A histogram is a [`ChartEx`](@ref), the others are
@@ -233,7 +233,7 @@ getCharts(ws::Worksheet) = AbstractChart[_handle(f) for f in _chart_frames(get_o
 
 """
     getChart(ws::Worksheet, name) -> AbstractChart
-    getChart(xf::ODSFile, name) -> AbstractChart
+    getChart(ods::ODSFile, name) -> AbstractChart
 
 The chart named `name`: its object's name (`"Object 1"`), its path (`"Object 1/content.xml"`), or its
 frame's name (the name LibreOffice's Navigator shows). An error lists the names there are.

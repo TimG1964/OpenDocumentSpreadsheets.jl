@@ -63,7 +63,7 @@ end
 """
     setFormat(sheet, ref; format) -> String or -1
     setFormat(sheet, row, col; format)
-    setFormat(xf, "Sheet1.A1:B2"; format)
+    setFormat(ods, "Sheet1.A1:B2"; format)
 
 Set the number format of cells (address forms as [`setFont`](@ref)). `format` is:
 - a built-in name: `"General"`, `"Number"` (`0.00`), `"Currency"`, `"Percentage"` (`0%`),
@@ -117,7 +117,7 @@ _numfmt_id(sh::StyleSheet, code::String) =
 
 """
     getFormat(sheet, ref) -> CellFormat
-    getFormat(sheet, row, col) / getFormat(xf, "Sheet1.A1")
+    getFormat(sheet, row, col) / getFormat(ods, "Sheet1.A1")
 
 The number format of one cell: its code, rebuilt from the file's number style in the form
 [`setFormat`](@ref) takes, and an id. The id is a built-in format's number where the code is one
@@ -209,7 +209,7 @@ end
 
 """
     getText(sheet, ref) -> String
-    getText(sheet, row, col) / getText(xf, "Sheet1.A1")
+    getText(sheet, row, col) / getText(ods, "Sheet1.A1")
 
 The text a cell shows: its value in its number format, as LibreOffice shows it when the
 column is wide enough. `1234.5` formatted `"#,##0.00"` is `"1,234.50"`, a date

@@ -256,13 +256,13 @@ More options:
 ```julia
 using OpenDocumentSpreadsheets.Charts
 
-xf = openods("budget.ods"; mode = "rw")
-sh = xf["Costs"]
+ods = openods("budget.ods"; mode = "rw")
+sh = ods["Costs"]
 c = addChart(sh, :column; anchor = "E2:L18", title = "Costs by month", ytitle = "Amount")
 addSeries(c, "B2:B13"; categories = "A2:A13", name_ref = "B1")
 
-addChart(xf["Income"], :line; anchor = "E2:L18", data = "A1:B13")   # its series from a range
-saveods(xf)
+addChart(ods["Income"], :line; anchor = "E2:L18", data = "A1:B13")  # its series from a range
+saveods(ods)
 ```
 """
 function addChart(ws::Worksheet, kind::Symbol; anchor::Union{AbstractString,CellRange}, title = nothing, xtitle = nothing,
@@ -462,14 +462,14 @@ Adds a series to a chart, in LibreOffice's form:
 ```julia
 using OpenDocumentSpreadsheets.Charts
 
-xf = openods("budget.ods"; mode = "rw")
-sh = xf["Income"]
+ods = openods("budget.ods"; mode = "rw")
+sh = ods["Income"]
 sh["D1"] = "Target"
 for r in 2:13; sh[r, 4] = 1100.0; end
 c = addChart(sh, :lineMarkers; anchor = "F2:M18")
 addSeries(c, "B2:B13"; categories = "A2:A13", name_ref = "B1", color = "1F4E79")
 addSeries(c, "D2:D13"; name = "Target", markers = false)
-saveods(xf)
+saveods(ods)
 ```
 """
 function addSeries(c::Chart, values; categories = nothing, name = nothing, name_ref = nothing, bubble_sizes = nothing,

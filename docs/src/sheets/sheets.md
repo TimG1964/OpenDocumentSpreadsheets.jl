@@ -9,16 +9,16 @@ A file must be open for writing (`mode="rw"`, or made by [`newods`](@ref)).
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Sheet1")
-xf["Sheet1"]["A1"] = 10
-addsheet!(xf, "Summary")
-setFormula(xf["Summary"], "A1"; val = "=Sheet1.A1*2")
+ods = newods("Sheet1")
+ods["Sheet1"]["A1"] = 10
+addsheet!(ods, "Summary")
+setFormula(ods["Summary"], "A1"; val = "=Sheet1.A1*2")
 
-renamesheet!(xf["Sheet1"], "Data")    # =Sheet1.A1*2 becomes =Data.A1*2
-copied = copysheet!(xf["Data"])       # "Data (copy)", appended
+renamesheet!(ods["Sheet1"], "Data")   # =Sheet1.A1*2 becomes =Data.A1*2
+copied = copysheet!(ods["Data"])      # "Data (copy)", appended
 movesheet!(copied; before = 1)        # or after = "Data", or a sheet
-deletesheet!(xf, "Data (copy)")       # references to it would become #REF!
-sheetnames(xf)                        # ["Data", "Summary"]
+deletesheet!(ods, "Data (copy)")      # references to it would become #REF!
+sheetnames(ods)                       # ["Data", "Summary"]
 ```
 
 These follow LibreOffice's Sheet menu:

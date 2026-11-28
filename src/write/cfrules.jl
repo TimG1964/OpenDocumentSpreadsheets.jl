@@ -582,7 +582,7 @@ end
 
 """
     setConditionalFormat(sheet, rng, type; kw...) -> 0
-    setConditionalFormat(xf, "Sheet1.A1:B5", type; kw...) -> 0
+    setConditionalFormat(ods, "Sheet1.A1:B5", type; kw...) -> 0
     setConditionalFormat(sheet, rows, cols, type; kw...) -> 0
 
 Add a conditional format to a range (a cell, a range, whole columns `"B:B"` or rows, several of these

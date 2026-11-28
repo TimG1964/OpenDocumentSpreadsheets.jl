@@ -507,7 +507,7 @@ getComment(ws::Worksheet, row::Integer, col::Integer) = getComment(ws, CellRef(r
 
 """
     getComments(sheet) -> Vector{NamedTuple}
-    getComments(xf::ODSFile) -> Vector{NamedTuple}
+    getComments(ods::ODSFile) -> Vector{NamedTuple}
 
 Every note of a sheet, or of every sheet, as [`getComment`](@ref) gives them, by row and then
 column.
@@ -650,7 +650,7 @@ getThreadedComment(ws::Worksheet, row::Integer, col::Integer) = getThreadedComme
 
 """
     getThreadedComments(sheet) -> Vector{NamedTuple}
-    getThreadedComments(xf::ODSFile) -> Vector{NamedTuple}
+    getThreadedComments(ods::ODSFile) -> Vector{NamedTuple}
 
 Every threaded comment of a sheet, or of every sheet, as [`getThreadedComment`](@ref) gives
 them, by row and then column.

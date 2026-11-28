@@ -8,8 +8,8 @@ CurrentModule = OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: getFormula
 
-xf = newods("Costs")
-sh = xf["Costs"]
+ods = newods("Costs")
+sh = ods["Costs"]
 sh["A1:B1"] = ["Item" "Cost"]
 sh["A2:B5"] = ["Rent" 900; "Power" 120; "Water" 40; "Phone" 35]
 sh["A6"] = "Total"
@@ -31,7 +31,7 @@ getFormula(sh, "B8")             # "=SUM(B2:B7)"
 deleteRows(sh, 3)                # Power
 insertColumns(sh, "B")           # or a number: insertColumns(sh, 2)
 deleteColumns(sh, "B")
-insertRows(xf, "Costs.2")        # on the file, with the sheet named
+insertRows(ods, "Costs.2")       # on the file, with the sheet named
 ```
 
 References follow the lines they point to, as they do in LibreOffice:

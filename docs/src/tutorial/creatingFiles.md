@@ -11,15 +11,15 @@ CurrentModule = OpenDocumentSpreadsheets
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Plan")
-plan = xf["Plan"]
+ods = newods("Plan")
+plan = ods["Plan"]
 plan["A1"] = "Task"; plan["B1"] = "Days"
 plan["A2:B4"] = ["Design" 5; "Build" 12; "Test" 4]
 setFormula(plan, "B5"; val = "=SUM(B2:B4)")
 
-memo = addsheet!(xf, "Notes")
+memo = addsheet!(ods, "Notes")
 memo["A1"] = "Estimates agreed on 18 November."
-writeods("plan.ods", xf; overwrite = true)
+writeods("plan.ods", ods; overwrite = true)
 ```
 
 ```@raw html
@@ -27,7 +27,7 @@ writeods("plan.ods", xf; overwrite = true)
 ```
 ![A sheet named Plan with Task and Days in row 1, three tasks with their days below, and their total, 21, in B5](../images/creating_new.png)
 
-A sheet is addressed by name or by position (`xf["Plan"]`, `xf[1]`), and [`sheetnames`](@ref)
+A sheet is addressed by name or by position (`ods["Plan"]`, `ods[1]`), and [`sheetnames`](@ref)
 lists them in order.
 
 ## Opening a file
@@ -42,18 +42,18 @@ With the do-block form of [`openods`](@ref), a file opened for writing is saved 
 (but not if the block throws). This edits the `plan.ods` made above:
 
 ```julia
-openods("plan.ods"; mode = "rw") do xf
-    xf["Plan"]["B3"] = 14                    # Build takes longer
+openods("plan.ods"; mode = "rw") do ods
+    ods["Plan"]["B3"] = 14                   # Build takes longer
 end
 ```
 
 Without it, save explicitly:
 
 ```julia
-xf = openods("plan.ods"; mode = "rw")
-xf["Plan"]["B4"] = 5
-saveods(xf)                                       # back to plan.ods
-writeods("plan-copy.ods", xf; overwrite = true)   # or to another file
+ods = openods("plan.ods"; mode = "rw")
+ods["Plan"]["B4"] = 5
+saveods(ods)                                      # back to plan.ods
+writeods("plan-copy.ods", ods; overwrite = true)  # or to another file
 ```
 
 ## Writing a table
@@ -68,9 +68,9 @@ notes = (Note = ["Teams agreed on 18 November."],)
 writetable("people.ods", people; sheetname = "People", overwrite = true)
 writetable("all.ods", "People" => people, "Notes" => notes; overwrite = true)   # several sheets
 
-xf = openods("plan.ods"; mode = "rw")
-writetable!(addsheet!(xf, "People"), people; anchor_cell = "B2")
-saveods(xf)
+ods = openods("plan.ods"; mode = "rw")
+writetable!(addsheet!(ods, "People"), people; anchor_cell = "B2")
+saveods(ods)
 ```
 
 ## Editing keeps the rest of the file

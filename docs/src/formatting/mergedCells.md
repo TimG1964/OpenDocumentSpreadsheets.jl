@@ -7,8 +7,8 @@ CurrentModule = OpenDocumentSpreadsheets
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Plan")
-sh = xf["Plan"]
+ods = newods("Plan")
+sh = ods["Plan"]
 sh["A1"] = "Project plan"
 sh["A2:C2"] = ["Task" "Start" "Days"]
 sh["A3:C5"] = ["Design" "Mon" 5; "Build" "Mon" 12; "Test" "Fri" 4]

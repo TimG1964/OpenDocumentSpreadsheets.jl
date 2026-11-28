@@ -284,7 +284,7 @@ end
 
 """
     tables(sheet) -> Vector{Table}
-    tables(xf::ODSFile) -> Vector{Table}
+    tables(ods::ODSFile) -> Vector{Table}
 
 The tables of a sheet, or of the workbook, in the file's order: LibreOffice's named database
 ranges (sheets' anonymous ones, which hold their autofilters, are not tables).
@@ -295,7 +295,7 @@ tables(xf::ODSFile) = _all_tables(xf)
 """
     table(sheet, name) -> Table
     table(sheet, id::Integer) -> Table
-    table(xf::ODSFile, name) / table(xf, id)
+    table(ods::ODSFile, name) / table(ods, id)
 
 A table by name (ignoring case, as LibreOffice compares them) or number, on the sheet or in the
 workbook. A `KeyError` if there is none.

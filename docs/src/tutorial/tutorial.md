@@ -9,7 +9,7 @@ budget. Run the examples in order, in one Julia session: each uses what the ones
 files are written to the current directory (`pwd()`). Each step links to the page that covers it in
 full. For a quick answer to one question, see the [Cookbook](../cookbook.md).
 
-In these examples and throughout the guide, `xf` is an open file and `sh` is one of its sheets.
+In these examples and throughout the guide, `ods` is an open file and `sh` is one of its sheets.
 
 ## A file to work with
 
@@ -21,8 +21,8 @@ using OpenDocumentSpreadsheets
 
 months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
-xf = newods("Income")                     # a new file, with one sheet
-income = xf["Income"]
+ods = newods("Income")                    # a new file, with one sheet
+income = ods["Income"]
 income["A1:C1"] = ["Month" "Amount" "Source"]
 for (i, m) in enumerate(months)
     income[i+1, 1] = m
@@ -30,7 +30,7 @@ for (i, m) in enumerate(months)
     income[i+1, 3] = isodd(i) ? "Sales" : "Grants"
 end
 
-costs = addsheet!(xf, "Costs")
+costs = addsheet!(ods, "Costs")
 costs["A1:C1"] = ["Month" "Amount" "Status"]
 for (i, m) in enumerate(months)
     costs[i+1, 1] = m
@@ -38,7 +38,7 @@ for (i, m) in enumerate(months)
     costs[i+1, 3] = "Open"
 end
 
-writeods("budget.ods", xf; overwrite = true)
+writeods("budget.ods", ods; overwrite = true)
 ```
 
 ## Reading a file
@@ -47,9 +47,9 @@ writeods("budget.ods", xf; overwrite = true)
 is used.
 
 ```julia
-xf = readods("budget.ods")
-sheetnames(xf)            # ["Income", "Costs"]
-sh = xf["Costs"]          # or xf[2]
+ods = readods("budget.ods")
+sheetnames(ods)           # ["Income", "Costs"]
+sh = ods["Costs"]         # or ods[2]
 
 sh["B3"]                  # 100.0; a cell gives a number, string, Date, ..., or missing
 sh["A1:C3"]               # a 3×3 Matrix{Any}
@@ -91,7 +91,7 @@ chosen: see [`readtable`](@ref).
 [`eachrow`](@ref Base.eachrow(::Worksheet)) gives the rows that have content:
 
 ```julia
-for r in eachrow(xf["Costs"])
+for r in eachrow(ods["Costs"])
     println(row_number(r), ": ", r[1], " ", r["B"])
 end
 ```
@@ -101,8 +101,8 @@ end
 ```julia
 using Dates
 
-xf = newods("Results")
-sh = xf["Results"]
+ods = newods("Results")
+sh = ods["Results"]
 sh["A1"] = "Name"
 sh["B1"] = "Score"
 sh["C1"] = "Date"
@@ -110,7 +110,7 @@ sh["A2:B3"] = ["Ann" 9.5; "Bob" 7]
 sh["C2"] = Date(2026, 11, 18)
 sh["C3"] = Date(2026, 11, 19)
 setFormula(sh, "B4"; val = "=SUM(B2:B3)")
-writeods("results.ods", xf; overwrite = true)
+writeods("results.ods", ods; overwrite = true)
 ```
 
 Opened in LibreOffice, the file shows the values, the dates in ISO form, and the formula's result,
@@ -143,7 +143,7 @@ setFormat(sh, "B2:B4"; format = "0.0")
 setColumnWidth(sh, "A:C"; width = 14)
 setCellStyle(sh, "A4", "Accent 1")
 setConditionalFormat(sh, "B2:B3", :dataBar)
-writeods("results.ods", xf; overwrite = true)                 # save the formatting
+writeods("results.ods", ods; overwrite = true)                # save the formatting
 ```
 
 ```@raw html
@@ -159,9 +159,9 @@ writeods("results.ods", xf; overwrite = true)                 # save the formatt
 Open it with `mode="rw"`. The do-block form saves the file when the block ends:
 
 ```julia
-openods("budget.ods"; mode = "rw") do xf
-    xf["Costs"]["C7"] = "Paid"                    # June's costs are paid
-    addsheet!(xf, "Summary")["A1"] = "Total"
+openods("budget.ods"; mode = "rw") do ods
+    ods["Costs"]["C7"] = "Paid"                   # June's costs are paid
+    addsheet!(ods, "Summary")["A1"] = "Total"
 end
 ```
 
@@ -173,8 +173,8 @@ exactly as it was: see [Creating and editing files](creatingFiles.md).
 ```julia
 using OpenDocumentSpreadsheets.Charts
 
-openods("budget.ods"; mode = "rw") do xf
-    sh = xf["Costs"]
+openods("budget.ods"; mode = "rw") do ods
+    sh = ods["Costs"]
     c = addChart(sh, :column; anchor = "F2:M18", title = "Costs by month")
     addSeries(c, "B2:B13"; categories = "A2:A13", name_ref = "B1")
     setLegendPos(c, :b)                       # the legend at the bottom
@@ -195,8 +195,8 @@ A hyperlink, a note on a cell (LibreOffice's Insert ▸ Comment), and a Validity
 Status column to two values, offered as a drop-down list:
 
 ```julia
-openods("budget.ods"; mode = "rw") do xf
-    sh = xf["Costs"]
+openods("budget.ods"; mode = "rw") do ods
+    sh = ods["Costs"]
     addHyperlink(sh, "E1"; url = "https://example.org/budget", display = "Budget notes")
     addComment(sh, "B7", "Agreed with finance"; author = "Ann", visible = true)
     addDataValidation(sh, "C2:C13"; type = :list, values = ["Open", "Paid"])
@@ -219,8 +219,8 @@ Data ▸ Define Range does: the header gets filter buttons. [`settotals!`](@ref)
 below it:
 
 ```julia
-openods("budget.ods"; mode = "rw") do xf
-    t = addtable!(xf["Costs"], "A1:C13"; name = "Costs")
+openods("budget.ods"; mode = "rw") do ods
+    t = addtable!(ods["Costs"], "A1:C13"; name = "Costs")
     settotals!(t, "Month" => "Total", "Amount" => :sum)    # the totals row is row 14
 end
 ```
@@ -239,8 +239,8 @@ The total is a formula (`SUBTOTAL(109,…)`), which LibreOffice calculates when 
 also filter and sort it, so the file opens that way. Here, the income from sales, largest first:
 
 ```julia
-openods("budget.ods"; mode = "rw") do xf
-    setAutoFilter(xf["Income"], "A1:C13"; filters = ["Source" => ["Sales"]],
+openods("budget.ods"; mode = "rw") do ods
+    setAutoFilter(ods["Income"], "A1:C13"; filters = ["Source" => ["Sales"]],
                   sort = "Amount" => :descending)
 end
 ```
@@ -259,8 +259,8 @@ them follow, as they do in LibreOffice. Here three empty rows go in before row 5
 renamed and copied, and its header row is frozen:
 
 ```julia
-openods("budget.ods"; mode = "rw") do xf
-    sh = xf["Costs"]
+openods("budget.ods"; mode = "rw") do ods
+    sh = ods["Costs"]
     insertRows(sh, 5; count = 3)           # the totals row moves to row 17, and sums B2:B16
     renamesheet!(sh, "Costs 2027")
     copysheet!(sh)                         # "Costs 2027 (copy)"
@@ -282,9 +282,9 @@ The database range, the chart, the note and the totals formula moved with their 
 How the sheet prints, and the file's title (File ▸ Properties):
 
 ```julia
-openods("budget.ods"; mode = "rw") do xf
-    setPageSetup(xf["Costs 2027"]; orientation = :landscape, fitToWidth = 1)
-    setDocumentProperties(xf; title = "Budget 2027")
+openods("budget.ods"; mode = "rw") do ods
+    setPageSetup(ods["Costs 2027"]; orientation = :landscape, fitToWidth = 1)
+    setDocumentProperties(ods; title = "Budget 2027")
 end
 ```
 
@@ -304,8 +304,8 @@ streamods("squares.ods"; overwrite = true) do s
     end
 end
 
-openods("squares.ods"; enable_cache = false) do xf
-    for r in eachrow(xf["data"])
+openods("squares.ods"; enable_cache = false) do ods
+    for r in eachrow(ods["data"])
         row_number(r) == 1 && continue      # the header
         # ... use r[1] and r[2]
     end

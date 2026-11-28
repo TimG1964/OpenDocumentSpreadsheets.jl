@@ -721,7 +721,7 @@ end
 
 """
     insertRows(sheet, at; count = 1)
-    insertRows(xf, "Sheet1.5"; count = 1)
+    insertRows(ods, "Sheet1.5"; count = 1)
 
 Insert `count` empty rows before row `at` (an integer, or a string such as `"5"`). The rows from
 `at` down move down, and everything that refers to them follows, as in LibreOffice: formulas on
@@ -735,7 +735,7 @@ with content or formatting off the sheet is an error, as it is in LibreOffice.
 
 ```julia
 insertRows(sh, 2)                        # a new, empty row 2: =SUM(A1:B2,1) in C1 becomes =SUM(A1:B3,1)
-insertRows(xf, "Sheet1.5"; count = 3)    # three rows before row 5
+insertRows(ods, "Sheet1.5"; count = 3)   # three rows before row 5
 ```
 """
 function insertRows(ws::Worksheet, at::Union{Integer,AbstractString}; count::Integer = 1)
@@ -746,7 +746,7 @@ insertRows(xf::ODSFile, ref::AbstractString; count::Integer = 1) =
 
 """
     insertColumns(sheet, at; count = 1)
-    insertColumns(xf, "Sheet1.C"; count = 1)
+    insertColumns(ods, "Sheet1.C"; count = 1)
 
 Insert `count` empty columns before column `at` (an integer, or a column such as `"C"`). As
 [`insertRows`](@ref), along the other axis. The new columns take the cell formats and default cell
@@ -760,7 +760,7 @@ insertColumns(xf::ODSFile, ref::AbstractString; count::Integer = 1) =
 
 """
     deleteRows(sheet, rows)
-    deleteRows(xf, "Sheet1.3:5")
+    deleteRows(ods, "Sheet1.3:5")
 
 Delete rows: an integer, a range, a vector of row numbers, or a string (`"3"`, `"3:5"`,
 `"3:5,9"` or `"3:5~9"`; a cell or range gives its rows, a defined name its range's rows). The rows
@@ -779,7 +779,7 @@ deleteRows(xf::ODSFile, ref::AbstractString) = ((ws, rest) = _sheet_and_lines(xf
 
 """
     deleteColumns(sheet, cols)
-    deleteColumns(xf, "Sheet1.B:C")
+    deleteColumns(ods, "Sheet1.B:C")
 
 Delete columns: an integer, a range, a vector of column numbers, or a string (`"B"`, `"B:C"`,
 `"B:C,F"`; a cell or range gives its columns, a defined name its range's columns). As

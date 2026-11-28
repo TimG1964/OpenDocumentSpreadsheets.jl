@@ -17,7 +17,7 @@ include("docs_env.jl")
 end
 
 # The ```julia examples in the docstrings of public names, which the API pages show: each runs in a
-# module of its own, after the prelude the guide's pages get (`xf`, `sh`), next to the Tutorial's
+# module of its own, after the prelude the guide's pages get (`ods`, `sh`), next to the Tutorial's
 # `budget.ods`, made again for each example.
 function _docstring_examples(m::Module, n::Symbol)
     b = Base.Docs.Binding(m, n)

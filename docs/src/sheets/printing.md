@@ -9,8 +9,8 @@ These set what LibreOffice's Format ▸ Page Style and Format ▸ Print Ranges s
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Budget")
-sh = xf["Budget"]
+ods = newods("Budget")
+sh = ods["Budget"]
 sh["A1:C1"] = ["Month" "Income" "Costs"]
 for i in 1:60
     sh[i+1, 1] = "Month $i"; sh[i+1, 2] = 1000 + 10i; sh[i+1, 3] = 800 + 7i

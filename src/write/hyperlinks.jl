@@ -512,7 +512,7 @@ getHyperlink(ws::Worksheet, row::Integer, col::Integer) = getHyperlink(ws, CellR
 
 """
     getHyperlinks(sheet) -> Vector{NamedTuple}
-    getHyperlinks(xf::ODSFile) -> Vector{NamedTuple}
+    getHyperlinks(ods::ODSFile) -> Vector{NamedTuple}
 
 Every hyperlink of a sheet, or of every sheet, by row and then column: each URL field of a
 cell, then its cell link, as [`getHyperlink`](@ref) gives them.

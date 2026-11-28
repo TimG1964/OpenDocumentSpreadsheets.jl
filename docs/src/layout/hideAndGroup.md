@@ -9,8 +9,8 @@ CurrentModule = OpenDocumentSpreadsheets
 ```julia
 using OpenDocumentSpreadsheets
 
-xf = newods("Year")
-sh = xf["Year"]
+ods = newods("Year")
+sh = ods["Year"]
 months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 sh["A1:B1"] = ["Month" "Sales"]
 for (i, m) in enumerate(months)

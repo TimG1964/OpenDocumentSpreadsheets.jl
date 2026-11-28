@@ -19,7 +19,7 @@ const _REF_ATTRS = Set(["table:formula", "table:expression", "table:condition", 
 """
     RefRewriter(ops, src)
 
-The operations to replay (`xf.ops`) on the text of `src` (content.xml or the flat document), with:
+The operations to replay (`ods.ops`) on the text of `src` (content.xml or the flat document), with:
 - `hits`: where in `src` the start tags with registered attributes are, found by one regex pass
   (sorted), so that any piece of `src` is copied in one write when it holds none
 - `cf`: the rewritten conditional-format conditions found in the document ((condition body, base) →

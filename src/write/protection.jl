@@ -213,7 +213,7 @@ end
 _wbprot_changed(xf::ODSFile) = xf.wbprotection !== nothing && xf.wbprotection.changed
 
 """
-    protectWorkbook(xf; password=nothing, structure=true, windows=false)
+    protectWorkbook(ods; password=nothing, structure=true, windows=false)
 
 Protect the file's structure, as LibreOffice's *Tools → Protect Spreadsheet Structure* does: its
 sheets can't then be added, deleted, moved, renamed, hidden or shown in LibreOffice. `password` is
@@ -238,7 +238,7 @@ function protectWorkbook(xf::ODSFile; password::Union{Nothing,AbstractString} = 
 end
 
 """
-    unprotectWorkbook(xf) -> Bool
+    unprotectWorkbook(ods) -> Bool
 
 Remove the file's structure protection, whatever its password. `false` if it had none. The
 sheets keep their own protection.
@@ -252,14 +252,14 @@ function unprotectWorkbook(xf::ODSFile)
 end
 
 """
-    isWorkbookProtected(xf) -> Bool
+    isWorkbookProtected(ods) -> Bool
 
 Whether the file's structure is protected. Works on read-only files.
 """
 isWorkbookProtected(xf::ODSFile) = get(_wb_protection(xf).attrs, "table:structure-protected", "false") == "true"
 
 """
-    getWorkbookProtection(xf) -> Union{Nothing, NamedTuple}
+    getWorkbookProtection(ods) -> Union{Nothing, NamedTuple}
 
 How the file is protected, or `nothing`: `(password, structure, windows)`, `windows` always
 `false` (LibreOffice has no window protection).
@@ -308,7 +308,7 @@ end
 
 """
     setCellProtection(sheet, ref; locked=nothing, hidden=nothing, hideAll=nothing, hidePrint=nothing) -> String or -1
-    setCellProtection(sheet, row, col; …) / setCellProtection(xf, "Sheet1.B2:D10"; …)
+    setCellProtection(sheet, row, col; …) / setCellProtection(ods, "Sheet1.B2:D10"; …)
 
 Set whether cells are locked, and whether their formulas are hidden, on a protected sheet, as the
 *Cell Protection* tab of LibreOffice's *Format Cells* does (`style:cell-protect`). Every
@@ -327,7 +327,7 @@ end
 
 """
     getCellProtection(sheet, ref) -> NamedTuple
-    getCellProtection(sheet, row, col) / getCellProtection(xf, "Sheet1.B2")
+    getCellProtection(sheet, row, col) / getCellProtection(ods, "Sheet1.B2")
 
 `(locked, hidden, hideAll, hidePrint)` for one cell: locked and not hidden unless its format says
 otherwise. LibreOffice's *Hide all* (`hideAll`) also reads as locked and hidden; `hidePrint` is

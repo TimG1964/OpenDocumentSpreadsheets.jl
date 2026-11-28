@@ -15,7 +15,7 @@ for f in (:addComment, :deleteComment, :getComment, :addThreadedComment, :addThr
           :deleteImage, :getDataValidation, :setFormula, :setColoredDataBars)
     @eval begin
         """
-            $($(string(f)))(xf::ODSFile, "Sheet1.A1", args...; kw...)
+            $($(string(f)))(ods::ODSFile, "Sheet1.A1", args...; kw...)
 
         The same, on a cell or range given with its sheet.
         """
