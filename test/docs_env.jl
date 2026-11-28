@@ -6,8 +6,8 @@
 # first example makes; a file a page wrote itself is never replaced, so the Tutorial's examples run on
 # the file as its earlier examples left it. Two pictures are there too. The variables some reference
 # pages' prose describes are defined (`sh`, a sheet with values and an error; `xf`, its file). A block
-# that needs a package the tests don't have (DataFrames) is skipped, and a million rows become a
-# thousand. Outputs in comments aren't checked: the point is that what the docs show works.
+# that needs a package the tests don't have (DataFrames; CairoMakie unless ODS_DOCS_MAKIE=true) is
+# skipped, and a million rows become a thousand. Outputs in comments aren't checked: the point is that what the docs show works.
 #
 # A screenshot marker after a block, `<!-- shot: NAME key=value … flag … -->`, names the image of what the
 # block made (see `docs/screenshots/README.md`). It sits in a "```@raw html" block, which the pattern
@@ -108,6 +108,9 @@ function run_docs_page(p::AbstractString, dir::AbstractString; after = (m, k, sh
     end
     for (k, (b, shots)) in enumerate(blocks)
         (occursin("Pkg.add", b) || occursin("using DataFrames", b)) && continue
+        # a plot made with CairoMakie (the Examples page): only where it is installed and asked for,
+        # as for that page's screenshot (docs/screenshots/README.md)
+        occursin("using CairoMakie", b) && get(ENV, "ODS_DOCS_MAKIE", "") != "true" && continue
         b = replace(b, "1_000_000" => "1_000")      # the streaming example, scaled down
         _docs_files(dir, b, written)
         err = nothing

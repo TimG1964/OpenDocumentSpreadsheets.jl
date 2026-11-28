@@ -120,6 +120,7 @@ end
 _group("formulas", "formulas") do
     @testfile "OpenFormula" "formula/test_openformula.jl"
     @testfile "references" "formula/test_refs.jl"
+    @testfile "array formulas" "formula/test_arrays.jl"
 end
 _group(("write", "write-cells"), "write: cells and sheets") do
     @testfile "writing" "write/test_write.jl"

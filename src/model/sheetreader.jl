@@ -87,6 +87,7 @@ mutable struct SheetReader
     nextrow::Int                 # the row number of the next table:table-row
     cols::Vector{ColRun}
     merges::Vector{CellRange}
+    arrays::Vector{CellRange}    # array formulas' areas (F-095)
     skip_before::Int
     stop_after::Int
     done::Bool
@@ -107,7 +108,7 @@ function SheetReader(node::XML.LazyNode{String}, styles::StyleIndex;
                      scan::Bool = _SCAN[])
     c = XML.Cursor(node)
     XML.next!(c)                 # on table:table (depth 1)
-    r = SheetReader(node, c, styles, 1, ColRun[], CellRange[], Int(skip_before), Int(stop_after), false,
+    r = SheetReader(node, c, styles, 1, ColRun[], CellRange[], CellRange[], Int(skip_before), Int(stop_after), false,
                     false, "", 0, 0, NTuple{2,UnitRange{Int}}[], CellRun[], IOBuffer())
     scan && _scan_start!(r)
     return r
@@ -130,12 +131,12 @@ function next_row!(r::SheetReader)
     r.done && return nothing
     if r.scan
         mark = r.nextrow
-        nmerges = length(r.merges)
+        nmerges = length(r.merges); narrays = length(r.arrays)
         try
             return _scan_next_row!(r)
         catch e
             e isa _ScanFallback || rethrow()
-            _scan_to_cursor!(r, mark, nmerges)
+            _scan_to_cursor!(r, mark, nmerges, narrays)
         end
     end
     c = r.c
@@ -255,6 +256,8 @@ struct CellAttrs
     formula::Union{Nothing,String}
     colspan::Int
     rowspan::Int
+    mcols::Int                   # an array formula's area (table:number-matrix-*-spanned); 0: none
+    mrows::Int
 end
 
 # Reads the cell at the cursor `c`, starting at column `col`; pushes its run if it has
@@ -281,6 +284,7 @@ function _cursor_cell_attrs(r::SheetReader, c::XML.Cursor)
     strv = nothing; currency = nothing
     formula = nothing
     colspan = 1; rowspan = 1
+    mcols = 0; mrows = 0
     for (k, v) in XML.eachattribute!(c)
         # by frequency in LibreOffice output
         if k == "office:value-type"
@@ -309,9 +313,14 @@ function _cursor_cell_attrs(r::SheetReader, c::XML.Cursor)
             colspan = _file_count(v, 1, 1, SheetCore.MAX_COLS + 1)
         elseif k == "table:number-rows-spanned"
             rowspan = _file_count(v, 1, 1, SheetCore.MAX_ROWS + 1)
+        elseif k == "table:number-matrix-columns-spanned"
+            mcols = _file_count(v, 1, 1, SheetCore.MAX_COLS + 1)
+        elseif k == "table:number-matrix-rows-spanned"
+            mrows = _file_count(v, 1, 1, SheetCore.MAX_ROWS + 1)
         end
     end
-    return CellAttrs(count, style, vtype, cvtype, value, datev, timev, boolv, strv, currency, formula, colspan, rowspan)
+    return CellAttrs(count, style, vtype, cvtype, value, datev, timev, boolv, strv, currency, formula, colspan, rowspan,
+                     mcols, mrows)
 end
 
 # The cell's value from its attributes: (kind, flags, bits, text, needs_text), where
@@ -374,6 +383,13 @@ function _store_cell!(r::SheetReader, a::CellAttrs, rowno::Int, col::Int, count:
     # sums can't overflow.
     if (colspan > 1 || rowspan > 1) && rowno + rowspan - 1 <= SheetCore.MAX_ROWS && col + colspan - 1 <= SheetCore.MAX_COLS
         push!(r.merges, CellRange(CellRef(rowno, col), CellRef(rowno + rowspan - 1, col + colspan - 1)))
+    end
+    # An array formula's area (F-095): its anchor has the formula and either span (the other is 1).
+    if formula !== nothing && (a.mcols > 0 || a.mrows > 0)
+        mc = max(a.mcols, 1); mr = max(a.mrows, 1)
+        if rowno + mr - 1 <= SheetCore.MAX_ROWS && col + mc - 1 <= SheetCore.MAX_COLS
+            push!(r.arrays, CellRange(CellRef(rowno, col), CellRef(rowno + mr - 1, col + mc - 1)))
+        end
     end
     if kind !== CK_EMPTY || formula !== nothing
         if style >= 0
@@ -480,11 +496,13 @@ mutable struct SheetStore
     rows::Vector{RowData}
     cols::Vector{ColRun}
     merges::Vector{CellRange}
+    arrays::Vector{CellRange}    # array formulas' areas, by anchor (F-095)
     dimension::Union{Nothing,CellRange}
     stale::Bool
 end
-SheetStore(rows, cols, merges, dim) = SheetStore(rows, cols, merges, dim, false)
-SheetStore() = SheetStore(RowData[], ColRun[], CellRange[], nothing, false)
+SheetStore(rows, cols, merges, dim) = SheetStore(rows, cols, merges, CellRange[], dim, false)
+SheetStore(rows, cols, merges, arrays, dim) = SheetStore(rows, cols, merges, arrays, dim, false)
+SheetStore() = SheetStore(RowData[], ColRun[], CellRange[], CellRange[], nothing, false)
 
 """
     store_dimension(s::SheetStore) -> Union{CellRange, Nothing}
@@ -524,8 +542,29 @@ function read_store(node::XML.LazyNode{String}, styles::StyleIndex;
     end
     dim = isempty(rows) ? nothing :
           CellRange(CellRef(Int(rows[1].row), minc), CellRef(_lastrow(rows[end]), maxc))
-    return SheetStore(rows, r.cols, r.merges, dim)
+    return SheetStore(rows, r.cols, r.merges, r.arrays, dim)
 end
+
+# The area of the array formula holding cell (row, col), in `arrays` (sorted by anchor), or `nothing`.
+function _array_at(arrays::Vector{CellRange}, row::Integer, col::Integer)
+    for a in arrays
+        row_number(a.start) > row && break
+        row <= row_number(a.stop) && column_number(a.start) <= col <= column_number(a.stop) && return a
+    end
+    return nothing
+end
+
+# The area of the array formula anchored at (row, col), or `nothing`.
+function _array_anchored(arrays::Vector{CellRange}, row::Integer, col::Integer)
+    for a in arrays
+        r = row_number(a.start)
+        r > row && break
+        r == row && column_number(a.start) == col && return a
+    end
+    return nothing
+end
+
+const _NO_ARRAYS = CellRange[]
 
 # The row holding row number `row`, or `nothing`.
 _row_at(s::SheetStore, row::Integer) = _row_at(s.rows, row)

@@ -50,6 +50,14 @@ alike from one run to the next. The same run gives the same pictures byte for by
 | `cursor=A1`, `cursor=keep` | the cursor (default A1), or the one the example set |
 | `size=WxH` | the window's size in pixels (default 2400x1300) |
 
+The Examples page's plot is made with CairoMakie, which the tests don't have, so its example is
+skipped unless `ODS_DOCS_MAKIE=true`. To make its picture, run the script in an environment that adds
+CairoMakie to the package's (a scratch project stacked on `JULIA_LOAD_PATH`) with that variable set:
+
+```
+ODS_DOCS_MAKIE=true julia --project=. docs/screenshots/make_screenshots.jl examples_plot
+```
+
 `test/test_docs.jl` checks that every marker is in its raw HTML block, followed by its picture, that every picture has a
 description and is used, and that the pictures stay under 3 MB in all.
 

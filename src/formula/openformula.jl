@@ -254,17 +254,38 @@ The UI notation follows LibreOffice with its en-US settings: `,` between functio
 and between the columns of an inline array, `;` between its rows. Formulas written in
 another namespace than OpenFormula (such as `msoxl:`) lose their prefix and are otherwise
 returned unchanged.
+
+Every cell of an array formula gives the formula in braces, as LibreOffice's formula bar
+shows it: `"{=A1:A3*2}"` ([`getArrayFormulas`](@ref)). With `raw=true`, only the first cell
+of its range has one, as it is stored.
 """
-function getFormula(ws::Worksheet, ref; raw::Bool = false)
-    c = getcell(ws, ref)
-    c isa AbstractCell || throw(ODSError("getFormula reads one cell; `$ref` is a range."))
-    return _formula_text(c, raw)
+getFormula(ws::Worksheet, ref::CellRef; raw::Bool = false) = _formula_at(ws, row_number(ref), column_number(ref), raw)
+getFormula(ws::Worksheet, row::Integer, col::Integer; raw::Bool = false) = _formula_at(ws, Int(row), Int(col), raw)
+getFormula(ws::Worksheet, ref; raw::Bool = false) = _formula_of(_sheet_cell(ws, ref), ref, raw)
+getFormula(xf::ODSFile, ref::AbstractString; raw::Bool = false) = _formula_of(ref_chooser(_sheet_cell, xf, ref), ref, raw)
+
+# The sheet and cell a reference names, or `nothing` for a range (or a name that isn't a reference).
+_sheet_cell(ws::Worksheet, ref::AbstractString) = ref_chooser(_sheet_cell, ws, ref)
+_sheet_cell(ws::Worksheet, r::CellRef) = (ws, r)
+_sheet_cell(ws::Worksheet, r::SheetCellRef) = (do_sheet_names_match(ws, r); (ws, r.cellref))
+_sheet_cell(xf::ODSFile, r::SheetCellRef) = (getsheet(xf, r.sheet), r.cellref)
+_sheet_cell(_, _) = nothing
+
+function _formula_of(t, ref, raw::Bool)
+    t isa Tuple || throw(ODSError("getFormula reads one cell; `$ref` is a range."))
+    ws, r = t
+    return _formula_at(ws, row_number(r), column_number(r), raw)
 end
-getFormula(ws::Worksheet, row::Integer, col::Integer; raw::Bool = false) = _formula_text(getcell(ws, row, col), raw)
-function getFormula(xf::ODSFile, ref::AbstractString; raw::Bool = false)
-    c = getcell(xf, ref)
-    c isa AbstractCell || throw(ODSError("getFormula reads one cell; `$ref` is a range."))
-    return _formula_text(c, raw)
+
+# The formula of cell (r, c), in braces if it is one of an array formula's cells (F-095).
+function _formula_at(ws::Worksheet, r::Int, c::Int, raw::Bool)
+    s = is_cache_enabled(ws) || ws.entry === nothing ? _cached_store(ws) : _store_for(ws, 1:r)
+    a = isempty(s.arrays) ? nothing : _array_at(s.arrays, r, c)
+    a === nothing && return _formula_text(getcell(ws, r, c), raw)
+    anchor = row_number(a.start) == r && column_number(a.start) == c
+    raw && return anchor ? _formula_text(getcell(ws, r, c), true) : nothing
+    t = _formula_text(getcell(ws, a.start), false)
+    return t === nothing ? nothing : "{" * t * "}"
 end
 
 _formula_text(::EmptyCell, ::Bool) = nothing

@@ -137,3 +137,23 @@ end
         @test getMergedCells(r2) == [CellRange("A1:C2")] && r2["A1"] === Int64(1) && ismissing(r2["C1"])
     end
 end
+
+@testset "identical rows each with a merge stay apart" begin
+    # A block styled whole, the same merge on three rows, then a format over all three: the rows were
+    # stored as one repeated row, and a repeated row's merge is its first row's only (F-092).
+    for ext in ("ods", "fods")
+        f = newods("F"); s = f["F"]
+        setFill(s, "A1:K20"; pattern = "solid", fgColor = "D9D9D9")
+        mergeCells(s, "D11:G11,D12:G12,D13:G13")
+        setCellProtection(s, "D11:D13"; locked = false)
+        p = writeods(mtmp("m.$ext"), f)
+        @test getMergedCells(openods(p)["F"]) == CellRange.(["D11:G11", "D12:G12", "D13:G13"])
+    end
+    x = openods(joinpath(DATA, "lo-scenarios.ods"); mode = "rw")         # the same in a patched file
+    s = x["S01-gaps"]
+    setFill(s, "H20:M30"; pattern = "solid", fgColor = "D9D9D9")
+    mergeCells(s, "I20:K20,I21:K21,I22:K22")
+    setCellProtection(s, "I20:I22"; locked = false)
+    p = writeods(mtmp("p.ods"), x)
+    @test getMergedCells(openods(p)["S01-gaps"]) == CellRange.(["I20:K20", "I21:K21", "I22:K22"])
+end

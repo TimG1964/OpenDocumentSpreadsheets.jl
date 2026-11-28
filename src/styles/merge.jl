@@ -92,6 +92,11 @@ function mergeCells(x::Union{Worksheet,ODSFile}, ref...)
         for m in s.merges
             _overlaps(rng, m) && throw(ODSError("Merged range `$rng` cannot overlap the merged range `$m`."))
         end
+        for a in s.arrays                                 # LibreOffice merges an array formula only whole (F-095)
+            (_overlaps(rng, a) && !_covers(rows, cols, a)) &&
+                throw(ODSError("Cannot merge `$rng`: it holds part of the array formula in `$a`, and LibreOffice merges " *
+                               "an array formula's cells only all together."))
+        end
         r1, c1 = first(rows), first(cols)
         for r in rows, c in cols                          # the other cells are emptied (XLSX.jl)
             (r, c) == (r1, c1) && continue

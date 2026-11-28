@@ -14,7 +14,7 @@ CurrentModule = OpenDocumentSpreadsheets
   by row. An edited file keeps everything you didn't change exactly as it was
   ([Creating and editing files](tutorial/creatingFiles.md), [Saving and large files](saving.md)).
 - **Formats:** `.ods`, flat `.fods` and `.ots` templates, in ODF 1.4 (as LibreOffice writes) or 1.3.
-- **Formulas** in the notation LibreOffice's formula bar shows, and **named ranges and
+- **Formulas**, array formulas included, in the notation LibreOffice's formula bar shows, and **named ranges and
   expressions** ([Formulas](data/formulas.md), [Named ranges](data/namedRanges.md)).
 - **Database ranges** with totals rows, **AutoFilters** that filter and sort as LibreOffice does,
   and **Validity** rules with drop-down lists ([Database ranges](data/tables.md),

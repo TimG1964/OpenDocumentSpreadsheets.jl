@@ -139,10 +139,17 @@ function getAxisNumberFormatCode(c::AbstractChart, ax::AxisRef)
     doc, n, _ = _axis(c, ax)
     ds = get(_style(doc, n), "style:data-style-name", nothing)
     ds === nothing && return nothing
-    m = match(Regex("<number:[a-z-]+-style style:name=\"" * ds * "\".*?</number:[a-z-]+-style>", "s"), doc.text)
+    m = _chart_data_style(doc.text, ds)
     m === nothing && return nothing
-    return first(_style_code(m.match))
+    return _mapped_style_code(m, n -> something(_chart_data_style(doc.text, n), "<x/>"))
 end
+
+# The XML of data style `name` in a chart object's text, or `nothing`.
+function _chart_data_style(text::AbstractString, name::AbstractString)
+    m = match(Regex("<number:[a-z-]+-style style:name=\"" * _rx_escape(name) * "\".*?</number:[a-z-]+-style>", "s"), text)
+    return m === nothing ? nothing : m.match
+end
+_rx_escape(s::AbstractString) = replace(s, r"[\\^$.|?*+()\[\]{}]" => s"\\\0")
 getAxisNumberFormatLinked(c::AbstractChart, ax::AxisRef) = _bool(get(_axis_style(c, ax), "chart:link-data-style-to-source", nothing))
 
 function _ticks(d::Dict{String,String}, which::String)

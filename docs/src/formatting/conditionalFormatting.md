@@ -90,9 +90,10 @@ setColumnWidth(scales, "A:C"; width = 14)
 ![The squares 1 to 100 three times: in column A with green data bars growing with the value, in column B shaded from green at 1 through white to red at 100, and in column C with red down, yellow sideways and green up arrows](../images/condfmt_scales.png)
 
 Each comes with presets: the data bar colours, two- and three-colour scales, and LibreOffice's icon
-sets, including its `3Smilies` and `3ColorSmilies`. [`setColoredDataBars`](@ref
-OpenDocumentSpreadsheets.setColoredDataBars) sets a data bar's colours for positive and negative
-values, and `minLength` and `maxLength` its shortest and longest bar.
+sets, including its `3Smilies` and `3ColorSmilies`. A data bar's own keywords set its colours for
+positive and negative values (`fill_col`, `neg_fill_col`), and `minLength` and `maxLength` its
+shortest and longest bar. [`setColoredDataBars`](@ref OpenDocumentSpreadsheets.setColoredDataBars)
+colours the bars of a range by value, in bands (see [Examples](@ref "Data bars in several colours")).
 
 ## Reading and clearing
 

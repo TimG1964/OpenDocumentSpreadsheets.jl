@@ -263,12 +263,13 @@ end
 # Leaves scan mode after a `_ScanFallback`: the cursor walk reads on from row `mark`, the
 # first row the failed call had not finished. Its columns are read again, and the merges
 # of that call are dropped (the cursor walk records them again).
-function _scan_to_cursor!(r::SheetReader, mark::Int, nmerges::Int)
+function _scan_to_cursor!(r::SheetReader, mark::Int, nmerges::Int, narrays::Int)
     r.scan = false
     r.c = XML.Cursor(r.node)
     XML.next!(r.c)                        # on table:table, as the constructor leaves it
     empty!(r.cols)
     resize!(r.merges, nmerges)
+    resize!(r.arrays, narrays)
     r.nextrow = 1
     r.skip_before = max(r.skip_before, mark)
     r.done = false
@@ -409,7 +410,7 @@ end
 # them needs XML.jl's white-space normalization (a sentinel, not `nothing`, so that the
 # result is never boxed).
 const _FALLBACK_ATTRS = CellAttrs(-1, Int32(-1), _NO_ATTR, _NO_ATTR, _NO_ATTR, _NO_ATTR, _NO_ATTR, _NO_ATTR,
-                                  nothing, nothing, nothing, 1, 1)
+                                  nothing, nothing, nothing, 1, 1, 0, 0)
 
 function _scan_cell_attrs(r::SheetReader, s::String)
     count = 1
@@ -419,6 +420,7 @@ function _scan_cell_attrs(r::SheetReader, s::String)
     strv = nothing; currency = nothing
     formula = nothing
     colspan = 1; rowspan = 1
+    mcols = 0; mrows = 0
     for (an, av) in r.attrs
         if _seq(s, an, "office:value-type")
             vtype = @_cell_attr(s, av)
@@ -446,9 +448,14 @@ function _scan_cell_attrs(r::SheetReader, s::String)
             colspan = _file_count(@_cell_attr(s, av), 1, 1, SheetCore.MAX_COLS + 1)
         elseif _seq(s, an, "table:number-rows-spanned")
             rowspan = _file_count(@_cell_attr(s, av), 1, 1, SheetCore.MAX_ROWS + 1)
+        elseif _seq(s, an, "table:number-matrix-columns-spanned")
+            mcols = _file_count(@_cell_attr(s, av), 1, 1, SheetCore.MAX_COLS + 1)
+        elseif _seq(s, an, "table:number-matrix-rows-spanned")
+            mrows = _file_count(@_cell_attr(s, av), 1, 1, SheetCore.MAX_ROWS + 1)
         end
     end
-    return CellAttrs(count, style, vtype, cvtype, value, datev, timev, boolv, strv, currency, formula, colspan, rowspan)
+    return CellAttrs(count, style, vtype, cvtype, value, datev, timev, boolv, strv, currency, formula, colspan, rowspan,
+                     mcols, mrows)
 end
 
 # The text of the cell's paragraphs, as `_cell_text!` reads it, from `j` (after the cell's

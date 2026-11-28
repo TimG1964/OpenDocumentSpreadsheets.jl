@@ -175,6 +175,19 @@ function _row_bounds!(bps::Vector{Int}, rows::Vector{RowData}, a::Int, b::Int)
     end
     return bps
 end
+# Adds to `bps` every row of the repeated rows in a:b that hold a merge's anchor: each is written
+# alone, as a repeated row's merge is its first row's only (F-092).
+function _anchor_bounds!(bps::Vector{Int}, rows::Vector{RowData}, a::Int, b::Int)
+    i = _first_row_index(rows, a)
+    while i <= length(rows) && rows[i].row <= b
+        rd = rows[i]
+        rd.count > 1 && _has_anchor(rd) && append!(bps, Int(rd.row):_lastrow(rd) + 1)
+        i += 1
+    end
+    return bps
+end
+_has_anchor(rd::RowData) = any(r -> r.data.colspan > 1 || r.data.rowspan > 1, rd.runs)
+
 function _row_bounds!(bps::Vector{Int}, v::Vector{T}, a::Int, b::Int) where {T<:Union{ColFormat,RowFormat}}
     i = _fmt_index(v, a)
     while i <= length(v) && _start(v[i]) <= b

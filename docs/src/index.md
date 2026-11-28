@@ -56,6 +56,8 @@ writetable("costs.ods", dt; sheetname = "Costs", overwrite = true)   # write it 
 - [Supported features](features.md) lists what the package does.
 - The guide's sections cover data, formatting, layout, sheets, pictures and notes, and charts, each
   with pictures of the result in LibreOffice.
+- [Examples](examples.md) works through seven complete tasks, from a summary made with formulas to
+  a diverging bar chart.
 - The [API reference](api.md) documents every function.
 - Moving code from [XLSX.jl](https://github.com/JuliaData/XLSX.jl)? Its functions are here with the
   same names and arguments, and [Coming from XLSX.jl](@ref) lists the differences.

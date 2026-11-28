@@ -152,7 +152,7 @@ export
     addSparklines, getSparklines, deleteSparklines
 
 @static if VERSION >= v"1.11"
-    eval(Meta.parse("public getcell, getcellrange, getFormula, getRichTextString, get_dimension, ODSError, Cell, EmptyCell, DataTable, TableRow, TableRowIterator, SheetRow, StreamWriter, StreamSheet, " *
+    eval(Meta.parse("public getcell, getcellrange, getFormula, getArrayFormulas, getRichTextString, get_dimension, ODSError, Cell, EmptyCell, DataTable, TableRow, TableRowIterator, SheetRow, StreamWriter, StreamSheet, " *
                     "getFont, getBorder, getFill, getAlignment, getFormat, getText, getDefaultFont, CellFont, CellFill, CellBorder, CellAlignment, CellFormat, getColumnWidth, getRowHeight, getCellStyle, " *
                     "getDefinedNames, getAllDefinedNames, DefinedName, isRowHidden, isColumnHidden, getSheetVisibility, getTabColor, getRowOutlineLevel, getColumnOutlineLevel, getSheetView, " *
                     "isSheetProtected, getSheetProtection, getCellProtection, isWorkbookProtected, getWorkbookProtection, " *

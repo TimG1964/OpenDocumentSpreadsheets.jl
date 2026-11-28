@@ -38,6 +38,7 @@ EmptyCell
 iserror
 geterror
 getFormula
+getArrayFormulas
 getRichTextString
 RichTextString
 RichTextRun

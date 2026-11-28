@@ -62,6 +62,11 @@ clearConditionalFormats
   still accepted. Lists of areas can also use `~`.
 - **Formulas** read and write in LibreOffice's notation (`=SUM(Sheet2.A1:B2,1)`), not
   Excel's.
+- **Array formulas** are LibreOffice's, which fill a fixed range and don't spill:
+  `setFormula(sh, "E1:E3"; val = "=UNIQUE(A1:A9)", array = true)` writes one over the range its
+  results fill. XLSX.jl's `spill` is an error. [`getFormula`](@ref) shows the formula in braces on
+  every cell of its range, as LibreOffice's formula bar does, and
+  [`getArrayFormulas`](@ref) lists the ranges.
 - **Durations:** a time cell of 24 hours or more, or a negative one, reads as a
   `Dates.CompoundPeriod`, not a `Time`.
 - **Cells:** a [`Cell`](@ref) holds its decoded value, its value type as a symbol, its

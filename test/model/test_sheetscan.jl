@@ -1,25 +1,25 @@
-# The byte scanner (D-047): the same rows, columns and merges as the XML.jl cursor walk, on
+# The byte scanner (D-047): the same rows, columns, merges and array formulas as the XML.jl cursor walk, on
 # every test file and on sheets written in each shape the scanner treats specially; the
 # prefix read's walk to a sheet's end; batched table columns.
 # Needs `fods`/`open_fods` from model/test_values.jl.
 
 using OpenDocumentSpreadsheets: SheetReader, next_row!, RowData, _SCAN, _SCAN_CELL_FALLBACKS, _SheetFinder, _find_sheet_end!
 
-# (rows, cols, merges) of a sheet read with or without the scanner
+# (rows, cols, merges, array formulas) of a sheet read with or without the scanner
 function _sheet_read(ws, scan; kw...)
     r = SheetReader(ws.entry.node, OpenDocumentSpreadsheets.get_odsfile(ws).styles; scan, kw...)
     rows = RowData[]
     while (rd = next_row!(r)) !== nothing
         push!(rows, rd)
     end
-    return rows, r.cols, r.merges
+    return rows, r.cols, r.merges, r.arrays
 end
 _same_rows(a::RowData, b::RowData) = a.row == b.row && a.count == b.count &&
     length(a.runs) == length(b.runs) && all(x.col == y.col && x.count == y.count && x.data == y.data for (x, y) in zip(a.runs, b.runs))
 function _same_read(ws; kw...)
     a = _sheet_read(ws, true; kw...)
     b = _sheet_read(ws, false; kw...)
-    return length(a[1]) == length(b[1]) && all(_same_rows.(a[1], b[1])) && a[2] == b[2] && a[3] == b[3]
+    return length(a[1]) == length(b[1]) && all(_same_rows.(a[1], b[1])) && a[2] == b[2] && a[3] == b[3] && a[4] == b[4]
 end
 
 @testset "scanner = cursor on every test file" begin
@@ -207,7 +207,7 @@ end
     ws = open_fods("""<table:table table:name="S"><table:table-row table:number-rows-repeated="1048575"><table:table-cell/></table:table-row>
                     <table:table-row><table:table-cell table:number-rows-spanned="2" office:value-type="float" office:value="1"/>
                     <table:table-cell table:number-columns-spanned="2" office:value-type="float" office:value="1"/></table:table-row></table:table>""")[1]
-    @test last(_sheet_read(ws, true)) == [OpenDocumentSpreadsheets.SheetCore.CellRange("B1048576:C1048576")]
+    @test _sheet_read(ws, true)[3] == [OpenDocumentSpreadsheets.SheetCore.CellRange("B1048576:C1048576")]
 end
 
 @testset "formats read huge counts as the cells do (code review Phase 4; 32-bit safe)" begin

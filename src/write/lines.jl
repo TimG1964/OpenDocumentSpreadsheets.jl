@@ -228,6 +228,50 @@ function _set_merge_state!(s::SheetStore, f::SheetFormats, row::Int, col::Int, c
     return
 end
 
+# What LibreOffice refuses for an array formula (F-095): inserting lines at the first of its lines
+# or inside them, when it has more than one (an array one row deep moves down when a row is
+# inserted at it); deleting part of it; and pushing it past the sheet's end. `at`, `n` as `shift_lines!`.
+function _check_array_lines(ws::Worksheet, s::SheetStore, axis::Int, at::Int, n::Int)
+    isempty(s.arrays) && return
+    word = axis == 1 ? "rows" : "columns"
+    line(x) = axis == 1 ? "row $x" : "column " * SheetCore.encode_column_number(x)
+    max = axis == 1 ? SheetCore.MAX_ROWS : SheetCore.MAX_COLS
+    for a in s.arrays
+        l = _lines(a, axis)
+        if n > 0
+            if length(l) > 1 && first(l) <= at <= last(l)
+                where = first(l) > 1 ? "before $(line(first(l) - 1)) or after $(line(last(l)))" : "after $(line(last(l)))"
+                throw(ODSError("Can't insert $word before $(line(at)) of `$(ws.name)`: LibreOffice doesn't insert $word at the " *
+                               "start of an array formula or inside it, and the array formula in $a has $(line(first(l))) " *
+                               "to $(line(last(l))). Insert them $where."))
+            end
+            last(l) >= at && last(l) + n > max &&
+                throw(ODSError("Can't insert $n $word into `$(ws.name)`: the array formula in $a would be pushed off the sheet."))
+        else
+            d1 = at; d2 = at - n - 1
+            (last(l) < d1 || first(l) > d2 || (d1 <= first(l) && last(l) <= d2)) ||
+                throw(ODSError("Can't delete $(line(d1))$(d1 == d2 ? "" : " to " * line(d2)) of `$(ws.name)`: that would " *
+                               "delete part of the array formula in $a, which LibreOffice refuses. Delete all of it or none."))
+        end
+    end
+    return
+end
+
+# The array formulas after the operation: one moves with its lines, and one whose lines are all
+# deleted goes (its cells went with them).
+function _shift_arrays!(s::SheetStore, axis::Int, at::Int, n::Int)
+    isempty(s.arrays) && return
+    max = axis == 1 ? SheetCore.MAX_ROWS : SheetCore.MAX_COLS
+    kept = CellRange[]
+    for a in s.arrays
+        nl = _range_after(_lines(a, axis), at, n, max)
+        isempty(nl) || push!(kept, _with_lines(a, axis, nl))
+    end
+    sort!(kept; by = a -> (row_number(a.start), column_number(a.start)))
+    empty!(s.arrays); append!(s.arrays, kept)
+    return
+end
+
 # The merges after the operation (on line numbers already moved): a merge moves, grows and shrinks
 # as a range; one whose anchor line is deleted, or that is left as one cell, goes and its cells are
 # uncovered (experiment 021).
@@ -484,6 +528,7 @@ function shift_lines!(ws::Worksheet, axis::Int, at::Int, n::Int)
         p === nothing ||
             throw(ODSError("Can't insert $n $(word)$(n == 1 ? "" : "s") into `$(ws.name)`: cell $(p) would be pushed off the sheet (LibreOffice refuses this too)."))
     end
+    _check_array_lines(ws, s, axis, at, n)
     what = n > 0 ? "inserting $(word)s into `$(ws.name)`" : "deleting $(word)s of `$(ws.name)`"
     _all_or_nothing(xf, what) do
         _shift_lines_now!(xf, ws, sheets, s, f, axis, at, n, maxl)
@@ -550,6 +595,7 @@ function _shift_lines_now!(xf::ODSFile, ws::Worksheet, sheets, s::SheetStore, f:
     _shift_notes!(ws, axis, at, n)                    # notes set or removed (phase 6 step 4)
     _shift_sortclear!(ws, axis, at, n)                # cells a sort filled (phase 6 step 9)
     merged = _shift_merges!(s, f, axis, at, n)
+    _shift_arrays!(s, axis, at, n)
     s.stale = true
     # what the patched save needs
     if ws.entry !== nothing
@@ -639,6 +685,10 @@ function _delete_lines!(ws::Worksheet, axis::Int, spans::Vector{UnitRange{Int}},
         _check_line(axis, last(r), what == "rows" ? "Row" : "Column")
     end
     merged = _merge_ranges(spans)
+    s = _cached_store(ws)                        # array formulas: all the spans checked before any goes
+    for r in merged
+        _check_array_lines(ws, s, axis, first(r), -length(r))
+    end
     for r in reverse(merged)
         shift_lines!(ws, axis, first(r), -length(r))
     end

@@ -56,6 +56,7 @@ makedocs(
             "Sparklines" => "charts/sparklines.md",
         ],
         "Saving and large files" => "saving.md",
+        "Examples" => "examples.md",
         "Coming from XLSX.jl" => "xlsx.md",
         "API reference" => Any[
             "Files, cells and tables" => "api.md",

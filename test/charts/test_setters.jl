@@ -320,6 +320,14 @@ end
         OC.setAxisNumberFormatCode(c, :y, code)
     end
     @test nstyles(c) == 1 && OC.getAxisNumberFormatCode(c, :y) == "0%"
+    # a format of several sections: a data style per further section (N100P0, …), applied by condition
+    OC.setAxisNumberFormatCode(c, :y, "0%;0%")
+    @test OC.getAxisNumberFormatCode(c, :y) == "0%;0%"
+    @test occursin(r"style:name=\"N10\dP0\"", OC._editable(c).text)
+    OC.setAxisNumberFormatCode(c, :y, "0.0;[Red]-0.0;\"zero\"")
+    @test OC.getAxisNumberFormatCode(c, :y) == "0.0;[Red]-0.0;\"zero\""
+    OC.setAxisNumberFormatCode(c, :y, "0%")                                  # the others' styles go
+    @test nstyles(c) == 1 && !occursin(r"style:name=\"N1\d\dP", OC._editable(c).text)
     # unchecked values
     @test_throws E OC.SchemeColor(:accent1; alpha = 150)                     # was written as transparency -50
     @test_throws E OC.SchemeColor(:accent1; lumMod = NaN)
@@ -360,6 +368,19 @@ end
         lo = getCharts(readods(joinpath(out, "halves.ods")))
         @test length(lo) == 2
         check(lo[1], lo[2])
+    end
+end
+
+@testset "axis formats of several sections (D-114)" begin
+    xf, ws = _chart_data_sheet()
+    c = OC.addChart(ws, :bar; anchor = "H2:O18")
+    OC.addSeries(c, "B2:B7"; categories = "A2:A7")
+    OC.setAxisNumberFormatCode(c, :y, "0%;0%")
+    dir = mktempdir(); p = joinpath(dir, "sections.ods"); writeods(p, xf)
+    @test OC.getAxisNumberFormatCode(getCharts(readods(p))[1], :y) == "0%;0%"
+    if lo_ok(LO_FIXTURE_MAJOR; what = "the axis format oracle")          # LibreOffice keeps the sections
+        lo_convert(p, "ods"; outdir = joinpath(dir, "lo"), profile = lo_profile_url(joinpath(dir, "profile")))
+        @test OC.getAxisNumberFormatCode(getCharts(readods(joinpath(dir, "lo", "sections.ods")))[1], :y) == "0%;0%"
     end
 end
 

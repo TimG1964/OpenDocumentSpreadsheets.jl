@@ -508,10 +508,16 @@ The format code of data style `name` (`"General"` for none or an unknown one).
 """
 function data_style_code(sh::StyleSheet, name::AbstractString)
     (isempty(name) || !haskey(sh.datastyles, name)) && return "General"
-    main, maps = _style_code(replace(sh.datastyles[name], "\$NAME" => _xattr(name)))
+    return _mapped_style_code(replace(sh.datastyles[name], "\$NAME" => _xattr(name)), n -> get(sh.datastyles, n, "<x/>"))
+end
+
+# The format code of a data style's XML, with the styles its `style:map`s apply (`lookup(name)`, the
+# XML of a style, `"<x/>"` for an unknown one) as its other sections.
+function _mapped_style_code(xml::AbstractString, lookup)
+    main, maps = _style_code(xml)
     isempty(maps) && return isempty(main) ? "General" : main
     conds = [replace(c, " " => "") for (c, _) in maps]
-    secs = [first(_style_code(get(sh.datastyles, n, "<x/>"))) for (_, n) in maps]
+    secs = [first(_style_code(lookup(n))) for (_, n) in maps]
     std = any(s -> conds == s, _STD_MAPS) ||
           (length(conds) == 2 && conds == ["value()>=0", "value()<0"] && secs[1] == secs[2])
     if std

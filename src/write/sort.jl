@@ -85,56 +85,6 @@ end
 # Refusals
 #
 
-# The array formulas of a sheet's original cells: (row, col, rows, cols), current numbers. A table
-# without any is not walked.
-function _matrix_cells(ws::Worksheet)
-    out = NTuple{4,Int}[]
-    ws.entry === nothing && return out
-    node = ws.entry.node
-    src = parent(XML.sourcetext(node))
-    sp = XML.sourcespan(node)
-    occursin("number-matrix-", SubString(src, first(sp), last(sp))) || return out
-    row = Ref(0)
-    walk(n::XML.LazyNode) = begin
-        c = XML.Cursor(n)
-        XML.next!(c)
-        XML.for_each_child!(c) do ch
-            XML.nodetype(ch) === XML.Element || return
-            t = XML.tag(ch)
-            if t == "table:table-row"
-                nrows = min(_repeat_attr(ch, "table:number-rows-repeated"), SheetCore.MAX_ROWS - row[])
-                r0 = row[] + 1
-                row[] += nrows
-                rc = XML.Cursor(XML.LazyNode(ch)); XML.next!(rc)
-                col = 0
-                XML.for_each_child!(rc) do cc
-                    XML.nodetype(cc) === XML.Element || return
-                    if XML.tag(cc) in ("table:table-cell", "table:covered-table-cell")
-                        csp = XML.sourcespan(XML.LazyNode(cc))
-                        text = SubString(src, first(csp), last(csp))
-                        k = max(1, _attr_int(text, "table:number-columns-repeated", 1))
-                        e = _start_tag_end(text)
-                        tag = SubString(text, 1, e)
-                        if occursin("number-matrix-", tag)
-                            nc = _attr_int(tag, "table:number-matrix-columns-spanned", 1)
-                            nr = _attr_int(tag, "table:number-matrix-rows-spanned", 1)
-                            r = _current_line(ws.rowmap, r0); cl = _current_line(ws.colmap, col + 1)
-                            (r == 0 || cl == 0) || push!(out, (r, cl, nr, nc))
-                        end
-                        col += k
-                    end
-                    XML.skip_element!(cc)
-                end
-            elseif t in _ROW_CONTAINERS
-                walk(XML.LazyNode(ch))
-            end
-            XML.skip_element!(ch)
-        end
-    end
-    walk(node)
-    return out
-end
-
 _overlaps(a1, b1, a2, b2) = a1 <= b2 && a2 <= b1
 
 # What LibreOffice refuses to sort (F-072): merged cells, unless the formats stay; and what this
@@ -148,8 +98,9 @@ function _sort_check(ws::Worksheet, a::Int, c1::Int, b::Int, c2::Int, formats::B
                                "without their formats: give `includeFormats=false`."))
         end
     end
-    for (r, c, nr, nc) in _matrix_cells(ws)
-        (_overlaps(r, r + nr - 1, a, b) && _overlaps(c, c + nc - 1, c1, c2)) &&
+    for m in _cached_store(ws).arrays           # the sheet's array formulas (F-095)
+        r, c = row_number(m.start), column_number(m.start)
+        (_overlaps(r, row_number(m.stop), a, b) && _overlaps(c, column_number(m.stop), c1, c2)) &&
             throw(ODSError("Cannot sort `$area`: cell $(_db_cell(r, c)) holds an array formula, which a sort can't move."))
     end
     return

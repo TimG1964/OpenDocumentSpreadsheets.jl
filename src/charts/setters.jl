@@ -1035,20 +1035,29 @@ function setAxisNumberFormatCode(c::AbstractChart, ax, code)
     name = "N0"
     if r !== nothing
         maps, main = r
-        isempty(maps) || throw(ODSError("A chart axis takes a format of one section."))
-        body = _ds_body(main)
         a = _auto_styles(o)
         named(n) = (q = findfirst(q -> _tget(o, q, "style:name") == n, _tkids(o, a)); q === nothing ? nothing : _tkids(o, a)[q])
+        # The data styles of name N$k: one per further section (N$(k)P0, …, as LibreOffice names them),
+        # then its own, which applies them by condition (`style:map`), as for a cell's format.
+        function frags(k)
+            nm = "N$k"
+            subs = [replace(_ds_body(s), "\$NAME" => "$(nm)P$(j - 1)") for (j, (_, s)) in enumerate(maps)]
+            mapxml = join("<style:map style:condition=\"" * sprint(_escape_attr, cond) * "\" style:apply-style-name=\"$(nm)P$(j - 1)\"/>"
+                          for (j, (cond, _)) in enumerate(maps))
+            return [subs; replace(_ds_body(main, mapxml), "\$NAME" => nm)]
+        end
         # the object's data style with this body, if it has one: each call added another
         k = 100
         while (q = named("N$k")) !== nothing
-            _tnode(o, q) == _tfrag1(replace(body, "\$NAME" => "N$k")) && break
+            _tnode(o, q) == _tfrag1(last(frags(k))) && break
             k += 1
         end
         name = "N$k"
         if named(name) === nothing                   # before the styles, as LibreOffice writes them
             i = findfirst(c -> _isel(c) && XML.tag(c) == "style:style", collect(XML.children(_tnode(o, a))))
-            _tinsert!(o, a, something(i, typemax(Int)), _tfrag1(replace(body, "\$NAME" => name)))
+            for (j, f) in enumerate(frags(k))
+                _tinsert!(o, a, i === nothing ? typemax(Int) : i + j - 1, _tfrag1(f))
+            end
         end
     end
     q = _style_el(o, st)
@@ -1060,12 +1069,14 @@ function setAxisNumberFormatCode(c::AbstractChart, ax, code)
 end
 
 # Removes data style `name` from the chart object if it is one this package made (`N100` on) and
-# no style uses it any more: a replaced axis format was kept.
+# no style uses it any more, with the styles of its other sections (`N100P0`, …): a replaced axis
+# format was kept.
 function _drop_own_data_style!(o, name::AbstractString)
     k = match(r"^N(\d+)$", name)
     (k === nothing || parse(Int, k.captures[1]) < 100) && return
     used = false; _teach(c -> _tattr(c, "style:data-style-name") == name && (used = true), o); used && return
-    _tdelete_kids!(o, _auto_styles(o), c -> startswith(XML.tag(c), "number:") && _tattr(c, "style:name") == name)
+    mine(n) = n == name || occursin(Regex("^" * name * "P\\d+\$"), n)
+    _tdelete_kids!(o, _auto_styles(o), c -> startswith(XML.tag(c), "number:") && mine(something(_tattr(c, "style:name"), "")))
     return
 end
 setAxisNumberFormatLinked(c::AbstractChart, ax, linked::Bool) = _axis_set!(c, ax, ["chart:link-data-style-to-source" => string(linked)])

@@ -113,6 +113,7 @@ function _set_cell!(ws::Worksheet, row::Int, col::Int, v)
     (1 <= row <= SheetCore.MAX_ROWS && 1 <= col <= SheetCore.MAX_COLS) ||
         throw(ODSError("Cell ($row, $col) is outside the sheet (at most $(SheetCore.MAX_ROWS) rows and $(SheetCore.MAX_COLS) columns)."))
     s = _cached_store(ws)
+    isempty(s.arrays) || _clear_arrays!(s, row:row, col:col, "Writing to")
     old = cell_data(s, row, col)
     styles = get_odsfile(ws).styles
     d = if old === nothing
@@ -128,6 +129,72 @@ function _set_cell!(ws::Worksheet, row::Int, col::Int, v)
     _mark_dirty!(ws, row, col)
     return v
 end
+
+#
+# Array formulas (F-095)
+#
+
+_covers(rows, cols, a::CellRange) = all(in(rows), row_number(a.start):row_number(a.stop)) &&
+                                    all(in(cols), column_number(a.start):column_number(a.stop))
+
+# A write to rows × cols replaces the array formulas it covers whole, so they are dropped; one it
+# reaches only in part is an error, as LibreOffice refuses to change part of an array. `what`
+# begins the message ("Writing to", which the cells follow).
+function _clear_arrays!(s::SheetStore, rows, cols, what::AbstractString)
+    isempty(s.arrays) && return
+    whole = 0
+    for a in s.arrays
+        (any(in(rows), row_number(a.start):row_number(a.stop)) &&
+         any(in(cols), column_number(a.start):column_number(a.stop))) || continue
+        _covers(rows, cols, a) ||
+            throw(ODSError("$what $(_block_text(rows, cols)) would change only part of the array formula in $a: " *
+                           "LibreOffice doesn't allow that. Change or delete the whole array."))
+        whole += 1
+    end
+    whole == 0 || filter!(a -> !_covers(rows, cols, a), s.arrays)
+    return
+end
+
+# Before a write to rows × cols: the array formulas it covers whole go, and one it reaches in part
+# is an error (before anything is written).
+function _clear_block_arrays!(ws::Worksheet, rows, cols)
+    s = _cached_store(ws)
+    (isempty(s.arrays) || isempty(rows) || isempty(cols)) && return
+    _clear_arrays!(s, rows, cols, "Writing to")
+    return
+end
+
+_block_text(rows, cols) = length(rows) == 1 && length(cols) == 1 ? string(CellRef(first(rows), first(cols))) :
+    string(CellRef(minimum(rows), minimum(cols)), ':', CellRef(maximum(rows), maximum(cols)))
+
+# Writes the stored formula `f` as one array formula over rows × cols (ranges): the first cell holds
+# it, and the area's other cells are emptied (LibreOffice fills them when it calculates).
+function _set_array_formula!(ws::Worksheet, rows::UnitRange{Int}, cols::UnitRange{Int}, f::String)
+    s = _cached_store(ws)
+    _clear_arrays!(s, rows, cols, "The array formula in")
+    for c in cols, r in rows
+        (r == first(rows) && c == first(cols)) || _set_cell!(ws, r, c, missing)
+    end
+    _set_formula_cell!(ws, first(rows), first(cols), f)
+    a = CellRange(CellRef(first(rows), first(cols)), CellRef(last(rows), last(cols)))
+    i = searchsortedfirst(s.arrays, a; by = x -> (row_number(x.start), column_number(x.start)))
+    insert!(s.arrays, i, a)
+    return
+end
+
+"""
+    getArrayFormulas(sheet) -> Vector{CellRange}
+
+The areas of the sheet's array formulas, in order of their first cells: each is the range
+that LibreOffice fills with the formula's results. [`getFormula`](@ref) on any of its cells
+gives the formula in braces (`"{=A1:A3*2}"`).
+
+```julia
+setFormula(sh, "E1:E3"; val = "=A1:A3*2", array = true)
+OpenDocumentSpreadsheets.getArrayFormulas(sh)   # [E1:E3]
+```
+"""
+getArrayFormulas(ws::Worksheet) = copy(_store_for(ws).arrays)
 
 """
     setdata!(sheet, ref, value)
@@ -163,6 +230,8 @@ function setdata!(ws::Worksheet, ref::CellRef, value::AbstractVector, dim::Integ
     _require_writable(ws, "write to a cell")
     dim in (1, 2) || throw(ODSError("`dim` must be 1 (down a column) or 2 (along a row), not $dim."))
     r, c = row_number(ref), column_number(ref)
+    n = length(value)
+    dim == 2 ? _clear_block_arrays!(ws, r:r, c:c+n-1) : _clear_block_arrays!(ws, r:r+n-1, c:c)
     for (k, x) in enumerate(value)
         dim == 2 ? _set_cell!(ws, r, c + k - 1, x) : _set_cell!(ws, r + k - 1, c, x)
     end
@@ -172,6 +241,7 @@ end
 function setdata!(ws::Worksheet, ref::CellRef, value::AbstractMatrix)
     _require_writable(ws, "write to a cell")
     r, c = row_number(ref), column_number(ref)
+    _clear_block_arrays!(ws, r:r+size(value, 1)-1, c:c+size(value, 2)-1)
     for j in axes(value, 2), i in axes(value, 1)
         _set_cell!(ws, r + i - first(axes(value, 1)), c + j - first(axes(value, 2)), value[i, j])
     end
@@ -188,6 +258,7 @@ end
 # Writes `value` over rows × cols: a scalar fills them; a matrix must have their shape; a
 # vector fills a one-row or one-column block.
 function _set_block!(ws::Worksheet, rows, cols, value)
+    _clear_block_arrays!(ws, rows, cols)
     if value isa AbstractMatrix
         size(value) == (length(rows), length(cols)) ||
             throw(ODSError("A $(size(value, 1))×$(size(value, 2)) matrix doesn't fit a $(length(rows))×$(length(cols)) range."))
@@ -293,8 +364,8 @@ Base.setindex!(ws::Worksheet, v, ::Colon) = setdata!(ws, :, v)
 #
 
 """
-    setFormula(sheet, ref; val, raw=false)
-    setFormula(sheet, row, col; val, raw=false)
+    setFormula(sheet, ref; val, raw=false, array=false)
+    setFormula(sheet, row, col; val, raw=false, array=false)
 
 Write a formula into a cell, or into every cell of a range (the same formula in each).
 `val` is in LibreOffice's notation, as [`getFormula`](@ref) gives it:
@@ -302,21 +373,65 @@ Write a formula into a cell, or into every cell of a range (the same formula in 
 With `raw=true`, `val` is stored as given, and must be a stored formula such as
 `"of:=[.A1]*2"`.
 
-The cell's value is left empty: LibreOffice computes it when it opens the file.
+With `array=true`, the formula is one array formula over the whole range, as LibreOffice's
+Ctrl+Shift+Enter enters it over a selection: LibreOffice fills the range with its results, for
+example the values of `"=UNIQUE(A2:A20)"` or `"=A2:A9*B2:B9"`. The range must be the size of
+the results: in a larger one LibreOffice shows `#N/A` in the cells left over, and a smaller one
+shows only part of them. A range of one cell holds an array formula with one result, such as
+`"=SUM(A2:A9*B2:B9)"`. The cells of an array formula can only be changed together: writing to
+part of one is an error, and writing over all of it replaces it. See [`getArrayFormulas`](@ref).
+
+The cells' values are left empty: LibreOffice computes them when it opens the file.
 
 ```julia
 setFormula(sh, "D1"; val = "=SUM(A1:A4)")
-setFormula(sh, "D2:D4"; val = "=A2*2")     # the same formula in each cell
+setFormula(sh, "D2:D4"; val = "=A2*2")                       # the same formula in each cell
+setFormula(sh, "E2:E4"; val = "=A2:A4*B2:B4", array = true)  # one formula, three results
 ```
 """
-function setFormula(ws::Worksheet, ref::CellRef; val::AbstractString, raw::Bool = false)
+function setFormula(ws::Worksheet, ref::CellRef; val::AbstractString, raw::Bool = false, array::Bool = false,
+                    spill = nothing)
     _require_writable(ws, "write a formula")
+    f = _stored_formula(val, raw, spill)
+    r, c = row_number(ref), column_number(ref)
+    array ? _set_array_formula!(ws, r:r, c:c, f) : _set_formula_cell!(ws, r, c, f)
+    return f
+end
+setFormula(ws::Worksheet, row::Integer, col::Integer; kw...) = setFormula(ws, CellRef(row, col); kw...)
+function setFormula(ws::Worksheet, rng::CellRange; val::AbstractString, raw::Bool = false, array::Bool = false,
+                    spill = nothing)
+    _require_writable(ws, "write a formula")
+    f = _stored_formula(val, raw, spill)
+    rows = row_number(rng.start):row_number(rng.stop)
+    cols = column_number(rng.start):column_number(rng.stop)
+    if array
+        _set_array_formula!(ws, rows, cols, f)
+    else
+        _clear_block_arrays!(ws, rows, cols)
+        for c in cols, r in rows
+            _set_formula_cell!(ws, r, c, f)
+        end
+    end
+    return nothing
+end
+
+# `val` as stored: checked, and translated from LibreOffice's notation unless `raw`.
+function _stored_formula(val::AbstractString, raw::Bool, spill)
+    spill === nothing ||
+        throw(ODSError("`spill` is not available: LibreOffice's array formulas fill a fixed range, and don't spill " *
+                       "into the cells next to them. Give the range the results fill and `array=true`, as in " *
+                       "`setFormula(sheet, \"E1:E3\"; val = \"=UNIQUE(A1:A9)\", array = true)`."))
     f = raw ? String(val) : ui_to_openformula(val)
     raw && !occursin(r"^[A-Za-z][A-Za-z0-9_.-]*:=", f) && !startswith(f, "=") &&
         throw(ODSError("A raw formula must start with its namespace and `=`, such as `of:=…`: got `$val`."))
     _check_xml_text(f)
-    r, c = row_number(ref), column_number(ref)
+    return f
+end
+
+# Writes the stored formula `f` into cell (r, c), keeping its style and merge.
+function _set_formula_cell!(ws::Worksheet, r::Int, c::Int, f::String)
     s = _cached_store(ws)
+    isempty(s.arrays) || _clear_arrays!(s, r:r, c:c, "Writing a formula to")
     old = cell_data(s, r, c)
     style, covered, cs, rs = old === nothing ? _empty_cell_base(ws, r, c) :
         (old.style, old.flags & F_COVERED, old.colspan, old.rowspan)
@@ -324,14 +439,7 @@ function setFormula(ws::Worksheet, ref::CellRef; val::AbstractString, raw::Bool 
     store_set!(s, r, c, d)
     _after_cell_edit!(ws, r, c, old, d)
     _mark_dirty!(ws, r, c)
-    return f
-end
-setFormula(ws::Worksheet, row::Integer, col::Integer; kw...) = setFormula(ws, CellRef(row, col); kw...)
-function setFormula(ws::Worksheet, rng::CellRange; kw...)
-    for c in column_number(rng.start):column_number(rng.stop), r in row_number(rng.start):row_number(rng.stop)
-        setFormula(ws, CellRef(r, c); kw...)
-    end
-    return nothing
+    return
 end
 function setFormula(ws::Worksheet, ref::AbstractString; kw...)
     p = _plain_ref(ref)

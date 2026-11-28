@@ -158,16 +158,16 @@ function _write_value_attr(io::IO, buf::Vector{UInt8}, d::CellData)
 end
 
 """
-    write_cell(io, d::Union{CellData,Nothing}, styles; repeat=1, style_default=false, display=true)
+    write_cell(io, d::Union{CellData,Nothing}, styles; repeat=1, style_default=false, display=true, matrix=nothing)
 
 Write one `table:table-cell` (or `table:covered-table-cell`). `nothing` is an empty cell.
 With `style_default`, a cell in the `Default` style says so (`table:style-name="Default"`),
 because its row or column has a default style it must not take. With `display=false`, a
 number, date, time or boolean cell is written without its display text (`text:p`), which
-readers recompute from the value.
+readers recompute from the value. `matrix` is the area of the array formula that `d` anchors.
 """
 function write_cell(io::IO, d::Union{Nothing,CellData}, styles::StyleIndex; repeat::Integer = 1, style_default::Bool = false,
-                    display::Bool = true)
+                    display::Bool = true, matrix::Union{Nothing,CellRange} = nothing)
     if d === nothing
         print(io, "<table:table-cell")
         style_default && print(io, " table:style-name=\"Default\"")
@@ -199,6 +199,10 @@ function write_cell(io::IO, d::Union{Nothing,CellData}, styles::StyleIndex; repe
     repeat > 1 && print(io, " table:number-columns-repeated=\"", repeat, "\"")
     d.colspan > 1 && print(io, " table:number-columns-spanned=\"", d.colspan, "\"")
     d.rowspan > 1 && print(io, " table:number-rows-spanned=\"", d.rowspan, "\"")
+    if matrix !== nothing                          # an array formula's area, as LibreOffice writes it (F-095)
+        print(io, " table:number-matrix-columns-spanned=\"", column_number(matrix.stop) - column_number(matrix.start) + 1,
+              "\" table:number-matrix-rows-spanned=\"", row_number(matrix.stop) - row_number(matrix.start) + 1, '"')
+    end
     if d.formula !== nothing
         print(io, " table:formula=\""); _escape_attr(io, d.formula); print(io, '"')
     end
@@ -248,17 +252,32 @@ function write_cell(io::IO, d::Union{Nothing,CellData}, styles::StyleIndex; repe
     return
 end
 
-# The cells of a stored row, with empty cells between runs.
+# The cells of a stored row (row number `row`), with empty cells between runs; `arrays`: the sheet's
+# array formulas' areas.
 function write_row_cells(io::IO, runs::Vector{CellRun}, styles::StyleIndex; from::Int = 1, style_default = (c -> false),
-                         display::Bool = true)
+                         display::Bool = true, row::Int = 0, arrays::Vector{CellRange} = _NO_ARRAYS)
     col = from
     for run in runs
         run.col < col && continue
         run.col > col && write_cell(io, nothing, styles; repeat = Int(run.col) - col)
-        write_cell(io, run.data, styles; repeat = Int(run.count), style_default = style_default(Int(run.col)), display)
+        _write_run_cells(io, run.data, styles, Int(run.col), Int(run.count), style_default(Int(run.col)), display, row, arrays)
         col = _lastcol(run) + 1
     end
     return col
+end
+
+# `n` cells like `d` from column `c` of row `row`. The first is an array formula's anchor when
+# `arrays` says so; the rest of a repeated anchor are plain cells.
+function _write_run_cells(io::IO, d::CellData, styles::StyleIndex, c::Int, n::Int, sd::Bool, display::Bool, row::Int,
+                          arrays::Vector{CellRange})
+    m = d.formula === nothing || isempty(arrays) ? nothing : _array_anchored(arrays, row, c)
+    if m === nothing
+        write_cell(io, d, styles; repeat = n, style_default = sd, display)
+    else
+        write_cell(io, d, styles; style_default = sd, display, matrix = m)
+        n > 1 && write_cell(io, d, styles; repeat = n - 1, style_default = sd, display)
+    end
+    return
 end
 
 const _EMPTY_ROW = "<table:table-row><table:table-cell/></table:table-row>"
@@ -278,16 +297,21 @@ end
 Write stored rows (with empty rows before and between them) from row `from`; returns the
 row after the last one written.
 """
-function write_rows(io::IO, rows, styles::StyleIndex, from::Int; display::Bool = true)
+function write_rows(io::IO, rows, styles::StyleIndex, from::Int; display::Bool = true, arrays::Vector{CellRange} = _NO_ARRAYS)
     next = from
     for rd in rows
         rd.row < next && continue
         _write_empty_rows(io, Int(rd.row) - next)
-        print(io, "<table:table-row")
-        rd.count > 1 && print(io, " table:number-rows-repeated=\"", rd.count, "\"")
-        print(io, '>')
-        write_row_cells(io, rd.runs, styles; display)
-        print(io, "</table:table-row>")
+        # repeated rows holding a merge's anchor are written one by one (F-092: a repeated row's
+        # merge is its first row's only)
+        alone = rd.count > 1 && _has_anchor(rd)
+        for r in (alone ? (Int(rd.row):_lastrow(rd)) : (Int(rd.row):Int(rd.row)))
+            print(io, "<table:table-row")
+            !alone && rd.count > 1 && print(io, " table:number-rows-repeated=\"", rd.count, "\"")
+            print(io, '>')
+            write_row_cells(io, rd.runs, styles; display, row = r, arrays)
+            print(io, "</table:table-row>")
+        end
         next = _lastrow(rd) + 1
     end
     return next
@@ -303,7 +327,8 @@ end
 # Default style says so where its row (`rowdefault`) or column (`coldefault(a, b)`) has a
 # default style.
 function write_merged_cells(io::IO, styles::StyleIndex, vals::Vector{CellRun}, emps::Vector{CellRun}, x::Int, y::Int,
-                            rowdefault::Bool, coldefault, gap; display::Bool = true)
+                            rowdefault::Bool, coldefault, gap; display::Bool = true, row::Int = 0,
+                            arrays::Vector{CellRange} = _NO_ARRAYS)
     i = 1; j = 1
     while i <= length(vals) && _lastcol(vals[i]) < x
         i += 1
@@ -321,7 +346,7 @@ function write_merged_cells(io::IO, styles::StyleIndex, vals::Vector{CellRun}, e
         usev ? (i += 1) : (j += 1)
         lo = max(Int(run.col), x); hi = min(_lastcol(run), y)
         lo > pos && gap(lo - pos)
-        write_cell(io, run.data, styles; repeat = hi - lo + 1, style_default = rowdefault || coldefault(lo, hi), display)
+        _write_run_cells(io, run.data, styles, lo, hi - lo + 1, rowdefault || coldefault(lo, hi), display, row, arrays)
         pos = hi + 1
     end
     pos <= y && gap(y - pos + 1)
@@ -385,6 +410,8 @@ function write_model_rows(io::IO, s::SheetStore, f::SheetFormats, styles::StyleI
     _row_bounds!(bps, s.rows, from, last)
     _row_bounds!(bps, f.cells, from, last)
     _row_bounds!(bps, f.rows, from, last)
+    _anchor_bounds!(bps, s.rows, from, last)      # each row of repeated merge anchors alone (F-092)
+    _anchor_bounds!(bps, f.cells, from, last)
     if ws !== nothing
         _edit_bounds!(bps, ws, from, last)        # a row with notes or frames is written alone (D-073, D-074)
         _val_bounds!(bps, ws, from, last)         # validation blocks start and end segments (D-075)
@@ -416,9 +443,10 @@ function write_model_rows(io::IO, s::SheetStore, f::SheetFormats, styles::StyleI
             vs = ws === nothing ? _NO_VAL_SEGS : _val_layer_in(ws, a, 1, lastc)
             if isempty(nc) && isempty(vs)
                 write_merged_cells(io, styles, vals, emps, 1, lastc, rowdefault, (p, q) -> _any_col_default(f.cols, p, q),
-                                   n -> write_cell(io, nothing, styles; repeat = n); display)
+                                   n -> write_cell(io, nothing, styles; repeat = n); display, row = a, arrays = s.arrays)
             else
-                _write_noted_cells(io, styles, vals, emps, 1, lastc, rowdefault, (p, q) -> _any_col_default(f.cols, p, q), nc, vs, ws; display)
+                _write_noted_cells(io, styles, vals, emps, 1, lastc, rowdefault, (p, q) -> _any_col_default(f.cols, p, q), nc, vs, ws;
+                                   display, row = a, arrays = s.arrays)
             end
         end
         print(io, "</table:table-row>")
@@ -469,7 +497,7 @@ function _write_table_flat(io::IO, ws::Worksheet; display::Bool = true)
         if isempty(s.rows)
             print(io, _EMPTY_ROW)
         else
-            write_rows(io, s.rows, styles, 1; display)
+            write_rows(io, s.rows, styles, 1; display, arrays = s.arrays)
         end
     else
         for rd in f.cells
