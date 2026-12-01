@@ -19,6 +19,7 @@ struct SheetRow
     sheet::Worksheet
     row::Int
     data::RowData
+    pool::TextPool               # the text of its cells (experiment 045)
 end
 
 SheetCore.row_number(r::SheetRow) = r.row
@@ -26,14 +27,14 @@ SheetCore.row_number(r::SheetRow) = r.row
 function getcell(r::SheetRow, col::Integer)::AbstractCell
     run = _run_at(r.data.runs, col)
     run === nothing && return EmptyCell(CellRef(r.row, col))
-    return Cell(CellRef(r.row, col), run.data, get_odsfile(r.sheet).styles)
+    return Cell(CellRef(r.row, col), run.data, get_odsfile(r.sheet).styles, r.pool)
 end
 getcell(r::SheetRow, col::AbstractString) = getcell(r, SheetCore.decode_column_number(col))
 
 function getdata(r::SheetRow, col::Integer)
     run = _run_at(r.data.runs, col)
     run === nothing && return missing
-    return cell_value(run.data, get_odsfile(r.sheet).styles)
+    return cell_value(run.data, get_odsfile(r.sheet).styles, r.pool)
 end
 getdata(r::SheetRow, col::AbstractString) = getdata(r, SheetCore.decode_column_number(col))
 getdata(r::SheetRow, cols::Union{AbstractVector,AbstractRange}) = Any[getdata(r, c) for c in cols]
@@ -54,7 +55,7 @@ SheetCore.table_rows_batchable(::Type{SheetRow}) = true
 function SheetCore.table_push_value!(col::Vector, r::SheetRow, column::Int, ms::Set{String})
     run = _run_at(r.data.runs, column)
     run === nothing && return SheetCore._push_column!(col, missing)
-    return _with_cell_value(run.data, get_odsfile(r.sheet).styles) do x
+    return _with_cell_value(run.data, get_odsfile(r.sheet).styles, r.pool) do x
         SheetCore._push_column!(col, SheetCore._apply_missing_strings(x, ms))
     end
 end
@@ -84,7 +85,7 @@ function Base.iterate(it::WorksheetRows, st::Tuple{Int,Int} = (1, 0))
     rows = it.store.rows
     i > length(rows) && return nothing
     @inbounds rd = rows[i]
-    row = SheetRow(it.sheet, Int(rd.row) + k, rd)
+    row = SheetRow(it.sheet, Int(rd.row) + k, rd, it.store.pool)
     return row, (k + 1 < rd.count ? (i, k + 1) : (i + 1, 0))
 end
 
@@ -107,18 +108,23 @@ function Base.iterate(it::SheetRowStreamIterator)
     reader = SheetReader(it.sheet.entry.node, get_odsfile(it.sheet).styles)
     rd = next_row!(reader)
     rd === nothing && return nothing
-    return SheetRow(it.sheet, Int(rd.row), rd), (reader, rd, 0)
+    return SheetRow(it.sheet, Int(rd.row), rd, reader.pool), (reader, rd, 0)
 end
 
 function Base.iterate(it::SheetRowStreamIterator, st::Tuple{SheetReader,RowData,Int})
     reader, rd, k = st
     if k + 1 < rd.count
-        return SheetRow(it.sheet, Int(rd.row) + k + 1, rd), (reader, rd, k + 1)
+        return SheetRow(it.sheet, Int(rd.row) + k + 1, rd, reader.pool), (reader, rd, k + 1)
     end
+    # Streaming keeps nothing: past `_STREAM_POOL_MAX` texts the reader starts a new pool, and
+    # the rows already given keep the old one only as long as they are held (experiment 045).
+    length(reader.pool) > _STREAM_POOL_MAX && (reader.pool = TextPool(); reader.ninterned = 0)
     nrd = next_row!(reader)
     nrd === nothing && return nothing
-    return SheetRow(it.sheet, Int(nrd.row), nrd), (reader, nrd, 0)
+    return SheetRow(it.sheet, Int(nrd.row), nrd, reader.pool), (reader, nrd, 0)
 end
+
+const _STREAM_POOL_MAX = 1 << 16
 
 """
     eachrow(sheet::Worksheet)

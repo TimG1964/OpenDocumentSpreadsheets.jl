@@ -36,6 +36,7 @@ mutable struct StreamSheet
     isopen::Bool
     display::Bool          # display text in typed cells (D-029)
     colstyles::Dict{Int,Int32}   # the style of each formatted column's cells (`column_formats`)
+    pool::TextPool         # scratch: the text of the cell being written (experiment 045)
 end
 
 """
@@ -202,7 +203,7 @@ function addsheet!(s::StreamWriter, name::AbstractString = ""; columns = nothing
     print(io, "<table:table table:name=\""); _escape_attr(io, name); print(io, "\">")
     # the width is not known in advance; a wide column definition costs nothing (F-028)
     _stream_columns!(io, s, widths)
-    sh = StreamSheet(String(name), s.buf, s.styles, 0, true, s.display, Dict{Int,Int32}())
+    sh = StreamSheet(String(name), s.buf, s.styles, 0, true, s.display, Dict{Int,Int32}(), TextPool(; dedup = false))
     s.current = sh
     columns === nothing || writerow!(sh, [string(c) for c in columns])
     as_table && push!(s.tables, (String(table_name), sh, length(columns)))
@@ -280,8 +281,8 @@ function _stream_cell!(io::IOBuffer, sh::StreamSheet, v, colstyle::Int32 = Int32
     # a column's format, when it fits the value; else as without one (no derived styles can be
     # added once the sheet has begun)
     style = colstyle != 0 && _style_fits(style_info(sh.styles, colstyle), _needed_kind(v)) ? colstyle : choose_style(sh.styles, 0, v)
-    d = encode_value(v, style)
-    d === nothing || write_cell(io, d, sh.styles; display = sh.display)
+    d = encode_value(v, style, _reset!(sh.pool))
+    d === nothing || write_cell(io, d, sh.styles, sh.pool; display = sh.display)
     return nothing
 end
 writerow!(::StreamSheet, row) = throw(ODSError("`writerow!` takes a row as a tuple, `NamedTuple` or vector, got `$(typeof(row))`."))

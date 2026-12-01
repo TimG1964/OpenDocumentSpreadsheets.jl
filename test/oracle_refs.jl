@@ -37,9 +37,9 @@ basesheet(addr) = something(parse_ref(addr)[1].sheet, "")
 
 # Every formula of a file's model, by (sheet, row, column): the saved file is compared with it
 # (write/test_lines.jl, write/test_sheetops.jl).
-model_formulas(xf) = Dict((ws.name, Int(rd.row), Int(r.col)) => r.data.formula
+model_formulas(xf) = Dict((ws.name, Int(rd.row), Int(r.col)) => OpenDocumentSpreadsheets._formula_of(OpenDocumentSpreadsheets._cached_store(ws).pool, r.data)
                           for ws in OpenDocumentSpreadsheets._sheets(xf) for rd in OpenDocumentSpreadsheets._cached_store(ws).rows
-                          for r in rd.runs if r.data.formula !== nothing)
+                          for r in rd.runs if OpenDocumentSpreadsheets.has_formula(r.data))
 
 # A conditional format's references as seen from its target's top-left cell: what it means.
 function cf_meaning(cond, base, target)

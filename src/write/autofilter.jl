@@ -317,13 +317,13 @@ function _af_cells(ws::Worksheet, store::SheetStore, rows::UnitRange{Int}, c::In
         out[i] = if d === nothing
             _AFCell(0x00, 0.0, "")
         elseif d.kind === CK_EMPTY                  # LibreOffice saves a formula giving "" without a value (F-071)
-            _AFCell(d.formula === nothing ? 0x00 : 0x02, 0.0, "")
+            _AFCell(has_formula(d) ? 0x02 : 0x00, 0.0, "")
         elseif d.kind === CK_STRING
-            _AFCell(0x02, 0.0, something(d.text, ""))
+            _AFCell(0x02, 0.0, something(_text_of(store.pool, d), ""))
         elseif d.kind === CK_ERROR
-            _AFCell(0x03, 0.0, something(d.text, ""))
+            _AFCell(0x03, 0.0, something(_text_of(store.pool, d), ""))
         else
-            v = _engine_value(d, null)
+            v = _engine_value(d, null, store.pool)
             _AFCell(0x01, v isa Bool ? Float64(v) : Float64(v), cell_text(ws, r, c; cache, store))
         end
     end

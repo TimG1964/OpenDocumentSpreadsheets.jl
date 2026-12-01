@@ -119,9 +119,9 @@ function _set_cell!(ws::Worksheet, row::Int, col::Int, v)
     d = if old === nothing
         (v === missing || v === nothing) && return v      # nothing to remove
         style, covered, cs, rs = _empty_cell_base(ws, row, col)
-        encode_value(v, choose_style(styles, style, v); colspan = cs, rowspan = rs, covered = covered != 0)
+        encode_value(v, choose_style(styles, style, v), s.pool; colspan = cs, rowspan = rs, covered = covered != 0)
     else
-        encode_value(v, choose_style(styles, old.style, v); colspan = old.colspan, rowspan = old.rowspan,
+        encode_value(v, choose_style(styles, old.style, v), s.pool; colspan = old.colspan, rowspan = old.rowspan,
                      covered = (old.flags & F_COVERED) != 0)
     end
     store_set!(s, row, col, d)
@@ -435,7 +435,7 @@ function _set_formula_cell!(ws::Worksheet, r::Int, c::Int, f::String)
     old = cell_data(s, r, c)
     style, covered, cs, rs = old === nothing ? _empty_cell_base(ws, r, c) :
         (old.style, old.flags & F_COVERED, old.colspan, old.rowspan)
-    d = CellData(CK_EMPTY, covered, style, UInt64(0), nothing, f, cs, rs)
+    d = CellData(CK_EMPTY, covered, style, UInt64(0), NO_TEXT, intern!(s.pool, f), cs, rs)
     store_set!(s, r, c, d)
     _after_cell_edit!(ws, r, c, old, d)
     _mark_dirty!(ws, r, c)

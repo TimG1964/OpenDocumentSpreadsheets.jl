@@ -125,8 +125,8 @@ function _set_cell!(ws::Worksheet, row::Int, col::Int, rts::RichTextString)
     d = cell_data(s, row, col)
     st = get_odsfile(ws).styles
     push!(st.rich, _rich_paragraphs(st, rts))
-    push!(st.richinfo, ("", d.text))                          # a rich string: no link
-    new = CellData(CK_STRING, (d.flags & F_COVERED) | F_RICH, d.style, UInt64(length(st.rich)), d.text, nothing, d.colspan, d.rowspan)
+    push!(st.richinfo, ("", _text_of(s.pool, d)::String))                          # a rich string: no link
+    new = CellData(CK_STRING, (d.flags & F_COVERED) | F_RICH, d.style, UInt64(length(st.rich)), d.text, NO_TEXT, d.colspan, d.rowspan)
     store_set!(s, row, col, new)
     _after_cell_edit!(ws, row, col, d, new)
     return rts
@@ -254,8 +254,9 @@ their text is unchanged. A run's attributes are those its span sets: the rest ar
 """
 function getRichTextString(ws::Worksheet, ref::CellRef)
     r, c = row_number(ref), column_number(ref)
-    d = cell_data(_cached_store(ws), r, c)
-    (d === nothing || d.kind !== CK_STRING || d.formula !== nothing) && return nothing
+    s = _cached_store(ws)
+    d = cell_data(s, r, c)
+    (d === nothing || d.kind !== CK_STRING || has_formula(d)) && return nothing
     xf = get_odsfile(ws)
     st = xf.styles
     if (d.flags & F_RICH) != 0
@@ -264,7 +265,7 @@ function getRichTextString(ws::Worksheet, ref::CellRef)
     else
         (d.flags & F_PLAIN) != 0 && return nothing
         run = _file_rich_at(ws, r, c)
-        (run === nothing || run[6] != d.text) && return nothing
+        (run === nothing || run[6] != _text_of(s.pool, d)) && return nothing
         runs = _paragraph_runs(run[5], _file_text_styles(xf))
     end
     any(x -> x[2] !== nothing, runs) || return nothing

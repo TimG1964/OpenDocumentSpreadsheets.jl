@@ -165,15 +165,17 @@ end
 function _moved_data(ws::Worksheet, d::CellData, from::Int, to::Int, c::Int, link, keep::Union{Nothing,Tuple{Int32,UInt8,Int32,Int32}})
     style, cov, cs, rs = keep === nothing ? (d.style, d.flags & F_COVERED, d.colspan, d.rowspan) : keep
     flags = (d.flags & ~F_COVERED) | cov
-    if d.formula !== nothing
-        f = from == to ? d.formula : rewrite_formula(d.formula, RowMove(to - from), RefContext(ws.name; row = to, col = c))
-        return CellData(CK_EMPTY, cov, style, UInt64(0), nothing, f, cs, rs)
+    if has_formula(d)
+        pool = _cached_store(ws).pool
+        f = from == to ? d.formula :
+            intern!(pool, rewrite_formula(_formula_of(pool, d)::String, RowMove(to - from), RefContext(ws.name; row = to, col = c)))
+        return CellData(CK_EMPTY, cov, style, UInt64(0), NO_TEXT, f, cs, rs)
     end
     if link !== nothing
         st = get_odsfile(ws).styles
         push!(st.rich, link[1])
         push!(st.richinfo, link[2])
-        return CellData(CK_STRING, cov | F_RICH, style, UInt64(length(st.rich)), d.text, nothing, cs, rs)
+        return CellData(CK_STRING, cov | F_RICH, style, UInt64(length(st.rich)), d.text, NO_TEXT, cs, rs)
     end
     return CellData(d.kind, flags, style, d.bits, d.text, d.formula, cs, rs)
 end
@@ -208,6 +210,7 @@ function _sort_rows!(ws::Worksheet, r1::Int, c1::Int, r2::Int, c2::Int, keys::Ve
         _sort_move_cells!(ws, s, f, rows, c1, c2, perm, moved, formats, now)
         _sort_move_objects!(ws, rows, r1, c1, c2, perm, inv, moved, now)
     end
+    _maybe_compact!(s)                             # the moved formulas' old text goes (experiment 045)
     return over
 end
 
@@ -257,7 +260,7 @@ function _sort_now(ws::Worksheet, s::SheetStore, f::SheetFormats, rows::UnitRang
         vals[i, j] = cell_data(s, rows[i], c1 + j - 1)
         fmts[i, j] = _fmt_cell(f, rows[i], c1 + j - 1)
         d = vals[i, j]
-        if d !== nothing && d.formula !== nothing && d.kind !== CK_EMPTY
+        if d !== nothing && has_formula(d) && d.kind !== CK_EMPTY
             over[(rows[inv[i]], c1 + j - 1)] = only(_af_cells(ws, s, rows[i]:rows[i], c1 + j - 1, cache))
         end
     end
@@ -270,7 +273,7 @@ function _sort_now(ws::Worksheet, s::SheetStore, f::SheetFormats, rows::UnitRang
             d = vals[i, j]
             (d === nothing || d.kind !== CK_STRING) && continue
             run = _file_link_at(ws, rows[i], c1 + j - 1)
-            run !== nothing && _fields_kept(d, run) && !isempty(run.paras) &&
+            run !== nothing && _fields_kept(d, run, s.pool) && !isempty(run.paras) &&
                 (links[(rows[i], c1 + j - 1)] = (run.paras, first(run.links)))
         end
     end
@@ -334,7 +337,7 @@ function _sort_move_cells!(ws::Worksheet, s::SheetStore, f::SheetFormats, rows::
                 elseif ownf !== nothing
                     ownf
                 elseif style != _inherited_style(f, r, c) || cov[1] != 0 || cov[2] > 1 || cov[3] > 1
-                    CellData(CK_EMPTY, cov[1], style, UInt64(0), nothing, nothing, cov[2], cov[3])
+                    CellData(CK_EMPTY, cov[1], style, UInt64(0), NO_TEXT, NO_TEXT, cov[2], cov[3])
                 else
                     nothing
                 end

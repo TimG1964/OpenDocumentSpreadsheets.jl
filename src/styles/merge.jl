@@ -36,7 +36,7 @@ function _set_merge_state!(ws::Worksheet, r::Int, c::Int, covered::Bool, cs::Int
         store_set!(s, r, c, _with_merge(d, flags(d), cs, rs))
     else
         _map_empty_cells!(ws, r:r, c:c) do old
-            base = old === nothing ? CellData(CK_EMPTY, 0x00, Int32(-1), UInt64(0), nothing, nothing, Int32(1), Int32(1)) : old
+            base = old === nothing ? CellData(CK_EMPTY, 0x00, Int32(-1), UInt64(0), NO_TEXT, NO_TEXT, Int32(1), Int32(1)) : old
             new = _with_merge(base, flags(base), cs, rs)
             # an empty cell with no style, covering nothing and not covered, is no format at all
             (new.style < 0 && !covered && cs == 1 && rs == 1) ? nothing : new
@@ -111,7 +111,7 @@ function mergeCells(x::Union{Worksheet,ODSFile}, ref...)
         f = sheet_formats(ws)
         _map_empty_cells!(ws, rows, cols) do old
             old !== nothing && old.colspan > 1 && return old             # the anchor
-            base = old === nothing ? CellData(CK_EMPTY, 0x00, Int32(-1), UInt64(0), nothing, nothing, Int32(1), Int32(1)) : old
+            base = old === nothing ? CellData(CK_EMPTY, 0x00, Int32(-1), UInt64(0), NO_TEXT, NO_TEXT, Int32(1), Int32(1)) : old
             return _with_merge(base, base.flags | F_COVERED, 1, 1)
         end
         _anchor_fix!(ws, r1, c1, rows, cols)

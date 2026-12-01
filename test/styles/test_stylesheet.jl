@@ -90,7 +90,7 @@ end
 # A cell of a new or read sheet given a style by id (the setters come in step 4).
 function put!(ws, ref, v, style)
     c = SheetCore.CellRef(ref)
-    store_set!(OpenDocumentSpreadsheets._cached_store(ws), row_number(c), column_number(c), encode_value(v, Int32(style)))
+    store_set!(OpenDocumentSpreadsheets._cached_store(ws), row_number(c), column_number(c), encode_value(v, Int32(style), OpenDocumentSpreadsheets._cached_store(ws).pool))
     OpenDocumentSpreadsheets._mark_dirty!(ws, row_number(c), column_number(c))
 end
 

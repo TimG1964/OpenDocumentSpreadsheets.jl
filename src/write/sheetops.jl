@@ -148,8 +148,9 @@ end
 # the sheet of a relative name's base): LibreOffice gives a copy its own (F-047).
 function _names_to_localize(xf::ODSFile, ws::Worksheet)
     used = Set{String}()
-    for rd in _cached_store(ws).rows, r in rd.runs
-        f = r.data.formula
+    s = _cached_store(ws)
+    for rd in s.rows, r in rd.runs
+        f = _formula_of(s.pool, r.data)
         f === nothing && continue
         for t in tokenize_formula(f)
             t.kind === FT_NAME && push!(used, lowercase(t.text))
@@ -351,11 +352,14 @@ function _copysheet_now!(xf::ODSFile, ws::Worksheet, sheets, name::String)
         _copy_cfs!(new, ws, op)                        # conditional formats (phase 7; likewise)
         _copy_sparks!(new, ws, op)                     # sparklines (phase 8 step 8; likewise)
         for rd in new.store.rows, (j, r) in enumerate(rd.runs)
-            r.data.formula === nothing && continue
+            has_formula(r.data) || continue
             d = r.data
+            p = new.store.pool
             rd.runs[j] = CellRun(r.col, r.count, CellData(d.kind, d.flags, d.style, d.bits, d.text,
-                                 rewrite_formula(d.formula, op, RefContext(name)), d.colspan, d.rowspan))
+                                 intern!(p, rewrite_formula(_formula_of(p, d)::String, op, RefContext(name))), d.colspan, d.rowspan))
         end
+        _maybe_compact!(new.store)
+
         all = SheetCopy(ws.name, name, true, order)
         new.localnames = [NameDef(dn.name, name, dn.range === nothing ? nothing : rewrite_rangelist(dn.range, all, RefContext(name)),
                                       dn.expression === nothing ? nothing : rewrite_formula(dn.expression, all, RefContext(name)),

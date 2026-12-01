@@ -86,7 +86,7 @@ function _after_cell_edit!(ws::Worksheet, row::Int, col::Int, old::Union{Nothing
     elseif old !== nothing
         covered = old.flags & F_COVERED
         if old.style != _inherited_style(f, row, col) || covered != 0 || old.colspan > 1 || old.rowspan > 1
-            _rows_set!(f.cells, row, col, CellData(CK_EMPTY, covered, old.style, UInt64(0), nothing, nothing, old.colspan, old.rowspan))
+            _rows_set!(f.cells, row, col, CellData(CK_EMPTY, covered, old.style, UInt64(0), NO_TEXT, NO_TEXT, old.colspan, old.rowspan))
         end
     end
     return
@@ -230,7 +230,7 @@ function _restyled_empty_runs(ex::Vector{CellRun}, vals::Vector{CellRun}, c1::In
         own = e === nothing ? Int32(-1) : e.data.style
         eff = own >= 0 ? own : _inherited_style(f, rf, x)
         new = m(eff)
-        d = e === nothing ? CellData(CK_EMPTY, 0x00, new, UInt64(0), nothing, nothing, Int32(1), Int32(1)) : _with_style(e.data, new)
+        d = e === nothing ? CellData(CK_EMPTY, 0x00, new, UInt64(0), NO_TEXT, NO_TEXT, Int32(1), Int32(1)) : _with_style(e.data, new)
         _push_run!(out, CellRun(x, y - x + 1, d))
     end
     for r in ex                                   # after c2
