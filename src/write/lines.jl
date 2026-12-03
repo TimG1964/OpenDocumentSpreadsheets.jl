@@ -223,7 +223,7 @@ function _set_merge_state!(s::SheetStore, f::SheetFormats, row::Int, col::Int, c
             _rows_set!(f.cells, row, col, dd)
         end
     elseif covered || cs > 1 || rs > 1
-        _rows_set!(f.cells, row, col, CellData(CK_EMPTY, flags, Int32(-1), UInt64(0), nothing, nothing, Int32(cs), Int32(rs)))
+        _rows_set!(f.cells, row, col, CellData(CK_EMPTY, flags, Int32(-1), UInt64(0), NO_TEXT, NO_TEXT, Int32(cs), Int32(rs)))
     end
     return
 end
@@ -349,7 +349,7 @@ function _format_new_lines!(s::SheetStore, f::SheetFormats, axis::Int, at::Int, 
         for r in vcat(_runs_of(s.rows, src), _runs_of(f.cells, src))
             st = _copied_style(r.data)
             st < 0 && continue
-            push!(runs, CellRun(r.col, r.count, CellData(CK_EMPTY, 0x00, st, UInt64(0), nothing, nothing, Int32(1), Int32(1))))
+            push!(runs, CellRun(r.col, r.count, CellData(CK_EMPTY, 0x00, st, UInt64(0), NO_TEXT, NO_TEXT, Int32(1), Int32(1))))
         end
         isempty(runs) && return
         sort!(runs; by = r -> r.col)
@@ -362,7 +362,7 @@ function _format_new_lines!(s::SheetStore, f::SheetFormats, axis::Int, at::Int, 
             st = _copied_style(r.data)
             st < 0 && continue
             push!(add, RowData(rd.row, rd.count, [CellRun(at, min(n, SheetCore.MAX_COLS - at + 1),
-                CellData(CK_EMPTY, 0x00, st, UInt64(0), nothing, nothing, Int32(1), Int32(1)))]))
+                CellData(CK_EMPTY, 0x00, st, UInt64(0), NO_TEXT, NO_TEXT, Int32(1), Int32(1)))]))
         end
         sort!(add; by = rd -> rd.row)
         # rows of the store and of the formats may overlap: keep the first source for each row
@@ -429,15 +429,17 @@ function _rewrite_model_refs!(xf::ODSFile, op::RefOp)
             runs = rd.runs
             for j in eachindex(runs)
                 d = runs[j].data
-                d.formula === nothing && continue
-                nf = rewrite_formula(d.formula, op, RefContext(ws.name; row = Int(rd.row), col = Int(runs[j].col)))
-                nf === d.formula && continue
+                has_formula(d) || continue
+                f0 = _formula_of(s.pool, d)::String
+                nf = rewrite_formula(f0, op, RefContext(ws.name; row = Int(rd.row), col = Int(runs[j].col)))
+                nf === f0 && continue
                 changed || (runs = copy(runs); changed = true)
                 runs[j] = CellRun(runs[j].col, runs[j].count,
-                                  CellData(d.kind, d.flags, d.style, d.bits, d.text, nf, d.colspan, d.rowspan))
+                                  CellData(d.kind, d.flags, d.style, d.bits, d.text, intern!(s.pool, nf), d.colspan, d.rowspan))
             end
             changed && (s.rows[i] = RowData(rd.row, rd.count, runs))
         end
+        _maybe_compact!(s)                     # the replaced formulas go (experiment 045)
         ln = ws.localnames
         ln === nothing || (ws.localnames = [_rewrite_name(dn, op) for dn in ln])
     end

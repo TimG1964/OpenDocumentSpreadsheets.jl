@@ -40,7 +40,7 @@ function _data_matrix(ws::Worksheet, s::SheetStore, rng::CellRange)::Matrix{Any}
     result = Matrix{Any}(missing, bottom - top + 1, right - left + 1)
     styles = get_odsfile(ws).styles
     _each_stored(s, top, bottom, left, right) do r, c, d
-        @inbounds result[r - top + 1, c - left + 1] = cell_value(d, styles)
+        @inbounds result[r - top + 1, c - left + 1] = cell_value(d, styles, s.pool)
     end
     return result
 end
@@ -54,7 +54,7 @@ function _cell_matrix(ws::Worksheet, s::SheetStore, rng::CellRange)::Matrix{Abst
     end
     styles = get_odsfile(ws).styles
     _each_stored(s, top, bottom, left, right) do r, c, d
-        @inbounds result[r - top + 1, c - left + 1] = Cell(CellRef(r, c), d, styles)
+        @inbounds result[r - top + 1, c - left + 1] = Cell(CellRef(r, c), d, styles, s.pool)
     end
     return result
 end
@@ -185,8 +185,9 @@ getdata(::Worksheet, ::EmptyCell) = missing
 
 function getdata(ws::Worksheet, single::CellRef)
     r, c = row_number(single), column_number(single)
-    d = cell_data(_store_for(ws, r:r), r, c)
-    return d === nothing ? missing : cell_value(d, get_odsfile(ws).styles)
+    s = _store_for(ws, r:r)
+    d = cell_data(s, r, c)
+    return d === nothing ? missing : cell_value(d, get_odsfile(ws).styles, s.pool)
 end
 getdata(ws::Worksheet, row::Integer, col::Integer) = getdata(ws, CellRef(row, col))
 getdata(ws::Worksheet, rng::CellRange) = _data_matrix(ws, _store_for(ws, _rows_of(rng)), rng)
@@ -234,7 +235,7 @@ function _getdata_each(ws::Worksheet, rows, cols)
     rr = collect(Int, rows)
     s = isempty(rr) ? _store_for(ws, 1:0) : _store_for(ws, minimum(rr):maximum(rr))
     styles = get_odsfile(ws).styles
-    return Any[(d = cell_data(s, a, b); d === nothing ? missing : cell_value(d, styles)) for a in rows, b in cols]
+    return Any[(d = cell_data(s, a, b); d === nothing ? missing : cell_value(d, styles, s.pool)) for a in rows, b in cols]
 end
 getdata(ws::Worksheet, row::_Span, col::_Pick) = _getdata_each(ws, row, col)
 getdata(ws::Worksheet, row::_Pick, col::_Span) = _getdata_each(ws, row, col)
@@ -274,8 +275,9 @@ in [`getdata`](@ref).
 """
 function getcell(ws::Worksheet, single::CellRef)::AbstractCell
     r, c = row_number(single), column_number(single)
-    d = cell_data(_store_for(ws, r:r), r, c)
-    return d === nothing ? EmptyCell(single) : Cell(single, d, get_odsfile(ws).styles)
+    s = _store_for(ws, r:r)
+    d = cell_data(s, r, c)
+    return d === nothing ? EmptyCell(single) : Cell(single, d, get_odsfile(ws).styles, s.pool)
 end
 getcell(ws::Worksheet, row::Integer, col::Integer) = getcell(ws, CellRef(row, col))
 getcell(ws::Worksheet, ref::AbstractString) = ref_chooser(getcell, ws, ref)
@@ -328,7 +330,7 @@ function _getcell_each(ws::Worksheet, rows, cols)
     rr = collect(Int, rows)
     s = isempty(rr) ? _store_for(ws, 1:0) : _store_for(ws, minimum(rr):maximum(rr))
     styles = get_odsfile(ws).styles
-    return AbstractCell[(d = cell_data(s, a, b); d === nothing ? EmptyCell(CellRef(a, b)) : Cell(CellRef(a, b), d, styles))
+    return AbstractCell[(d = cell_data(s, a, b); d === nothing ? EmptyCell(CellRef(a, b)) : Cell(CellRef(a, b), d, styles, s.pool))
                         for a in rows, b in cols]
 end
 getcellrange(ws::Worksheet, row::_Span, col::_Pick) = _getcell_each(ws, row, col)

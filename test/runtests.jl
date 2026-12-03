@@ -116,6 +116,7 @@ _group("read", "read model") do
     @testfile "workbook" "model/test_workbook.jl"
     @testfile "tables" "model/test_tables.jl"
     @testfile "byte scanner" "model/test_sheetscan.jl"
+    @testfile "text pool (experiment 045)" "model/test_textpool.jl"
 end
 _group("formulas", "formulas") do
     @testfile "OpenFormula" "formula/test_openformula.jl"

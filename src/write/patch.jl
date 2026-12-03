@@ -254,7 +254,7 @@ function _write_new_rows!(st::_PatchState, at::Function)
     _copy_to!(st, at())
     if st.fmt === nothing
         i = _first_row_index(st.store, st.nextrow)
-        write_rows(st.out, @view(st.store.rows[i:end]), st.styles, st.nextrow; st.display, arrays = st.store.arrays)
+        write_rows(st.out, @view(st.store.rows[i:end]), st.styles, st.store.pool, st.nextrow; st.display, arrays = st.store.arrays)
     else
         write_model_rows(st.out, st.store, st.fmt, st.styles, st.nextrow; st.display, ws = st.ws)
     end
@@ -538,7 +538,7 @@ function _write_with_extras!(st::_PatchState, r::Int, x::Int, y::Int, celltext, 
     if ex.single && x == y && _has_children(ex)
         run = _run_at(_runs_of(st.store.rows, r), x)
         keep = ex.paras !== nothing && run !== nothing && run.data.kind === CK_STRING && (run.data.flags & (F_RICH | F_PLAIN)) == 0 &&
-               run.data.formula === nothing && run.data.text == ex.text
+               run.data.formula == NO_TEXT && _text_of(st.store.pool, run.data) == ex.text
         _emit_with_children(st, frag, ex, keep; row, col)
     else
         print(st.out, frag)
@@ -553,7 +553,7 @@ function _write_model_cells!(io::IO, st::_PatchState, r::Int, x::Int, y::Int, ce
     else
         n -> write_cell(io, nothing, st.styles; repeat = n)
     end
-    write_merged_cells(io, st.styles, _runs_of(st.store.rows, r), emps, x, y, rowdefault,
+    write_merged_cells(io, st.styles, st.store.pool, _runs_of(st.store.rows, r), emps, x, y, rowdefault,
                        (a, b) -> _col_default(st, a, b), gap; st.display, row = r, arrays = st.store.arrays)
 end
 

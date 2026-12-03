@@ -160,10 +160,10 @@ end
 
 # A cell's value as the engine takes it: a day number for dates and times (from the
 # document's null date), a number, a string or a Bool.
-function _engine_value(d::CellData, null_date::Dates.Date)
+function _engine_value(d::CellData, null_date::Dates.Date, pool::TextPool)
     k = d.kind
     if k === CK_STRING
-        return something(d.text, "")
+        return something(_text_of(pool, d), "")
     elseif k === CK_BOOL
         return d.bits != 0
     elseif k === CK_DATE
@@ -197,10 +197,10 @@ function cell_text(ws::Worksheet, row::Integer, col::Integer; for_width::Bool = 
     d = cell_data(store, row, col)
     d === nothing && return ""
     d.kind === CK_EMPTY && return ""                    # a formula without a value
-    d.kind === CK_ERROR && return something(d.text, "")
+    d.kind === CK_ERROR && return something(_text_of(store.pool, d), "")
     xf = get_odsfile(ws)
     code, sections = _code_of(xf.styles, d.style, cache)
-    v = _engine_value(d, xf.null_date)
+    v = _engine_value(d, xf.null_date, store.pool)
     if code == "BOOLEAN"
         return (v isa Bool ? v : v isa Real ? v != 0 : nothing) |> b -> b === nothing ? String(v) : (b ? "TRUE" : "FALSE")
     end

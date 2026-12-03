@@ -300,7 +300,7 @@ end
 function _touch_cell!(ws::Worksheet, r::Int, c::Int)
     f = sheet_formats(ws)
     if cell_data(_cached_store(ws), r, c) === nothing && _fmt_cell(f, r, c) === nothing
-        _rows_set!(f.cells, r, c, CellData(CK_EMPTY, 0x00, Int32(effective_style(ws, r, c)), UInt64(0), nothing, nothing, Int32(1), Int32(1)))
+        _rows_set!(f.cells, r, c, CellData(CK_EMPTY, 0x00, Int32(effective_style(ws, r, c)), UInt64(0), NO_TEXT, NO_TEXT, Int32(1), Int32(1)))
     end
     _mark_dirty!(ws, r, c)
     return

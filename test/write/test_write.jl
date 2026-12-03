@@ -10,18 +10,19 @@ using OpenDocumentSpreadsheets: getcell, getFormula, Cell, EmptyCell, ODSError, 
 tmp(name) = joinpath(mktempdir(), name)
 
 @testset "store_set! splits runs" begin
-    d(x) = encode_value(x, Int32(0))
     s = SheetStore()
+    d(x) = encode_value(x, Int32(0), s.pool)
     store_set!(s, 5, 3, d(1))
     @test cell_data(s, 5, 3) !== nothing && get_dimension isa Function
     @test OpenDocumentSpreadsheets.store_dimension(s) == SheetCore.CellRange("C5:C5")
     # a repeated row and a repeated cell, split around an edit
-    s = SheetStore([OpenDocumentSpreadsheets.RowData(1, 10, [OpenDocumentSpreadsheets.CellRun(1, 4, d(7))])], OpenDocumentSpreadsheets.ColRun[], SheetCore.CellRange[],
-                   SheetCore.CellRange("A1:D10"))
+    p = OpenDocumentSpreadsheets.TextPool()
+    s = SheetStore([OpenDocumentSpreadsheets.RowData(1, 10, [OpenDocumentSpreadsheets.CellRun(1, 4, encode_value(7, Int32(0), p))])], OpenDocumentSpreadsheets.ColRun[], SheetCore.CellRange[],
+                   SheetCore.CellRange("A1:D10"); pool = p)
     store_set!(s, 5, 2, d("x"))
     @test [(r.row, r.count) for r in s.rows] == [(1, 4), (5, 1), (6, 5)]
     @test [(c.col, c.count) for c in s.rows[2].runs] == [(1, 1), (2, 1), (3, 2)]
-    @test cell_data(s, 5, 2).text == "x" && cell_data(s, 4, 2).kind === CK_FLOAT && cell_data(s, 6, 2).kind === CK_FLOAT
+    @test OpenDocumentSpreadsheets._text_of(s.pool, cell_data(s, 5, 2)) == "x" && cell_data(s, 4, 2).kind === CK_FLOAT && cell_data(s, 6, 2).kind === CK_FLOAT
     store_set!(s, 5, 2, nothing)
     @test cell_data(s, 5, 2) === nothing && cell_data(s, 5, 3) !== nothing
     store_set!(s, 1, 1, nothing); store_set!(s, 1, 2, nothing); store_set!(s, 1, 3, nothing); store_set!(s, 1, 4, nothing)
@@ -31,18 +32,19 @@ tmp(name) = joinpath(mktempdir(), name)
 end
 
 @testset "encode_value" begin
-    @test encode_value(missing, Int32(0)) === nothing && encode_value(nothing, Int32(0)) === nothing
-    @test (encode_value(7, Int32(0)).flags & F_INTLIKE) != 0
-    @test (encode_value(7.0, Int32(0)).flags & F_INTLIKE) == 0
+    P = OpenDocumentSpreadsheets.TextPool()
+    @test encode_value(missing, Int32(0), P) === nothing && encode_value(nothing, Int32(0), P) === nothing
+    @test (encode_value(7, Int32(0), P).flags & F_INTLIKE) != 0
+    @test (encode_value(7.0, Int32(0), P).flags & F_INTLIKE) == 0
     # ODF has no NaN or Inf: written as text, as XLSX.jl does (D-043)
     for (x, s) in ((NaN, "NaN"), (Inf, "Inf"), (-Inf, "-Inf"), (Inf32, "Inf"), (big(-Inf), "-Inf"))
-        d = encode_value(x, Int32(0))
-        @test d.kind === CK_STRING && d.text == s
+        d = encode_value(x, Int32(0), P)
+        @test d.kind === CK_STRING && OpenDocumentSpreadsheets._text_of(P, d) == s
     end
-    @test_throws ODSError encode_value("a\x01b", Int32(0))
-    @test_throws ODSError encode_value(Month(1), Int32(0))
-    @test_throws ODSError encode_value(:sym, Int32(0))
-    @test_throws ODSError encode_value([1, 2], Int32(0))
+    @test_throws ODSError encode_value("a\x01b", Int32(0), P)
+    @test_throws ODSError encode_value(Month(1), Int32(0), P)
+    @test_throws ODSError encode_value(:sym, Int32(0), P)
+    @test_throws ODSError encode_value([1, 2], Int32(0), P)
 end
 
 const VALUES = Any[42, -7, 0, 123456789012, 7.0, 0.30000000000000004, 1.0e-20, -2.5, 1.5e300, Float32(0.5), 3 // 4,

@@ -158,17 +158,18 @@ function _set_link_field!(ws::Worksheet, r::Int, c::Int, text::AbstractString, h
     s = _cached_store(ws)
     d = cell_data(s, r, c)
     st = get_odsfile(ws).styles
-    push!(st.rich, _link_paragraphs(d.text, sprint(_escape_attr, href)))
-    push!(st.richinfo, (href, d.text))
-    new = CellData(CK_STRING, (d.flags & F_COVERED) | F_RICH, d.style, UInt64(length(st.rich)), d.text, nothing, d.colspan, d.rowspan)
+    t = _text_of(s.pool, d)::String
+    push!(st.rich, _link_paragraphs(t, sprint(_escape_attr, href)))
+    push!(st.richinfo, (href, t))
+    new = CellData(CK_STRING, (d.flags & F_COVERED) | F_RICH, d.style, UInt64(length(st.rich)), d.text, NO_TEXT, d.colspan, d.rowspan)
     store_set!(s, r, c, new)
     _after_cell_edit!(ws, r, c, d, new)
     return
 end
 
 # Whether a cell can hold a URL field: empty, or text that is not a formula's.
-_field_cell(d::Union{Nothing,CellData}) = d === nothing || (d.kind === CK_EMPTY && d.formula === nothing) ||
-                                           (d.kind === CK_STRING && d.formula === nothing)
+_field_cell(d::Union{Nothing,CellData}) = d === nothing || (d.kind === CK_EMPTY && !has_formula(d)) ||
+                                           (d.kind === CK_STRING && !has_formula(d))
 
 #
 # The URL fields the file holds (read on first use, D-069)
@@ -336,8 +337,8 @@ end
 
 # Whether the file's fields of a cell are still its own: they are kept on save while the cell's
 # text is the same (D-071) and they were not removed (`F_PLAIN`).
-_fields_kept(d::Union{Nothing,CellData}, run::FileLinkRun) =
-    d !== nothing && d.kind === CK_STRING && d.formula === nothing && (d.flags & (F_RICH | F_PLAIN)) == 0 && d.text == run.text
+_fields_kept(d::Union{Nothing,CellData}, run::FileLinkRun, pool::TextPool) =
+    d !== nothing && d.kind === CK_STRING && !has_formula(d) && (d.flags & (F_RICH | F_PLAIN)) == 0 && _text_of(pool, d) == run.text
 
 #
 # The links of one cell
@@ -346,13 +347,14 @@ _fields_kept(d::Union{Nothing,CellData}, run::FileLinkRun) =
 function _cell_links(ws::Worksheet, r::Int, c::Int)
     out = NamedTuple[]
     st = get_odsfile(ws).styles
-    d = cell_data(_cached_store(ws), r, c)
+    s = _cached_store(ws)
+    d = cell_data(s, r, c)
     if d !== nothing && (d.flags & F_RICH) != 0
         href, text = st.richinfo[d.bits]
         isempty(href) || push!(out, _link_info(ws, r, c, href, text))        # rich text: no link (D-088)
     else
         run = _file_link_at(ws, r, c)
-        if run !== nothing && _fields_kept(d, run)
+        if run !== nothing && _fields_kept(d, run, s.pool)
             for (href, text) in run.links
                 push!(out, _link_info(ws, r, c, href, text))
             end
@@ -436,7 +438,7 @@ function addHyperlink(ws::Worksheet, ref::Union{AbstractString,CellRef,CellRange
     blocks = FormatBlock[]
     if _field_cell(cell_data(_cached_store(ws), r1, c1))
         d = cell_data(_cached_store(ws), r1, c1)
-        text = d === nothing || d.kind === CK_EMPTY ? something(display, target) : d.text
+        text = d === nothing || d.kind === CK_EMPTY ? something(display, target) : _text_of(_cached_store(ws).pool, d)::String
         _set_link_field!(ws, r1, c1, text, href)
         length(cols) > 1 && push!(blocks, _cellblock(r1:r1, c1+1:last(cols)))
         length(rows) > 1 && push!(blocks, _cellblock(r1+1:last(rows), cols))
@@ -457,12 +459,12 @@ function _delete_links!(ws::Worksheet, rows::UnitRange{Int}, cols::UnitRange{Int
     for r in rows, c in cols
         d = cell_data(s, r, c)
         if d !== nothing && (d.flags & F_RICH) != 0
-            new = CellData(CK_STRING, d.flags & ~F_RICH, d.style, UInt64(0), d.text, nothing, d.colspan, d.rowspan)
+            new = CellData(CK_STRING, d.flags & ~F_RICH, d.style, UInt64(0), d.text, NO_TEXT, d.colspan, d.rowspan)
             store_set!(s, r, c, new); _after_cell_edit!(ws, r, c, d, new); _mark_dirty!(ws, r, c)
             found = true
         else
             run = _file_link_at(ws, r, c)
-            if run !== nothing && _fields_kept(d, run)
+            if run !== nothing && _fields_kept(d, run, s.pool)
                 new = CellData(d.kind, d.flags | F_PLAIN, d.style, d.bits, d.text, d.formula, d.colspan, d.rowspan)
                 store_set!(s, r, c, new); _after_cell_edit!(ws, r, c, d, new); _mark_dirty!(ws, r, c)
                 found = true

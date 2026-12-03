@@ -155,7 +155,7 @@ _edit_tail(ws::Worksheet, e::CellEdit) = e.frames === nothing ? "" : _frames_xml
 
 # `write_merged_cells` for columns x:y, with the cells of `nc` (column => edit) written alone, each
 # with its note and frames (a new file's rows; rows added after a file's last).
-function _write_noted_cells(io::IO, styles::StyleIndex, vals, emps, x::Int, y::Int, rowdefault::Bool, coldefault, nc, vs, ws::Worksheet;
+function _write_noted_cells(io::IO, styles::StyleIndex, pool::TextPool, vals, emps, x::Int, y::Int, rowdefault::Bool, coldefault, nc, vs, ws::Worksheet;
                             display::Bool = true, row::Int = 0, arrays::Vector{CellRange} = _NO_ARRAYS)
     gap(o) = n -> write_cell(o, nothing, styles; repeat = n)
     pts = Int[x, y + 1]                        # cells with edits alone; validation segments (D-075)
@@ -172,11 +172,11 @@ function _write_noted_cells(io::IO, styles::StyleIndex, vals, emps, x::Int, y::I
         j = findfirst(v -> v[1] <= a <= v[2], vs)
         val = j === nothing ? nothing : vs[j][3]
         if i === nothing && val === nothing
-            write_merged_cells(io, styles, vals, emps, a, b, rowdefault, coldefault, gap(io); display, row, arrays)
+            write_merged_cells(io, styles, pool, vals, emps, a, b, rowdefault, coldefault, gap(io); display, row, arrays)
             continue
         end
         buf = IOBuffer()
-        write_merged_cells(buf, styles, vals, emps, a, b, rowdefault, coldefault, gap(buf); display, row, arrays)
+        write_merged_cells(buf, styles, pool, vals, emps, a, b, rowdefault, coldefault, gap(buf); display, row, arrays)
         frag = String(take!(buf))
         val === nothing || (frag = _with_validation(frag, _val_attr(val)))
         if i !== nothing
@@ -445,7 +445,7 @@ function _set_note!(ws::Worksheet, r::Int, c::Int, nd::Union{Nothing,NoteData})
     f = sheet_formats(ws)        # a sheet with notes is written with its formats (`write_model_rows` places them)
     if nd !== nothing && cell_data(_cached_store(ws), r, c) === nothing
         if _fmt_cell(f, r, c) === nothing
-            _rows_set!(f.cells, r, c, CellData(CK_EMPTY, 0x00, Int32(effective_style(ws, r, c)), UInt64(0), nothing, nothing, Int32(1), Int32(1)))
+            _rows_set!(f.cells, r, c, CellData(CK_EMPTY, 0x00, Int32(effective_style(ws, r, c)), UInt64(0), NO_TEXT, NO_TEXT, Int32(1), Int32(1)))
         end
     end
     ws.entry === nothing && nd === nothing && delete!(notes, (r, c))    # a new sheet has no original to remove

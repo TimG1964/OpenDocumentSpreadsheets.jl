@@ -101,6 +101,8 @@ mutable struct SheetReader
     # scratch for one row
     runs::Vector{CellRun}
     text::IOBuffer
+    pool::TextPool               # the text of the cells read (experiment 045)
+    ninterned::Int               # texts interned into `pool` so far (see `_intern_read!`)
 end
 
 function SheetReader(node::XML.LazyNode{String}, styles::StyleIndex;
@@ -109,7 +111,7 @@ function SheetReader(node::XML.LazyNode{String}, styles::StyleIndex;
     c = XML.Cursor(node)
     XML.next!(c)                 # on table:table (depth 1)
     r = SheetReader(node, c, styles, 1, ColRun[], CellRange[], CellRange[], Int(skip_before), Int(stop_after), false,
-                    false, "", 0, 0, NTuple{2,UnitRange{Int}}[], CellRun[], IOBuffer())
+                    false, "", 0, 0, NTuple{2,UnitRange{Int}}[], CellRun[], IOBuffer(), TextPool(), 0)
     scan && _scan_start!(r)
     return r
 end
@@ -251,9 +253,9 @@ struct CellAttrs
     datev::SubString{String}
     timev::SubString{String}
     boolv::SubString{String}
-    strv::Union{Nothing,String}
-    currency::Union{Nothing,String}
-    formula::Union{Nothing,String}
+    strv::Union{Nothing,SubString{String}}       # views: interned into the sheet's pool (experiment 045)
+    currency::Union{Nothing,SubString{String}}
+    formula::Union{Nothing,SubString{String}}
     colspan::Int
     rowspan::Int
     mcols::Int                   # an array formula's area (table:number-matrix-*-spanned); 0: none
@@ -298,7 +300,7 @@ function _cursor_cell_attrs(r::SheetReader, c::XML.Cursor)
         elseif k == "table:number-columns-repeated"
             count = _file_count(v, 1, 1, SheetCore.MAX_COLS)
         elseif k == "table:formula"
-            formula = String(v)
+            formula = SubString(v)
         elseif k == "office:date-value"
             datev = v
         elseif k == "office:time-value"
@@ -306,9 +308,9 @@ function _cursor_cell_attrs(r::SheetReader, c::XML.Cursor)
         elseif k == "office:boolean-value"
             boolv = v
         elseif k == "office:string-value"
-            strv = String(v)
+            strv = SubString(v)
         elseif k == "office:currency"
-            currency = String(v)
+            currency = SubString(v)
         elseif k == "table:number-columns-spanned"
             colspan = _file_count(v, 1, 1, SheetCore.MAX_COLS + 1)
         elseif k == "table:number-rows-spanned"
@@ -392,13 +394,27 @@ function _store_cell!(r::SheetReader, a::CellAttrs, rowno::Int, col::Int, count:
         end
     end
     if kind !== CK_EMPTY || formula !== nothing
+        ti = _intern_read!(r, text); fi = _intern_read!(r, formula)
         if style >= 0
-            push!(r.runs, CellRun(col, count, CellData(kind, flags, style, bits, text, formula, colspan, rowspan)))
+            push!(r.runs, CellRun(col, count, CellData(kind, flags, style, bits, ti, fi, colspan, rowspan)))
         else
-            _push_col_styled!(r, col, count, CellData(kind, flags, Int32(0), bits, text, formula, colspan, rowspan))
+            _push_col_styled!(r, col, count, CellData(kind, flags, Int32(0), bits, ti, fi, colspan, rowspan))
         end
     end
     return col + count
+end
+
+# Interns a text read. Once 4096 texts show that nearly all are different (9 in 10), the rest of
+# the read stops looking them up: the lookups cost a hash and an insert each and find little.
+# Text that repeats is still held once. (Experiment 045.)
+_intern_read!(::SheetReader, ::Nothing) = NO_TEXT
+function _intern_read!(r::SheetReader, s::AbstractString)
+    p = r.pool
+    r.ninterned += 1
+    if p.dedup && r.ninterned == 4096 && length(p) > 3686
+        p.dedup = false; p.indexed = false
+    end
+    return intern!(p, s)
 end
 
 # Pushes a run whose style comes from the column defaults, split where those differ.
@@ -499,10 +515,11 @@ mutable struct SheetStore
     arrays::Vector{CellRange}    # array formulas' areas, by anchor (F-095)
     dimension::Union{Nothing,CellRange}
     stale::Bool
+    pool::TextPool               # the cells' text and formulas (experiment 045)
 end
-SheetStore(rows, cols, merges, dim) = SheetStore(rows, cols, merges, CellRange[], dim, false)
-SheetStore(rows, cols, merges, arrays, dim) = SheetStore(rows, cols, merges, arrays, dim, false)
-SheetStore() = SheetStore(RowData[], ColRun[], CellRange[], CellRange[], nothing, false)
+SheetStore(rows, cols, merges, dim; pool = TextPool()) = SheetStore(rows, cols, merges, CellRange[], dim, false, pool)
+SheetStore(rows, cols, merges, arrays, dim; pool = TextPool()) = SheetStore(rows, cols, merges, arrays, dim, false, pool)
+SheetStore() = SheetStore(RowData[], ColRun[], CellRange[], CellRange[], nothing, false, TextPool())
 
 """
     store_dimension(s::SheetStore) -> Union{CellRange, Nothing}
@@ -542,8 +559,41 @@ function read_store(node::XML.LazyNode{String}, styles::StyleIndex;
     end
     dim = isempty(rows) ? nothing :
           CellRange(CellRef(Int(rows[1].row), minc), CellRef(_lastrow(rows[end]), maxc))
-    return SheetStore(rows, r.cols, r.merges, r.arrays, dim)
+    r.pool.base = length(r.pool)
+    r.pool.dedup = true
+    r.pool.strings = copy(r.pool.strings)     # without the spare room of its growth
+    _drop_index!(r.pool)
+    return SheetStore(rows, r.cols, r.merges, r.arrays, dim; pool = r.pool)
 end
+
+"""
+    _compact_pool!(s::SheetStore)
+
+Rebuild the store's pool from the text its cells use, dropping what edits replaced. Run by
+the operations that rewrite every formula (line inserts and deletes, sorts, sheet copies).
+"""
+function _compact_pool!(s::SheetStore)
+    old = s.pool
+    new = TextPool()
+    for rd in s.rows
+        runs = rd.runs
+        @inbounds for j in eachindex(runs)
+            r = runs[j]; d = r.data
+            (d.text == NO_TEXT && d.formula == NO_TEXT) && continue
+            t = _move_text(new, old, d.text); f = _move_text(new, old, d.formula)
+            (t == d.text && f == d.formula) && continue
+            runs[j] = CellRun(r.col, r.count, CellData(d.kind, d.flags, d.style, d.bits, t, f, d.colspan, d.rowspan))
+        end
+    end
+    new.base = length(new)
+    s.pool = new
+    return s
+end
+
+# Compacts the pool once it has grown to twice its size when last read or compacted (and by
+# 4096 texts): edits that replace text leave the old text behind until then. Run at the end of
+# the operations that rewrite many formulas, never inside one, since it renumbers the texts.
+_maybe_compact!(s::SheetStore) = length(s.pool) > 2 * s.pool.base + 4096 ? _compact_pool!(s) : s
 
 # The area of the array formula holding cell (row, col), in `arrays` (sorted by anchor), or `nothing`.
 function _array_at(arrays::Vector{CellRange}, row::Integer, col::Integer)

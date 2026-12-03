@@ -126,9 +126,9 @@ function _write_duration(io::IO, buf::Vector{UInt8}, ns::Int64)
 end
 
 # The text of a number as written (D-026).
-function _write_number(io::IO, buf::Vector{UInt8}, d::CellData)
+function _write_number(io::IO, buf::Vector{UInt8}, d::CellData, pool::TextPool)
     if (d.flags & F_INTLIKE) != 0
-        d.text !== nothing && d.kind === CK_FLOAT ? write(io, d.text) :
+        d.text != NO_TEXT && d.kind === CK_FLOAT ? write(io, pooltext(pool, d.text)::String) :
             SheetCore.write_integer(io, buf, Int64(reinterpret(Float64, d.bits)))
     else
         SheetCore.write_float(io, buf, reinterpret(Float64, d.bits))
@@ -141,11 +141,11 @@ _value_type(k::CellKind) =
     (k === CK_DATE || k === CK_DATETIME) ? "date" : k === CK_TIME ? "time" : k === CK_BOOL ? "boolean" : "string"
 
 # The value attribute of a typed (non-text) cell, for a cell written without display text.
-function _write_value_attr(io::IO, buf::Vector{UInt8}, d::CellData)
+function _write_value_attr(io::IO, buf::Vector{UInt8}, d::CellData, pool::TextPool)
     k = d.kind
     if k === CK_FLOAT || k === CK_PERCENT || k === CK_CURRENCY
-        k === CK_CURRENCY && d.text !== nothing && (print(io, " office:currency=\""); _escape_attr(io, d.text); print(io, '"'))
-        print(io, " office:value=\""); _write_number(io, buf, d); print(io, '"')
+        k === CK_CURRENCY && d.text != NO_TEXT && (print(io, " office:currency=\""); _escape_attr(io, pooltext(pool, d.text)::String); print(io, '"'))
+        print(io, " office:value=\""); _write_number(io, buf, d, pool); print(io, '"')
     elseif k === CK_DATE
         print(io, " office:date-value=\""); _write_date(io, buf, _date_from_days(reinterpret(Int64, d.bits))); print(io, '"')
     elseif k === CK_DATETIME
@@ -166,7 +166,8 @@ because its row or column has a default style it must not take. With `display=fa
 number, date, time or boolean cell is written without its display text (`text:p`), which
 readers recompute from the value. `matrix` is the area of the array formula that `d` anchors.
 """
-function write_cell(io::IO, d::Union{Nothing,CellData}, styles::StyleIndex; repeat::Integer = 1, style_default::Bool = false,
+write_cell(io::IO, ::Nothing, styles::StyleIndex; kw...) = write_cell(io, nothing, styles, _NO_POOL; kw...)
+function write_cell(io::IO, d::Union{Nothing,CellData}, styles::StyleIndex, pool::TextPool; repeat::Integer = 1, style_default::Bool = false,
                     display::Bool = true, matrix::Union{Nothing,CellRange} = nothing)
     if d === nothing
         print(io, "<table:table-cell")
@@ -178,11 +179,11 @@ function write_cell(io::IO, d::Union{Nothing,CellData}, styles::StyleIndex; repe
     buf = styles.numbuf
     covered = (d.flags & F_COVERED) != 0
     # the common cell: a plain number or date, written from a cached prefix (phase 3)
-    if repeat == 1 && !covered && d.colspan == 1 && d.rowspan == 1 && d.formula === nothing &&
+    if repeat == 1 && !covered && d.colspan == 1 && d.rowspan == 1 && d.formula == NO_TEXT &&
        (d.kind === CK_FLOAT || d.kind === CK_DATE) && display
         write(io, _cell_prefix(styles, d.style, d.kind, style_default))
         if d.kind === CK_FLOAT
-            _write_number(io, buf, d); write(io, "\"><text:p>"); _write_number(io, buf, d)
+            _write_number(io, buf, d, pool); write(io, "\"><text:p>"); _write_number(io, buf, d, pool)
         else
             x = _date_from_days(reinterpret(Int64, d.bits))
             _write_date(io, buf, x); write(io, "\"><text:p>"); _write_date(io, buf, x)
@@ -203,8 +204,8 @@ function write_cell(io::IO, d::Union{Nothing,CellData}, styles::StyleIndex; repe
         print(io, " table:number-matrix-columns-spanned=\"", column_number(matrix.stop) - column_number(matrix.start) + 1,
               "\" table:number-matrix-rows-spanned=\"", row_number(matrix.stop) - row_number(matrix.start) + 1, '"')
     end
-    if d.formula !== nothing
-        print(io, " table:formula=\""); _escape_attr(io, d.formula); print(io, '"')
+    if d.formula != NO_TEXT
+        print(io, " table:formula=\""); _escape_attr(io, pooltext(pool, d.formula)::String); print(io, '"')
     end
     k = d.kind
     if k === CK_EMPTY || k === CK_ERROR
@@ -213,13 +214,13 @@ function write_cell(io::IO, d::Union{Nothing,CellData}, styles::StyleIndex; repe
     end
     print(io, " office:value-type=\"", _value_type(k), '"')
     if !display && k !== CK_STRING
-        _write_value_attr(io, buf, d)
+        _write_value_attr(io, buf, d, pool)
         print(io, "/>")
         return
     end
     if k === CK_FLOAT || k === CK_PERCENT || k === CK_CURRENCY
-        k === CK_CURRENCY && d.text !== nothing && (print(io, " office:currency=\""); _escape_attr(io, d.text); print(io, '"'))
-        print(io, " office:value=\""); _write_number(io, buf, d); print(io, "\"><text:p>"); _write_number(io, buf, d)
+        k === CK_CURRENCY && d.text != NO_TEXT && (print(io, " office:currency=\""); _escape_attr(io, pooltext(pool, d.text)::String); print(io, '"'))
+        print(io, " office:value=\""); _write_number(io, buf, d, pool); print(io, "\"><text:p>"); _write_number(io, buf, d, pool)
         print(io, "</text:p>")
     elseif k === CK_DATE
         x = _date_from_days(reinterpret(Int64, d.bits))
@@ -245,7 +246,7 @@ function write_cell(io::IO, d::Union{Nothing,CellData}, styles::StyleIndex; repe
         if (d.flags & F_RICH) != 0
             print(io, styles.rich[d.bits])          # a hyperlink's paragraphs (D-072)
         else
-            _write_paragraphs(io, something(d.text, ""))
+            _write_paragraphs(io, something(pooltext(pool, d.text), ""))
         end
     end
     print(io, covered ? "</table:covered-table-cell>" : "</table:table-cell>")
@@ -254,13 +255,13 @@ end
 
 # The cells of a stored row (row number `row`), with empty cells between runs; `arrays`: the sheet's
 # array formulas' areas.
-function write_row_cells(io::IO, runs::Vector{CellRun}, styles::StyleIndex; from::Int = 1, style_default = (c -> false),
+function write_row_cells(io::IO, runs::Vector{CellRun}, styles::StyleIndex, pool::TextPool; from::Int = 1, style_default = (c -> false),
                          display::Bool = true, row::Int = 0, arrays::Vector{CellRange} = _NO_ARRAYS)
     col = from
     for run in runs
         run.col < col && continue
         run.col > col && write_cell(io, nothing, styles; repeat = Int(run.col) - col)
-        _write_run_cells(io, run.data, styles, Int(run.col), Int(run.count), style_default(Int(run.col)), display, row, arrays)
+        _write_run_cells(io, run.data, styles, pool, Int(run.col), Int(run.count), style_default(Int(run.col)), display, row, arrays)
         col = _lastcol(run) + 1
     end
     return col
@@ -268,14 +269,14 @@ end
 
 # `n` cells like `d` from column `c` of row `row`. The first is an array formula's anchor when
 # `arrays` says so; the rest of a repeated anchor are plain cells.
-function _write_run_cells(io::IO, d::CellData, styles::StyleIndex, c::Int, n::Int, sd::Bool, display::Bool, row::Int,
+function _write_run_cells(io::IO, d::CellData, styles::StyleIndex, pool::TextPool, c::Int, n::Int, sd::Bool, display::Bool, row::Int,
                           arrays::Vector{CellRange})
-    m = d.formula === nothing || isempty(arrays) ? nothing : _array_anchored(arrays, row, c)
+    m = d.formula == NO_TEXT || isempty(arrays) ? nothing : _array_anchored(arrays, row, c)
     if m === nothing
-        write_cell(io, d, styles; repeat = n, style_default = sd, display)
+        write_cell(io, d, styles, pool; repeat = n, style_default = sd, display)
     else
-        write_cell(io, d, styles; style_default = sd, display, matrix = m)
-        n > 1 && write_cell(io, d, styles; repeat = n - 1, style_default = sd, display)
+        write_cell(io, d, styles, pool; style_default = sd, display, matrix = m)
+        n > 1 && write_cell(io, d, styles, pool; repeat = n - 1, style_default = sd, display)
     end
     return
 end
@@ -292,12 +293,12 @@ function _write_empty_rows(io::IO, n::Integer)
 end
 
 """
-    write_rows(io, rows, styles, from)
+    write_rows(io, rows, styles, pool, from)
 
 Write stored rows (with empty rows before and between them) from row `from`; returns the
 row after the last one written.
 """
-function write_rows(io::IO, rows, styles::StyleIndex, from::Int; display::Bool = true, arrays::Vector{CellRange} = _NO_ARRAYS)
+function write_rows(io::IO, rows, styles::StyleIndex, pool::TextPool, from::Int; display::Bool = true, arrays::Vector{CellRange} = _NO_ARRAYS)
     next = from
     for rd in rows
         rd.row < next && continue
@@ -309,7 +310,7 @@ function write_rows(io::IO, rows, styles::StyleIndex, from::Int; display::Bool =
             print(io, "<table:table-row")
             !alone && rd.count > 1 && print(io, " table:number-rows-repeated=\"", rd.count, "\"")
             print(io, '>')
-            write_row_cells(io, rd.runs, styles; display, row = r, arrays)
+            write_row_cells(io, rd.runs, styles, pool; display, row = r, arrays)
             print(io, "</table:table-row>")
         end
         next = _lastrow(rd) + 1
@@ -326,7 +327,7 @@ end
 # (disjoint, in column order). Columns with neither are written by `gap(n)`. A cell in the
 # Default style says so where its row (`rowdefault`) or column (`coldefault(a, b)`) has a
 # default style.
-function write_merged_cells(io::IO, styles::StyleIndex, vals::Vector{CellRun}, emps::Vector{CellRun}, x::Int, y::Int,
+function write_merged_cells(io::IO, styles::StyleIndex, pool::TextPool, vals::Vector{CellRun}, emps::Vector{CellRun}, x::Int, y::Int,
                             rowdefault::Bool, coldefault, gap; display::Bool = true, row::Int = 0,
                             arrays::Vector{CellRange} = _NO_ARRAYS)
     i = 1; j = 1
@@ -346,7 +347,7 @@ function write_merged_cells(io::IO, styles::StyleIndex, vals::Vector{CellRun}, e
         usev ? (i += 1) : (j += 1)
         lo = max(Int(run.col), x); hi = min(_lastcol(run), y)
         lo > pos && gap(lo - pos)
-        _write_run_cells(io, run.data, styles, lo, hi - lo + 1, rowdefault || coldefault(lo, hi), display, row, arrays)
+        _write_run_cells(io, run.data, styles, pool, lo, hi - lo + 1, rowdefault || coldefault(lo, hi), display, row, arrays)
         pos = hi + 1
     end
     pos <= y && gap(y - pos + 1)
@@ -442,10 +443,10 @@ function write_model_rows(io::IO, s::SheetStore, f::SheetFormats, styles::StyleI
             nc = _cell_edits_in(ws, a, 1, lastc)
             vs = ws === nothing ? _NO_VAL_SEGS : _val_layer_in(ws, a, 1, lastc)
             if isempty(nc) && isempty(vs)
-                write_merged_cells(io, styles, vals, emps, 1, lastc, rowdefault, (p, q) -> _any_col_default(f.cols, p, q),
+                write_merged_cells(io, styles, s.pool, vals, emps, 1, lastc, rowdefault, (p, q) -> _any_col_default(f.cols, p, q),
                                    n -> write_cell(io, nothing, styles; repeat = n); display, row = a, arrays = s.arrays)
             else
-                _write_noted_cells(io, styles, vals, emps, 1, lastc, rowdefault, (p, q) -> _any_col_default(f.cols, p, q), nc, vs, ws;
+                _write_noted_cells(io, styles, s.pool, vals, emps, 1, lastc, rowdefault, (p, q) -> _any_col_default(f.cols, p, q), nc, vs, ws;
                                    display, row = a, arrays = s.arrays)
             end
         end
@@ -497,7 +498,7 @@ function _write_table_flat(io::IO, ws::Worksheet; display::Bool = true)
         if isempty(s.rows)
             print(io, _EMPTY_ROW)
         else
-            write_rows(io, s.rows, styles, 1; display, arrays = s.arrays)
+            write_rows(io, s.rows, styles, s.pool, 1; display, arrays = s.arrays)
         end
     else
         for rd in f.cells

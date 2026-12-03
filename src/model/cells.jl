@@ -36,23 +36,27 @@ const F_PLAIN = 0x08       # a string cell whose original paragraphs are not kep
 
 A cell as the reader stores it: its kind, flags, effective style id (`StyleIndex`), the
 value bits (a Float64, day, millisecond or nanosecond count, or a Bool, by kind), the text
-of a string or error (or the currency code of a currency cell), the raw formula, and the
-spans of a merge anchor.
+of a string or error (or the currency code of a currency cell) and the raw formula, as
+indices into the sheet's `TextPool` (0: none), and the spans of a merge anchor. A bits type
+(experiment 045).
 """
 struct CellData
     kind::CellKind
     flags::UInt8
     style::Int32
     bits::UInt64
-    text::Union{Nothing,String}
-    formula::Union{Nothing,String}
+    text::UInt32
+    formula::UInt32
     colspan::Int32
     rowspan::Int32
 end
 
 # Whether a stored cell is content: it holds a value or a formula. Anything else (empty,
 # styled-only, an empty covered cell) is not stored by the reader (D-008).
-@inline has_content(d::CellData) = d.kind !== CK_EMPTY || d.formula !== nothing
+@inline has_content(d::CellData) = d.kind !== CK_EMPTY || d.formula != NO_TEXT
+@inline has_formula(d::CellData) = d.formula != NO_TEXT
+@inline _text_of(p::TextPool, d::CellData) = pooltext(p, d.text)
+@inline _formula_of(p::TextPool, d::CellData) = pooltext(p, d.formula)
 
 #
 # Parsing the value attributes
@@ -284,12 +288,12 @@ duration_value(ns::Integer) =
 #
 
 """
-    _with_cell_value(f, d::CellData, styles::StyleIndex)
+    _with_cell_value(f, d::CellData, styles::StyleIndex, pool::TextPool)
 
-Call `f` on the Julia value of `d`, in a branch per value type, so that `f` sees a concrete
-type (a function barrier for the table readers). Returns what `f` returns.
+Call `f` on the Julia value of `d` (its text in `pool`), in a branch per value type, so that
+`f` sees a concrete type (a function barrier for the table readers). Returns what `f` returns.
 """
-@inline function _with_cell_value(f::F, d::CellData, styles::StyleIndex) where {F}
+@inline function _with_cell_value(f::F, d::CellData, styles::StyleIndex, pool::TextPool) where {F}
     k = d.kind
     if k === CK_FLOAT || k === CK_PERCENT || k === CK_CURRENCY
         x = reinterpret(Float64, d.bits)
@@ -298,7 +302,7 @@ type (a function barrier for the table readers). Returns what `f` returns.
         end
         return f(x)
     elseif k === CK_STRING
-        t = d.text::String
+        t = pooltext(pool, d.text)::String
         return isempty(t) ? f(missing) : f(t)
     elseif k === CK_DATE
         day = _date_from_days(reinterpret(Int64, d.bits))
@@ -320,7 +324,7 @@ type (a function barrier for the table readers). Returns what `f` returns.
     return f(missing)     # empty, error
 end
 
-cell_value(d::CellData, styles::StyleIndex) = _with_cell_value(identity, d, styles)
+cell_value(d::CellData, styles::StyleIndex, pool::TextPool) = _with_cell_value(identity, d, styles, pool)
 
 const _KIND_SYMBOLS = Dict(CK_EMPTY => :empty, CK_FLOAT => :float, CK_PERCENT => :percentage,
     CK_CURRENCY => :currency, CK_DATE => :date, CK_DATETIME => :date, CK_TIME => :time,
@@ -377,9 +381,9 @@ struct EmptyCell <: AbstractCell
     ref::CellRef
 end
 
-function Cell(ref::CellRef, d::CellData, styles::StyleIndex)
-    Cell(ref, _KIND_SYMBOLS[d.kind], cell_value(d, styles), d.formula, style_name(styles, d.style),
-         d.kind === CK_CURRENCY ? d.text : nothing, d.kind === CK_ERROR ? d.text : nothing,
+function Cell(ref::CellRef, d::CellData, styles::StyleIndex, pool::TextPool)
+    Cell(ref, _KIND_SYMBOLS[d.kind], cell_value(d, styles, pool), _formula_of(pool, d), style_name(styles, d.style),
+         d.kind === CK_CURRENCY ? _text_of(pool, d) : nothing, d.kind === CK_ERROR ? _text_of(pool, d) : nothing,
          Int(d.colspan), Int(d.rowspan), (d.flags & F_COVERED) != 0)
 end
 

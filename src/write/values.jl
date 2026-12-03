@@ -120,25 +120,28 @@ function _duration_ns(p::Dates.CompoundPeriod)
 end
 
 """
-    encode_value(value, style::Int32; colspan=1, rowspan=1, covered=false) -> Union{CellData, Nothing}
+    encode_value(value, style::Int32, pool::TextPool; colspan=1, rowspan=1, covered=false) -> Union{CellData, Nothing}
 
-The stored form of a Julia value: `nothing` (remove the cell) for `missing` and `nothing`.
+The stored form of a Julia value, its text interned in `pool`: `nothing` (remove the cell) for `missing` and `nothing`.
 Integers are stored as whole numbers, other reals as Float64, except `NaN`, `Inf`
 and `-Inf`, which ODF can't hold as numbers: they are stored as the text `"NaN"`, `"Inf"`
 and `"-Inf"`; dates, date-times,
 times and durations, booleans and strings as their ODF types.
 """
-function encode_value(v, style::Int32; colspan::Integer = 1, rowspan::Integer = 1, covered::Bool = false)
+const _EXACT_INT = Int64(2)^53     # integers a Float64 holds exactly
+function encode_value(v, style::Int32, pool::TextPool; colspan::Integer = 1, rowspan::Integer = 1, covered::Bool = false)
     flags = covered ? F_COVERED : 0x00
     mk(kind, bits, text = nothing; extra = 0x00) =
-        CellData(kind, flags | extra, style, bits, text, nothing, Int32(colspan), Int32(rowspan))
+        CellData(kind, flags | extra, style, bits, intern!(pool, text), NO_TEXT, Int32(colspan), Int32(rowspan))
     if v === missing || v === nothing
         return nothing
     elseif v isa Bool
         return mk(CK_BOOL, UInt64(v))
     elseif v isa Integer
         x = Int64(v)
-        return mk(CK_FLOAT, reinterpret(UInt64, Float64(x)), string(x); extra = F_INTLIKE)
+        # the digits are kept only where a Float64 can't hold them: the writer prints the others
+        # from the value, with the same digits (experiment 045)
+        return mk(CK_FLOAT, reinterpret(UInt64, Float64(x)), -_EXACT_INT <= x <= _EXACT_INT ? nothing : string(x); extra = F_INTLIKE)
     elseif v isa Real
         x = Float64(v)
         # ODF has no NaN or Inf: like XLSX.jl, write them as the text "NaN", "Inf", "-Inf" (D-043).

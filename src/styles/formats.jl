@@ -305,7 +305,7 @@ function _read_row_formats!(f::SheetFormats, c, styles::StyleIndex, store::Sheet
             end
             k = min(k, SheetCore.MAX_COLS - col + 1)
             if k > 0 && (s >= 0 || covered || cs > 1 || rs > 1)
-                push!(runs, CellRun(col, k, CellData(CK_EMPTY, covered ? F_COVERED : 0x00, s, UInt64(0), nothing, nothing, cs, rs)))
+                push!(runs, CellRun(col, k, CellData(CK_EMPTY, covered ? F_COVERED : 0x00, s, UInt64(0), NO_TEXT, NO_TEXT, cs, rs)))
             end
             col += max(k, 0)
         end

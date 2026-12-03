@@ -179,7 +179,7 @@ const SHIFT_OPS = [String(split(l, '\t')[1]) for l in eachline(joinpath(SHIFT, "
         after = o[name]
         got = Dict{String,Tuple{String,String}}()
         for ws in _sheets(xf), rd in _cached_store(ws).rows, r in rd.runs
-            f = r.data.formula
+            f = OpenDocumentSpreadsheets._formula_of(_cached_store(ws).pool, r.data)
             f === nothing && continue
             m = match(r"N\(\"(\w+)\"\)", f)
             m === nothing || (got["formula:" * m.captures[1]] = (f, "$(ws.name)!R$(rd.row)C$(r.col)"))

@@ -1,7 +1,21 @@
 # OpenDocumentSpreadsheets.jl
 
-[![CI](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/actions/workflows/CI.yml)
-[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/dev)
+[![License][license-img]](LICENSE)
+[![CI][ci-img]][ci-url]
+[![codecov][codecov-img]][codecov-url]
+[![dev][docs-dev-img]][docs-dev-url]
+[![stable][docs-stable-img]][docs-stable-url]
+
+[license-img]: http://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square
+[ci-img]: https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/workflows/CI/badge.svg
+[ci-url]: https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/actions?query=workflow%3ACI
+[codecov-img]: https://img.shields.io/codecov/c/github/juliadata/XLSX.jl/master.svg?label=codecov&style=flat-square
+[codecov-url]: http://codecov.io/github/TimG1964/OpenDocumentSpreadsheets.jl?branch=master
+[docs-dev-img]: https://img.shields.io/badge/docs-dev-blue.svg?style=flat-square
+[docs-dev-url]: https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/dev
+[docs-stable-img]: https://img.shields.io/badge/docs-stable-blue.svg?style=flat-square
+[docs-stable-url]:https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/stable
+
 
 Read, write and edit OpenDocument spreadsheets (`.ods`, `.fods`, `.ots`), the format of
 LibreOffice Calc, in pure Julia. No LibreOffice installation is needed, and editing a file keeps
@@ -62,6 +76,29 @@ The functions have XLSX.jl's names and arguments, with `ods` in place of `xlsx` 
 [Coming from XLSX.jl](https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/dev/xlsx/) lists the
 differences.
 
+## Source Code
+
+The source code for this package is hosted at [https://github.com/TimG1964/OpenDocumentSpreadsheets.jl](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl).
+
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+The source code for the package **OpenDocumentSpreadsheets.jl** is licensed under the [MIT License](LICENSE).
+
+## Getting Help
+
+If you're having any trouble, have any questions about this package
+or want to ask for a new feature,
+just open a new [issue](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/issues).
+
+## Contributing
+
+Contributions are always welcome!
+
+To contribute, fork the project on [GitHub](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl)
+and send a Pull Request.
+
+## Alternative Packages
+
+* [ODSFiles.jl](https://github.com/ritulahkar/ODSFiles.jl/)
+
+* [OdsIO.jl](https://github.com/sylvaticus/OdsIO.jl)
