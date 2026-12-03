@@ -31,8 +31,8 @@ end
     @test length(s.pool) == 1
     @test ws[2, 1] === ws[3, 1]                 # the same String, shared
     # integers a Float64 holds keep no text; larger ones do
-    ws[1, 2] = 42; ws[2, 2] = 2^60
-    @test cell_data(s, 1, 2).text == NO_TEXT && _text_of(s.pool, cell_data(s, 2, 2)) == string(2^60)
+    ws[1, 2] = 42; ws[2, 2] = Int64(2)^60       # Int64: a bare 2^60 is 0 on a 32-bit build
+    @test cell_data(s, 1, 2).text == NO_TEXT && _text_of(s.pool, cell_data(s, 2, 2)) == string(Int64(2)^60)
     @test ws[1, 2] === Int64(42) && ws[2, 2] === Int64(2)^60
 end
 
