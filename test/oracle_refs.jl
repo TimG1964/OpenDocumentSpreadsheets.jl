@@ -1,5 +1,5 @@
 # The LibreOffice oracle helpers that formula/test_refs.jl, write/test_lines.jl, write/test_sheetops.jl
-# and write/test_write.jl share (experiments 021, 022): loaded by runtests.jl before any group, so that
+# and write/test_write.jl share (022): loaded by runtests.jl before any group, so that
 # each group can run on its own.
 
 using OpenDocumentSpreadsheets: parse_ref, LineShift, tokenize_formula, FT_REF

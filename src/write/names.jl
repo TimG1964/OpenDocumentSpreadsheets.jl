@@ -1,6 +1,6 @@
-# Defined names (phase 5 step 5; D-058): XLSX.jl's `addDefinedName`, `deleteDefinedName`,
+# Defined names: XLSX.jl's `addDefinedName`, `deleteDefinedName`,
 # `deleteAllDefinedNames`, `getDefinedNames` and `getAllDefinedNames`, with LibreOffice's rules
-# for names and its stored forms (experiment 028, F-050).
+# for names and its stored forms.
 #
 # Adapted from XLSX.jl 0.13.4 (src/workbook.jl `addDefinedName`, `deleteDefinedName`,
 # `deleteAllDefinedNames`, `getDefinedNames`, `getAllDefinedNames`, `DefinedName` and its `show`
@@ -79,7 +79,7 @@ function Base.show(io::IO, ::MIME"text/plain", v::AbstractVector{DefinedName})
 end
 
 #
-# Names LibreOffice accepts (F-050)
+# Names LibreOffice accepts
 #
 
 # A name character after the first: a letter, a digit (of any script), `_` or `?`.
@@ -88,7 +88,7 @@ _name_char(c::Char) = isletter(c) || isnumeric(c) || c == '_' || c == '?'
 """
     _check_defined_name(name)
 
-Throws unless LibreOffice accepts `name` as a defined name (experiment 028): it starts with
+Throws unless LibreOffice accepts `name` as a defined name: it starts with
 a letter or `_`, goes on with letters, digits, `_` and `?`, and doesn't read as a reference: not
 a cell in A1 notation (`A1`, `XFD1048576`; `XFE1` and `A1048577` are names), nor in R1C1 notation
 (`R`, `C`, `RC`, `R1C1`, `RC1`, and anything starting with `R` or `C` and a digit).
@@ -110,7 +110,7 @@ function _check_defined_name(name::AbstractString)
 end
 
 #
-# Values: what is stored for each kind (F-050)
+# Values: what is stored for each kind
 #
 
 # A sheet name as an ODF address writes it, with `$`.
@@ -155,7 +155,7 @@ function _check_sheet_exists(xf::ODSFile, sheet::AbstractString)
 end
 
 # The `NameDef` for a value: a named range for one area (LibreOffice's base: the sheet's A1), and a
-# named expression for anything else: several areas joined by `~`, a constant, a formula (F-050).
+# named expression for anything else: several areas joined by `~`, a constant, a formula.
 # `home`: the sheet whose A1 is the base of a value that names none.
 function _name_def(xf::ODSFile, name::String, scope, value, absolute, home::String)
     if value isa Union{SheetCellRef,SheetCellRange,SheetColumnRange,SheetRowRange}

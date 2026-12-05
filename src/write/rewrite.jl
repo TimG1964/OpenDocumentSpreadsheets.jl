@@ -1,7 +1,7 @@
-# Rewriting the references in original XML for a patched save after structural edits (phase 5,
-# D-049, D-050, D-053). The operations logged since the file was read (`xf.ops`) are replayed, in
-# order, on every reference-bearing attribute of the text the patcher copies (F-044's registry).
-# Only values that change are spliced; everything else is copied as it is (D-023). A file without
+# Rewriting the references in original XML for a patched save after structural edits.
+# The operations logged since the file was read (`xf.ops`) are replayed, in
+# order, on every reference-bearing attribute of the text the patcher copies.
+# Only values that change are spliced; everything else is copied as it is. A file without
 # operations never comes here.
 #
 # The attributes are found once, by one regex pass over the document (`_REF_RX`; 0.13 s for 152
@@ -31,7 +31,7 @@ struct RefRewriter
     src::String
     hits::Vector{Int}
     # the operations for a chart's references: those but sheet copies, which leave a copied chart
-    # pointing at its source (F-083)
+    # pointing at its source
     chartops::Vector{RefOp}
 end
 RefRewriter(ops::Vector{RefOp}, cf::Dict{Tuple{String,String},Tuple{String,String}}, src::String, hits::Vector{Int}) =
@@ -51,7 +51,7 @@ function _ref_hits(s::String, a::Int = 1, b::Int = ncodeunits(s))
     return unique!(hits)
 end
 
-# A `SheetCopy` in the log only orders things (settings.xml, D-053): its rewriting was done to the
+# A `SheetCopy` in the log only orders things (settings.xml): its rewriting was done to the
 # copy's own text when the copy was made, so it is replayed only when asked (`withcopy`).
 function RefRewriter(ops::Vector{RefOp}, src::String; withcopy::Bool = false)
     ops = withcopy ? ops : RefOp[op for op in ops if !(op isa SheetCopy)]
@@ -141,7 +141,7 @@ function _new_attr_values(rw::RefRewriter, tag::AbstractString, attrs::Vector{Pa
             isempty(b) || set_("style:base-cell-address", b, _replay(_rl, b, rw.ops, bs, 0, 0; marked = false))
         end
     elseif tag == "calcext:sparkline"
-        # a sparkline goes with its cell; its data moves as LibreOffice moves a chart's (Q-029, D-086):
+        # a sparkline goes with its cell; its data moves as LibreOffice moves a chart's:
         # clipped, never #REF!, re-pointed when its sheet goes, left on its sheet by a copy
         c = get_("calcext:cell-address"); d = get_("calcext:data-range")
         if c !== nothing
@@ -157,7 +157,7 @@ function _new_attr_values(rw::RefRewriter, tag::AbstractString, attrs::Vector{Pa
         chart = startswith(tag, "chart:") || tag == "draw:object"
         base = get_("table:base-cell-address")
         bs = _ctx_sheet(base, sheet)
-        # elements LibreOffice drops (F-043, F-047): a validation based on a deleted sheet, and a
+        # elements LibreOffice drops: a validation based on a deleted sheet, and a
         # conditional format or database range whose target is gone
         if tag == "table:content-validation" && base !== nothing
             sheetops = RefOp[op for op in rw.ops if !(op isa LineShift)]
@@ -182,7 +182,7 @@ function _new_attr_values(rw::RefRewriter, tag::AbstractString, attrs::Vector{Pa
                 set_(k, v, _replay(_rl, v, rw.ops, sheet, 0, 0; expand = true))
             elseif k == "table:end-cell-address" || k == "draw:notify-on-update-of-ranges"
                 set_(k, v, _replay(_rl, v, chart ? rw.chartops : rw.ops, sheet, 0, 0; marked = false))
-            elseif k == "chart:error-upper-range" || k == "chart:error-lower-range"     # in a series' style (F-083)
+            elseif k == "chart:error-upper-range" || k == "chart:error-lower-range"     # in a series' style
                 set_(k, v, _replay(_rl, v, rw.chartops, sheet, 0, 0; marked = false))
             elseif k == "style:condition" || k == "style:base-cell-address" || k == "calcext:base-cell-address"
                 continue                     # handled with their elements above
@@ -246,7 +246,7 @@ end
 Writes `s[a:b]` (original XML) to `out` with the references of its registered attributes replayed
 through `rw`'s operations. `sheet` is the table the text is in (`""` outside tables). `row`/`col`
 give the original position of the one cell the text holds, if it is a cell's text (the formula's
-position matters for F-043's end-of-sheet rule).
+position matters for LibreOffice's end-of-sheet rule).
 """
 function rewrite_xml(out::IO, rw::RefRewriter, s::String, a::Int, b::Int; sheet::String = "", row::Int = 0, col::Int = 0,
                      rowbase::Int = -1)
@@ -323,7 +323,7 @@ function rewrite_xml(out::IO, rw::RefRewriter, s::String, a::Int, b::Int; sheet:
 end
 
 # The last sheet's `<table:table ` before byte `i`: in a flat file a chart is inline, and its local
-# table (`table:name="local-table"`, F-079) is no sheet.
+# table (`table:name="local-table"`) is no sheet.
 function _sheet_table_before(s::String, i::Int)
     while (tt = findprev("<table:table ", s, i)) !== nothing
         o = findprev("<draw:object", s, first(tt))

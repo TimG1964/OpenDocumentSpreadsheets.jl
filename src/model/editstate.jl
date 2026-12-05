@@ -1,23 +1,22 @@
 # The state of edits made since a file was read, one struct per feature, held by `ODSFile` and
 # `Worksheet` (model/workbook.jl): names, sheet properties, protection, printing, views, links, notes,
 # pictures, charts (`ChartObj`), validations, database ranges, conditional formats and sparklines.
-# Moved out of model/workbook.jl in the code review (Phase 4).
 
 # The names deleted since the file was read (their elements' spans), and where the names'
-# element is (`at`), or, when `at` is empty, where one would go (`first(at)`) (phase 5).
+# element is (`at`), or, when `at` is empty, where one would go (`first(at)`).
 mutable struct NameEdits
     removed::Vector{UnitRange{Int}}
     at::UnitRange{Int}
 end
 NameEdits() = NameEdits(UnitRange{Int}[], 0:-1)
 
-# A sheet's visibility and tab colour (its table style's), read on first use (phase 5 step 6).
+# A sheet's visibility and tab colour (its table style's), read on first use.
 # `base`: the table style its text names; `style`: the one it has now (`base`, or one OpenDocumentSpreadsheets derived).
 mutable struct SheetProps
     display::Bool
     tabcolor::Union{Nothing,String}   # "#rrggbb"
-    rtl::Bool                         # right to left (`style:writing-mode`, phase 5 step 8)
-    master::Union{Nothing,String}     # the master page its table style names (phase 5 step 10)
+    rtl::Bool                         # right to left (`style:writing-mode`)
+    master::Union{Nothing,String}     # the master page its table style names
     base::Union{Nothing,String}
     style::Union{Nothing,String}
 end
@@ -45,7 +44,7 @@ mutable struct WorkbookProtection
 end
 
 
-# A sheet's page style and print range (phase 5 step 10), read on first use: its master page's
+# A sheet's page style and print range, read on first use: its master page's
 # attributes and children, its page layout's properties (the page, the header's and the footer's)
 # and other children, Excel's six margins in inches (left, right, top, bottom, header, footer) as
 # LibreOffice's xlsx import maps them, and whether they changed.
@@ -66,21 +65,21 @@ mutable struct PrintState
 end
 
 # The page styles OpenDocumentSpreadsheets derived (master page name => (master page XML, page layout XML)) and the
-# text styles of the headers and footers it wrote (name => XML) (phase 5 step 10).
+# text styles of the headers and footers it wrote (name => XML).
 mutable struct PageEdits
     pages::Dict{String,Tuple{String,String}}
     text::Vector{Pair{String,String}}
 end
 PageEdits() = PageEdits(Dict{String,Tuple{String,String}}(), Pair{String,String}[])
 
-# The file's office:meta (phase 5 step 11): its children (tag => XML) in order, read on first use,
+# The file's office:meta: its children (tag => XML) in order, read on first use,
 # and whether OpenDocumentSpreadsheets changed them.
 mutable struct MetaEdits
     children::Vector{Pair{String,String}}
     changed::Bool
 end
 
-# The view settings set since the file was read (phase 5 step 8): per sheet (by the sheet, so that
+# The view settings set since the file was read: per sheet (by the sheet, so that
 # they follow renames) and for the whole view; each item's (config:type, value), or `nothing` to remove it.
 const ViewItems = Dict{String,Union{Nothing,Tuple{String,String}}}
 mutable struct ViewEdits
@@ -89,9 +88,9 @@ mutable struct ViewEdits
 end
 ViewEdits() = ViewEdits(IdDict{Any,ViewItems}(), ViewItems())
 
-# The URL fields of a sheet's original cells (phase 6 step 3, D-072), read on first use: `nrows` × `ncols`
+# The URL fields of a sheet's original cells, read on first use: `nrows` × `ncols`
 # alike original cells from (`row`, `col`), their links as (href, text), unescaped, the cell's text,
-# and its paragraphs as written (which a sort moves, F-072).
+# and its paragraphs as written (which a sort moves).
 struct FileLinkRun
     row::Int
     nrows::Int
@@ -102,7 +101,7 @@ struct FileLinkRun
     paras::String
 end
 
-# Annotations and threaded comments (phase 6 step 4, D-073). One comment of a thread: the first, or a reply.
+# Annotations and threaded comments. One comment of a thread: the first, or a reply.
 struct ThreadEntry
     id::String                        # loext:id ({GUID})
     person::String                    # loext:person-id ("" if none)
@@ -113,7 +112,7 @@ end
 
 # An annotation (a note), as written or to be written: its author (dc:creator), text (one line per
 # paragraph), date (dc:date as written), whether it is shown, its size (svg:width, svg:height as
-# written), and its thread (LibreOffice's `loext:threaded-comment`, F-059), if it has one.
+# written), and its thread (LibreOffice's `loext:threaded-comment`), if it has one.
 mutable struct NoteData
     author::String
     text::String
@@ -140,9 +139,9 @@ mutable struct PersonEdits
 end
 PersonEdits() = PersonEdits(nothing, Pair{String,String}[])
 
-# Pictures (phase 6 step 5, D-074). One added: its part in `Pictures/` (or, in a flat file, its bytes
+# Pictures. One added: its part in `Pictures/` (or, in a flat file, its bytes
 # in `ODSFile.media`), its media type, its size and anchor cells (it resizes with them, as LibreOffice's
-# import places XLSX.jl's, F-060), in cm and as current cell numbers.
+# import places XLSX.jl's), in cm and as current cell numbers.
 mutable struct ImageData
     pic::String                       # "Pictures/…"
     mime::String
@@ -152,32 +151,32 @@ mutable struct ImageData
     height::Float64
     endx::Float64                     # its end within the last cell (table:end-x, -y), cm
     endy::Float64
-    title::String                     # its alt text (svg:title) and description (svg:desc); "" for none (D-076)
+    title::String                     # its alt text (svg:title) and description (svg:desc); "" for none
     desc::String
-    object::String                    # a chart's frame (phase 8): its object's name ("Object 1"); "" for a picture
+    object::String                    # a chart's frame: its object's name ("Object 1"); "" for a picture
 end
 ImageData(pic, mime, torow, tocol, width, height, endx, endy, title, desc) =
     ImageData(pic, mime, torow, tocol, width, height, endx, endy, title, desc, "")
 
 # The frames of one cell changed: the original's pictures removed (by their order among its
-# pictures), frames moved here by a delete or a sort (their XML, F-060, F-072, with how many of the
+# pictures), frames moved here by a delete or a sort (their XML, with how many of the
 # file's structural operations it has), pictures added.
 mutable struct FrameEdit
     removed::Set{Int}
     moved::Vector{Pair{String,Int}}
     added::Vector{ImageData}
-    objremoved::Set{String}          # the original's charts deleted, by object name (phase 8)
+    objremoved::Set{String}          # the original's charts deleted, by object name
 end
 FrameEdit() = FrameEdit(Set{Int}(), Pair{String,Int}[], ImageData[], Set{String}())
 
-# A chart added or edited (phase 8): its object's content.xml, with how many of the file's structural
+# A chart added or edited: its object's content.xml, with how many of the file's structural
 # operations it already has, its styles.xml (its line dashes; "" when it has none of its own), and
 # for a flat file's own chart, its inline object as it was when it was first changed and the operations
-# then (the save finds it by them, and puts the chart in its place: phase 8 step 9; "" for others).
+# then (the save finds it by them, and puts the chart in its place; "" for others).
 #
-# Its content is held as text, or as an XML.jl tree once a setter works on the tree (D-102). `o.text`
+# Its content is held as text, or as an XML.jl tree once a setter works on the tree. `o.text`
 # is the text in either case: a tree edited since is written out first (`XML.write(…; pretty = false)`,
-# which keeps LibreOffice's text byte for byte, F-094). Setting `o.text` drops the tree. `version`
+# which keeps LibreOffice's text byte for byte). Setting `o.text` drops the tree. `version`
 # counts the changes, for the getters' cache.
 mutable struct ChartObj
     src::String
@@ -212,7 +211,7 @@ function Base.setproperty!(o::ChartObj, s::Symbol, v)
 end
 Base.propertynames(::ChartObj) = (:text, fieldnames(ChartObj)...)
 
-# The object's tree, parsed once and kept (D-102).
+# The object's tree, parsed once and kept.
 function _tree!(o::ChartObj)
     t = getfield(o, :tree)
     t === nothing || return t
@@ -228,14 +227,14 @@ function _tree_edited!(o::ChartObj)
 end
 
 # What a cell's writer adds or changes besides its value: its note (missing: unchanged; nothing:
-# removed), and its frames (D-073, D-074).
+# removed), and its frames.
 struct CellEdit
     note::Union{Missing,Nothing,NoteData}
     frames::Union{Nothing,FrameEdit}
 end
 
 # A shape of a sheet's original cells (or of its `table:shapes`, `page`): where it is, and enough of it
-# for `getImages` and for a delete to move it (F-060).
+# for `getImages` and for a delete to move it.
 struct FileFrame
     row::Int                          # its anchor cell (original numbers; 0 for the page)
     col::Int
@@ -245,10 +244,10 @@ struct FileFrame
 end
 
 # A getter's row (a comment, a link, a rule…) with the fields of `T`, typed by its values: a row typed `T`
-# itself, whose fields are `Union{Nothing,…}`, shows at the REPL as `@NamedTuple{…}((…))` (D-090).
+# itself, whose fields are `Union{Nothing,…}`, shows at the REPL as `@NamedTuple{…}((…))`.
 _info_row(::Type{<:NamedTuple{N}}, vals::Tuple) where {N} = NamedTuple{N}(vals)
 
-# Data validation (phase 6 step 6, D-075). A rule, as XLSX.jl's `DataValidationInfo` gives its fields (but
+# Data validation. A rule, as XLSX.jl's `DataValidationInfo` gives its fields (but
 # its sheet and cells), and its base cell (`table:base-cell-address`, as written).
 struct ValRule
     type::Symbol
@@ -265,7 +264,7 @@ struct ValRule
     error::Union{Nothing,String}
     errorStyle::Symbol
     base::String
-    caseSensitive::Bool                # LibreOffice's own options (D-076): `table:case-sensitive`,
+    caseSensitive::Bool                # LibreOffice's own options: `table:case-sensitive`,
     sortEntries::Bool                  # and a list's `table:display-list="sort-ascending"`
 end
 
@@ -290,7 +289,7 @@ mutable struct ValEdits
 end
 ValEdits() = ValEdits(nothing, AddedRule[])
 
-# Tables (phase 6 step 7, D-077): a database range added or changed, as it is now: its name, sheet, cells,
+# Tables: a database range added or changed, as it is now: its name, sheet, cells,
 # whether its first row holds the labels and its last the totals, its filter buttons, the file's element
 # it replaces ("" if new: its other attributes and children are kept), and its place among the ranges.
 mutable struct DBRange
@@ -329,7 +328,7 @@ end
 # Cells given a rule (its name) or none (nothing) since, in order: the last that holds a cell is its.
 const ValRect = Tuple{UnitRange{Int},UnitRange{Int},Union{Nothing,String}}
 
-# A sheet's conditional formats (phase 7, D-081): `list`, each `calcext:conditional-format` element as
+# A sheet's conditional formats: `list`, each `calcext:conditional-format` element as
 # it is now (references current); `edited`, whether they changed since the file was read; `span`, the
 # file's `calcext:conditional-formats` element in the sheet's text (empty if none); `at`, where a new
 # element goes when there is none (0: before the table's end tag, found when needed).
@@ -340,7 +339,7 @@ mutable struct CfState
     at::Int
 end
 
-# A sheet's sparkline groups (phase 8 step 8), as its conditional formats are kept: each
+# A sheet's sparkline groups, as its conditional formats are kept: each
 # `calcext:sparkline-group` element as it is now, whether they changed, the file's element's span, and
 # where a new element goes when there is none.
 mutable struct SparkState

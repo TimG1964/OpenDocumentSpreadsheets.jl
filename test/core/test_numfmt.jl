@@ -41,11 +41,11 @@ end
     @test n == 201
 end
 
-@testset "rendering as LibreOffice does (F-030)" begin
-    # LibreOffice 26.8.3's texts (experiment 012) for the Excel cases and 50 General values.
+@testset "rendering as LibreOffice does" begin
+    # LibreOffice 26.8.3's texts for the Excel cases and 50 General values.
     # Day numbers count from the ODF epoch. Left out: booleans (Calc shows a boolean under a
-    # number format as a number; an ODS boolean cell keeps a boolean format, D-024).
-    # This includes the times half-way between tenths or hundredths of a second (F-091).
+    # number format as a number; an ODS boolean cell keeps a boolean format).
+    # This includes the times half-way between tenths or hundredths of a second.
     n = 0
     for line in readlines(joinpath(CORE_DATA, "number_formats_libreoffice.tsv"))
         startswith(line, '#') && continue
@@ -61,7 +61,7 @@ end
     @test n == 248
 end
 
-@testset "fractions of a second (F-091)" begin
+@testset "fractions of a second" begin
     # LibreOffice 26.8's texts for these exact doubles (written to a file, exported as shown)
     t1, t2, t3, t4 = 0.5 + 1.23456789/86400, 0.5 + 59.99996/86400, 0.5 + 0.00049/86400, 0.5 + 1.99999949/86400
     lo(x, fmt) = SheetCore._display_text(x, fmt; libreoffice = true)

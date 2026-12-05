@@ -1,10 +1,10 @@
-# The workbook and its sheets (D-020): `ODSFile`, `Worksheet`, `openods`/`readods`,
+# The workbook and its sheets: `ODSFile`, `Worksheet`, `openods`/`readods`,
 # sheet lookup, defined names (named ranges and expressions) and `show`.
 #
 # Adapted from XLSX.jl 0.13.4 (src/read.jl `openxlsx`/`readxlsx`/`parse_file_mode`,
 # src/workbook.jl sheet lookup and `show`), MIT License, Copyright (c) 2018-2026 Felipe
 # Noronha Tavares and other contributors. Changes: the ODF container and sheet index
-# replace the OOXML parts; only mode "r" is available in phase 1 (D-019).
+# replace the OOXML parts.
 
 """
     NameDef
@@ -42,30 +42,30 @@ Base.@kwdef mutable struct Worksheet
     localnames::Union{Nothing,Vector{NameDef}}
     lock::ReentrantLock
     dirty::Dict{Int,Vector{Int}} = Dict{Int,Vector{Int}}()  # edited cells of a sheet read from a file: row → columns
-    formats::Union{Nothing,SheetFormats} = nothing  # read on first use by formatting (phase 4)
+    formats::Union{Nothing,SheetFormats} = nothing  # read on first use by formatting
     rowmap::Union{Nothing,IndexMap} = nothing  # rows and columns inserted or deleted since the sheet was read
-    colmap::Union{Nothing,IndexMap} = nothing  #   (phase 5: original → current lines), or nothing
+    colmap::Union{Nothing,IndexMap} = nothing  #   (original → current lines), or nothing
     opstart::Int = 0                         # operations already in its text (a copy's: those before the copy)
     copied::Bool = false                     # a copy made by `copysheet!`: its text is its own, not the file's
-    nameedits::NameEdits = NameEdits()       # its local names deleted, and where they are (phase 5)
-    props::Union{Nothing,SheetProps} = nothing  # visibility and tab colour, once read (phase 5)
-    protection::Union{Nothing,SheetProtection} = nothing  # its protection, once read (phase 5 step 9)
-    print::Union{Nothing,PrintState} = nothing  # its page style and print range, once read (phase 5 step 10)
-    links::Union{Nothing,Vector{FileLinkRun}} = nothing  # the URL fields its file holds, once read (phase 6 step 3)
-    notes::Union{Nothing,Dict{Tuple{Int,Int},Union{Nothing,NoteData}}} = nothing  # notes set (or removed: nothing) since, by cell (phase 6 step 4)
+    nameedits::NameEdits = NameEdits()       # its local names deleted, and where they are
+    props::Union{Nothing,SheetProps} = nothing  # visibility and tab colour, once read
+    protection::Union{Nothing,SheetProtection} = nothing  # its protection, once read
+    print::Union{Nothing,PrintState} = nothing  # its page style and print range, once read
+    links::Union{Nothing,Vector{FileLinkRun}} = nothing  # the URL fields its file holds, once read
+    notes::Union{Nothing,Dict{Tuple{Int,Int},Union{Nothing,NoteData}}} = nothing  # notes set (or removed: nothing) since, by cell
     filenotes::Union{Nothing,Vector{FileNote}} = nothing  # the notes its file holds, once read
-    mayextras::Union{Nothing,Bool} = nothing  # whether its original table may hold cell extras, once known (D-071)
-    frames::Union{Nothing,Dict{Tuple{Int,Int},FrameEdit}} = nothing  # pictures added, removed or moved, by cell (phase 6 step 5)
+    mayextras::Union{Nothing,Bool} = nothing  # whether its original table may hold cell extras, once known
+    frames::Union{Nothing,Dict{Tuple{Int,Int},FrameEdit}} = nothing  # pictures added, removed or moved, by cell
     fileframes::Union{Nothing,Vector{FileFrame}} = nothing  # the shapes its file holds, once read
-    valrects::Union{Nothing,Vector{ValRect}} = nothing  # validations set or removed, by block of cells (phase 6 step 6)
+    valrects::Union{Nothing,Vector{ValRect}} = nothing  # validations set or removed, by block of cells
     filevals::Union{Nothing,Vector{FileValRun}} = nothing  # the validations of its file's cells, once read
-    sortclear::Union{Nothing,Set{Tuple{Int,Int}}} = nothing  # cells a sort filled from others: the paragraphs and shapes of their original are not theirs (phase 6 step 9)
-    cfs::Union{Nothing,CfState} = nothing    # its conditional formats, once read (phase 7)
-    pagecharts::Union{Nothing,Vector{ImageData}} = nothing  # charts added anchored to the page: a chart sheet's (phase 8 step 7)
-    sparks::Union{Nothing,SparkState} = nothing  # its sparkline groups, once read (phase 8 step 8)
-    filerich::Union{Nothing,Vector{Tuple{Int,Int,Int,Int,String,String}}} = nothing  # the cells of its file with rich text, once read (D-088)
+    sortclear::Union{Nothing,Set{Tuple{Int,Int}}} = nothing  # cells a sort filled from others: the paragraphs and shapes of their original are not theirs
+    cfs::Union{Nothing,CfState} = nothing    # its conditional formats, once read
+    pagecharts::Union{Nothing,Vector{ImageData}} = nothing  # charts added anchored to the page: a chart sheet's
+    sparks::Union{Nothing,SparkState} = nothing  # its sparkline groups, once read
+    filerich::Union{Nothing,Vector{Tuple{Int,Int,Int,Int,String,String}}} = nothing  # the cells of its file with rich text, once read
     # whether a setter has run on it (`_require_writable`): a patched save then writes it again, so an
-    # edit that no `_sheet_edited` check knows of is not lost (Phase 2 of the code review, D-100)
+    # edit that no `_sheet_edited` check knows of is not lost
     touched::Bool = false
 end
 
@@ -98,29 +98,29 @@ Base.@kwdef mutable struct ODSFile
     use_cache::Bool
     writable::Bool = false                   # opened with mode "w" or "rw", or made by newods
     source_io::Union{Nothing,IO} = nothing   # the IO a file was opened from, for saveods
-    scanner::Union{Nothing,BodyScanner} = nothing  # the sheet index, found as far as needed (phase 3)
+    scanner::Union{Nothing,BodyScanner} = nothing  # the sheet index, found as far as needed
     lock::ReentrantLock = ReentrantLock()
-    ops::Vector{RefOp} = RefOp[]             # structural edits since the file was read, in order (phase 5: `RefOp`s)
-    gone::Vector{Worksheet} = Worksheet[]    # sheets read from the file and deleted since (phase 5)
+    ops::Vector{RefOp} = RefOp[]             # structural edits since the file was read, in order (`RefOp`s)
+    gone::Vector{Worksheet} = Worksheet[]    # sheets read from the file and deleted since
     extras::Vector{Tuple{String,Int}} = Tuple{String,Int}[]  # database ranges added by sheet copies: (XML, operations already applied)
     objcopies::Vector{Pair{String,String}} = Pair{String,String}[]  # embedded objects duplicated by sheet copies ("Object 1" => "Object 3")
-    nameedits::NameEdits = NameEdits()       # workbook names deleted, and where they are (phase 5)
-    tstyles::TableStyleEdits = TableStyleEdits()  # table styles OpenDocumentSpreadsheets derived (phase 5)
-    views::ViewEdits = ViewEdits()           # view settings set (phase 5)
-    wbprotection::Union{Nothing,WorkbookProtection} = nothing  # the structure's protection, once read (phase 5 step 9)
-    pageedits::PageEdits = PageEdits()       # page styles derived (phase 5 step 10)
-    meta::Union{Nothing,MetaEdits} = nothing  # the document properties, once read (phase 5 step 11)
-    persons::PersonEdits = PersonEdits()     # the threads' people (phase 6 step 4)
-    media::Vector{Tuple{String,String,Vector{UInt8}}} = Tuple{String,String,Vector{UInt8}}[]  # pictures added: (Pictures/name, media type, bytes) (phase 6 step 5)
-    hasdraw::Union{Nothing,Bool} = nothing   # whether the content holds any `<draw:` element, once known (phase 6 step 5)
-    valedits::ValEdits = ValEdits()          # validation rules read and added (phase 6 step 6)
-    dbedits::DBEdits = DBEdits()             # database ranges (tables) read, added and changed (phase 6 step 7)
-    chartobjs::Dict{String,ChartObj} = Dict{String,ChartObj}()  # charts added or edited, by object name (phase 8)
+    nameedits::NameEdits = NameEdits()       # workbook names deleted, and where they are
+    tstyles::TableStyleEdits = TableStyleEdits()  # table styles OpenDocumentSpreadsheets derived
+    views::ViewEdits = ViewEdits()           # view settings set
+    wbprotection::Union{Nothing,WorkbookProtection} = nothing  # the structure's protection, once read
+    pageedits::PageEdits = PageEdits()       # page styles derived
+    meta::Union{Nothing,MetaEdits} = nothing  # the document properties, once read
+    persons::PersonEdits = PersonEdits()     # the threads' people
+    media::Vector{Tuple{String,String,Vector{UInt8}}} = Tuple{String,String,Vector{UInt8}}[]  # pictures added: (Pictures/name, media type, bytes)
+    hasdraw::Union{Nothing,Bool} = nothing   # whether the content holds any `<draw:` element, once known
+    valedits::ValEdits = ValEdits()          # validation rules read and added
+    dbedits::DBEdits = DBEdits()             # database ranges (tables) read, added and changed
+    chartobjs::Dict{String,ChartObj} = Dict{String,ChartObj}()  # charts added or edited, by object name
     # what failed part-way through a structural edit, which leaves the model half-changed: the
-    # file can still be read, but not edited or saved (Phase 2 of the code review)
+    # file can still be read, but not edited or saved
     broken::Union{Nothing,String} = nothing
     # the charts' documents as their getters read them, by object name: (the object's version and the
-    # operations so far, the document), parsed once per version (D-102)
+    # operations so far, the document), parsed once per version
     chartdocs::Dict{String,Any} = Dict{String,Any}()
 end
 
@@ -273,7 +273,7 @@ function _open_through(source::Union{AbstractString,IO}, sheet::Union{AbstractSt
 end
 
 # `through`: a sheet (name or number) that is all a one-shot read needs; content.xml is
-# then inflated only as far as its end (phase 3). The file is read-only then.
+# then inflated only as far as its end. The file is read-only then.
 function _open_bytes(bytes::Vector{UInt8}, name::String, enable_cache::Bool;
                      through::Union{Nothing,AbstractString,Integer} = nothing)
     container = try
@@ -457,7 +457,7 @@ function _sheet_index(xf::ODSFile, sheetname::AbstractString)
 end
 # Sheet names (and defined names) match without regard to case as LibreOffice matches them: by
 # simple per-character case mapping, so `Ab` is `AB` but `Straße` is not `STRASSE`, which full
-# case folding made one (F-093). Formula references use the same rule (formula/refs.jl).
+# case folding made one. Formula references use the same rule (formula/refs.jl).
 _same_sheetname(a::AbstractString, b::AbstractString) = a == b || lowercase(a) == lowercase(b)
 
 """

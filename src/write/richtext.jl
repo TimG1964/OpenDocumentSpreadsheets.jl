@@ -1,7 +1,7 @@
-# Rich text in cells (D-088, F-087): a `RichTextString` written as LibreOffice keeps one, and read back
+# Rich text in cells: a `RichTextString` written as LibreOffice keeps one, and read back
 # with `getRichTextString`.
 #   - writing: the cell is a string with `F_RICH`, its paragraphs in `StyleIndex.rich` (as a URL field's,
-#     D-072, with no link). A run with attributes is a `text:span` with a text style (`TR1`, … in the
+#     with no link). A run with attributes is a `text:span` with a text style (`TR1`, … in the
 #     content's automatic styles, one per set of properties) that holds only those attributes, as
 #     LibreOffice's own rich text does: the rest are the cell's. A line break starts a new paragraph.
 #   - reading: the package's own cells from their paragraphs; a file's from its cell's paragraphs (one
@@ -22,7 +22,7 @@ function _run_props(st::StyleIndex, run::RichTextRun)
     get(a, :under, false) in (true, 1) && push!(ch, _UNDER_KEYS[1] => "solid", _UNDER_KEYS[2] => "auto", _UNDER_KEYS[3] => "font-color")
     get(a, :strike, false) in (true, 1) && push!(ch, _STRIKE_KEYS[1] => "solid", _STRIKE_KEYS[2] => "single")
     v = get(a, :vertAlign, nothing)
-    v == "superscript" && push!(ch, "style:text-position" => "super 58%")       # LibreOffice's (F-087)
+    v == "superscript" && push!(ch, "style:text-position" => "super 58%")       # LibreOffice's
     v == "subscript" && push!(ch, "style:text-position" => "sub 58%")
     c = get(a, :color, nothing)
     c === nothing || push!(ch, "fo:color" => SheetCore.odf_color(c))
@@ -101,7 +101,7 @@ end
 _cell_font_atts(a) = a === nothing || all(k -> k !== :vertAlign || a[k] == "baseline", keys(a))
 
 # A rich string written to cell (r, c), as XLSX.jl writes one: a single run (or runs without
-# attributes) as plain text, the run's attributes the cell's font; more as spans (D-088).
+# attributes) as plain text, the run's attributes the cell's font; more as spans.
 function _set_cell!(ws::Worksheet, row::Int, col::Int, rts::RichTextString)
     runs = rts.runs
     if all(r -> isempty(_norm_atts(r.atts)), runs)

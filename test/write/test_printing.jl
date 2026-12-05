@@ -1,6 +1,5 @@
-# Printing (phase 5 step 10; D-063, F-055): page setup, margins, print options, print areas and
-# titles, headers and footers, against LibreOffice's import of XLSX.jl's file (experiment 026,
-# test/data/printing/), in saved files and through LibreOffice. XLSX.jl's printing cases are ported
+# Printing: page setup, margins, print options, print areas and
+# titles, headers and footers, against LibreOffice's import of XLSX.jl's file (test/data/printing/), in saved files and through LibreOffice. XLSX.jl's printing cases are ported
 # where they apply.
 
 using OpenDocumentSpreadsheets: getPageSetup, getPageMargins, getPrintOptions, getPrintArea, getPrintTitles, getHeaderFooter,
@@ -25,7 +24,7 @@ function layout_props(path, sheet)
     return attrs(match(r"<style:page-layout-properties[^>]*>", lay).match)
 end
 
-@testset "LibreOffice's import of XLSX.jl's printing, read (experiment 026)" begin
+@testset "LibreOffice's import of XLSX.jl's printing, read" begin
     xf = readods(LOPRINT)
     ps(n) = getPageSetup(xf[n])
     @test _ps5(ps("Plain")) == (orientation = :portrait, paperSize = nothing, scale = nothing, fitToWidth = nothing, fitToHeight = nothing)
@@ -59,7 +58,7 @@ end
     @test hf("HFAmp").header.center == "A && B"
 end
 
-@testset "printing written as LibreOffice's import writes it (experiment 026)" begin
+@testset "printing written as LibreOffice's import writes it" begin
     calls = Pair{String,Function}[
         "Landscape" => ws -> setPageSetup(ws; orientation = :landscape),
         "A4" => ws -> setPageSetup(ws; paperSize = :A4), "Legal" => ws -> setPageSetup(ws; paperSize = :legal),
@@ -104,7 +103,14 @@ end
     setPageSetup(s; orientation = :portrait)
     @test getPageSetup(s).orientation === :portrait && getPageSetup(s).paperSize == 9
     @test_throws ODSError setPageSetup(s; scale = 50, fitToWidth = 1)
-    @test_throws ODSError setPageSetup(s; scale = 5)
+    setPageSetup(s; scale = 32767)                                # LibreOffice prints 10 to 32767 %
+    @test getPageSetup(s).scale == 32767
+    @test_throws ODSError setPageSetup(s; scale = 9)
+    @test_throws ODSError setPageSetup(s; scale = 32768)
+    setPageSetup(s; fitToWidth = 32767, fitToHeight = 0)          # and fits to at most 32767 pages
+    @test getPageSetup(s).fitToWidth == 32767
+    @test_throws ODSError setPageSetup(s; fitToWidth = 32768)
+    setPageSetup(s; scale = 75)
     @test_throws ODSError setPageSetup(s; orientation = :sideways)
     @test_throws ODSError setPageSetup(s; paperSize = :A7)
     @test_throws ODSError setPageSetup(s; paperSize = 999)
@@ -145,19 +151,20 @@ end
     @test !getHeaderFooter(s).differentFirst && getHeaderFooter(s).differentOddEven && getHeaderFooter(s).evenFooter.center == "even"
     setHeaderFooter(s; header = "A && B  two  spaces\nline 2")
     @test getHeaderFooter(s).header.center == "A && B  two  spaces\nline 2"
-    # size codes LibreOffice ignores, keeping the size so far (experiment 046): 0, past 1000, too large for an Int
+    # size codes LibreOffice ignores, keeping the size so far: 0, past 1000, too large for an Int
     setHeaderFooter(s; header = "&12A&0B&1001C&99999999999999999999D&3000000000E&01F&1000G")
     @test getHeaderFooter(s).header.center == "&12ABCDE&1F&1000G"
     @test_throws ODSError setHeaderFooter(s; scaleWithDoc = false)    # no LibreOffice counterpart
     @test_throws ODSError setHeaderFooter(s; header = 1)
     @test_throws ODSError setHeaderFooter(s; header = (middle = "x",))
     @test_throws ODSError setHeaderFooter(s; header = (left = "&Cx",))
-    @test_throws ODSError setHeaderFooter(s; header = repeat("x", 256))
+    setHeaderFooter(s; footer = repeat("x", 1000))                # any length, as LibreOffice keeps it
+    @test getHeaderFooter(s).footer.center == repeat("x", 1000)
     @test_throws ODSError setHeaderFooter(s)
     @test headerFooterField(:sheet) == "&A" && headerFooterFont(name = "Arial", bold = true, size = 14) == "&\"Arial,Bold\"&14"
     @test headerFooterFont(italic = true, color = "red") == "&\"-,Italic\"&KFF0000"
     @test_throws ODSError headerFooterField(:bogus)
-    @test headerFooterFont(size = 1000) == "&1000"                    # LibreOffice's range, 1 to 1000 (F-101)
+    @test headerFooterFont(size = 1000) == "&1000"                    # LibreOffice's range, 1 to 1000
     @test_throws ODSError headerFooterFont(size = 1001)
     @test_throws ODSError headerFooterFont(size = 0)
     @test_throws ODSError setPageSetup(readods(LOPRINT)[1]; scale = 50)
@@ -182,7 +189,7 @@ end
 end
 
 @testset "a header run's size that no code can give is left out when read" begin
-    # A file's header text style can hold any size. Only 1 to 1000 has a code (F-101): outside it, the run keeps the
+    # A file's header text style can hold any size. Only 1 to 1000 has a code: outside it, the run keeps the
     # size so far, as `setHeaderFooter` reads such a code. A size past `typemax(Int)` threw InexactError.
     xf = newods("S")
     setHeaderFooter(xf[1]; header = "&12A&13B&17C&19D&23E&27F&29G")
@@ -201,7 +208,7 @@ end
     @test getHeaderFooter(s2).header.center == h
 end
 
-@testset "a patched save adds a page style and changes only that sheet (D-023)" begin
+@testset "a patched save adds a page style and changes only that sheet" begin
     orig = read(LOPRINT, String)
     xf = openods(LOPRINT; mode = "rw")
     setPageSetup(xf["Plain"]; orientation = :landscape)
@@ -271,8 +278,27 @@ end
     end
 end
 
+@testset "LibreOffice keeps large scales and page counts, and long headers" begin
+    if lo_ok(LO_FIXTURE_MAJOR; what = "the printing limits oracle")
+        dir = mktempdir()
+        xf = newods("Scale"); addsheet!(xf, "Fit"); addsheet!(xf, "Pages")
+        for n in ("Scale", "Fit", "Pages"); xf[n]["A1"] = 1; end
+        setPageSetup(xf["Scale"]; scale = 32767)
+        setHeaderFooter(xf["Scale"]; header = repeat("h", 1000))
+        setPageSetup(xf["Fit"]; fitToWidth = 32767, fitToHeight = 1)
+        setPageSetup(xf["Pages"]; scaleToPages = 32767)
+        p = writeods(joinpath(dir, "big.ods"), xf)
+        lo_convert(p, "fods"; outdir = joinpath(dir, "lo"), profile = lo_profile_url(joinpath(dir, "profile")))
+        lo = readods(joinpath(dir, "lo", "big.fods"))
+        @test getPageSetup(lo["Scale"]).scale == 32767
+        @test getHeaderFooter(lo["Scale"]).header.center == repeat("h", 1000)
+        @test getPageSetup(lo["Fit"]).fitToWidth == 32767
+        @test getPageSetup(lo["Pages"]).scaleToPages == 32767
+    end
+end
+
 # A style attribute whose value ends in a multi-byte character (`style:font-name="宋体"`) was cut by
-# byte and threw `StringIndexError` in every page-style getter and setter (code review, Phase 1 item 2).
+# byte and threw `StringIndexError` in every page-style getter and setter.
 @testset "page styles with non-ASCII values" begin
     dir = mktempdir()
     font = headerFooterFont(name = "宋体")
@@ -283,7 +309,7 @@ end
     @test getHeaderFooter(w).header.center == font * "页眉"
     @test getPageSetup(w) isa NamedTuple && getPageMargins(w) isa NamedTuple
     setPageMargins(w; top = 2.5)
-    setHeaderFooter(w; footer = "页脚")      # plain, so the header's font reads back as codes (D-063)
+    setHeaderFooter(w; footer = "页脚")      # plain, so the header's font reads back as codes
     p = readods(writeods(joinpath(dir, "cjk2.ods"), r))["Résumé"]
     @test getHeaderFooter(p).header.center == font * "页眉" && getHeaderFooter(p).footer.center == "页脚"
     @test getPageMargins(p).top ≈ 2.5

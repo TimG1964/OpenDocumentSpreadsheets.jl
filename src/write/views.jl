@@ -1,5 +1,4 @@
-# Panes and the sheet view (phase 5 step 8; D-061), with XLSX.jl's API and LibreOffice's settings
-# (experiment 024, F-053).
+# Panes and the sheet view, with XLSX.jl's API and LibreOffice's settings.
 #
 # Adapted from XLSX.jl 0.13.4 (src/panes.jl `freezePanes`, `splitFreeze`, `splitPanes`,
 # `deletePanes`, `setSheetView`, `getSheetView`), MIT License, Copyright (c) 2018-2026 Felipe Noronha
@@ -8,7 +7,7 @@
 # the whole view (headers, zeros, the page-break view) is set for the whole file; a selection is kept
 # as its cursor only, as LibreOffice keeps it.
 #
-# LibreOffice's view settings (F-053): `ooo:view-settings` → `Views` → the first view's entry →
+# LibreOffice's view settings: `ooo:view-settings` → `Views` → the first view's entry →
 # `Tables`, one entry per sheet (by name) with its panes, cursor, scroll position, zoom and gridlines;
 # the view's own items (`ShowZeroValues`, `HasColumnRowHeaders`, `ShowPageBreakPreview`, …) follow
 # `Tables` in the view's entry. OpenDocumentSpreadsheets keeps the items it sets (`xf.views`) and writes them over the
@@ -37,7 +36,7 @@ function _settings_now(xf::ODSFile)
 end
 
 # The first view's entry: (its element, the Tables map's element or nothing), or nothing. The
-# settings are read as XML.jl trees (write/xmlparts.jl, D-101).
+# settings are read as XML.jl trees (write/xmlparts.jl).
 function _view_entry(s::AbstractString, els = _xelements(s))
     v = _xfirst(s, "config:config-item-map-indexed", "config:name", "Views"; elements = els)
     (v === nothing || v.inner === nothing) && return nothing
@@ -136,7 +135,7 @@ _bool(v::Bool) = ("boolean", v ? "true" : "false")
 _views_edited(xf::ODSFile) = !isempty(xf.views.view) || any(!isempty, values(xf.views.sheets))
 
 #
-# Panes (F-053): split modes 0 none, 1 split, 2 frozen; positions are counts of columns and rows
+# Panes: split modes 0 none, 1 split, 2 frozen; positions are counts of columns and rows
 # when frozen, pixels when split; the active part is 0 top left, 1 top right, 2 bottom left,
 # 3 bottom right. `PositionRight`/`PositionBottom` are the first column and row of the parts that
 # scroll, as LibreOffice's xlsx import writes them, and the cursor goes to their top-left cell.
@@ -319,7 +318,7 @@ function setSheetView(ws::Worksheet; kw...)
                                            "ZoomType" => _short(0))
     if haskey(kw, :showGridLines)
         # the sheet's own item, as LibreOffice's xlsx import writes it; LibreOffice shows gridlines when
-        # both it and the view's allow them (F-053), so showing them under a view without them turns the
+        # both it and the view's allow them, so showing them under a view without them turns the
         # view's on and the other sheets' off
         _set_sheet_items!(ws, "ShowGrid" => _bool(kw[:showGridLines]))
         if kw[:showGridLines] && !_bval(view, "ShowGrid", true)
@@ -388,7 +387,7 @@ end
 _item_xml(k, (t, v)) = "<config:config-item config:name=\"$k\" config:type=\"$t\">" * _escape_attr(v) * "</config:config-item>"
 
 # The order LibreOffice writes a sheet's items and the view's in. It reads them in turn, so the order
-# matters: a split position read before its mode is taken for the wrong kind (F-053).
+# matters: a split position read before its mode is taken for the wrong kind.
 const _ITEM_ORDER = ["CursorPositionX", "CursorPositionY", "HorizontalSplitMode", "VerticalSplitMode",
                      "HorizontalSplitPosition", "VerticalSplitPosition", "ActiveSplitRange", "PositionLeft",
                      "PositionRight", "PositionTop", "PositionBottom", "ZoomType", "ZoomValue", "PageViewZoomValue",
@@ -461,7 +460,7 @@ function _settings_views(xf::ODSFile, s::String)
     end
     entry, tables = _view_entry(s)
     if tables === nothing
-        # first in the entry, as before: the view's items after it are read in order (F-053)
+        # first in the entry, as before: the view's items after it are read in order
         s = entry.inner === nothing ? _append_in(s, entry, _TABLES_MAP) :
             s[1:prevind(s, first(entry.inner))] * _TABLES_MAP * s[first(entry.inner):end]
     end

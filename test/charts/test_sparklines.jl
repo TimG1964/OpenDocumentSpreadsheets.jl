@@ -1,6 +1,6 @@
-# Sparklines (phase 8 step 8, D-085, D-086, Q-029): XLSX.jl's addSparklines, getSparklines and
-# deleteSparklines on LibreOffice's sparkline groups, against LibreOffice's import of the same calls
-# (experiment 039 part G), through operations (Q-029 option 2), and LibreOffice reading ours.
+# Sparklines: XLSX.jl's addSparklines, getSparklines and
+# deleteSparklines on LibreOffice's sparkline groups, against LibreOffice's import of the same calls,
+# through operations, and LibreOffice reading ours.
 # Uses `_ch` from the files before.
 
 # Experiment 039's sparkline cases (build.jl), on the cells it used.
@@ -34,7 +34,7 @@ _spark_attrs(g::AbstractString) = Dict(m.captures[1] => m.captures[2] for m in e
     E = OpenDocumentSpreadsheets.ODSError
     for (k, (nm, kw)) in enumerate(_SPARK_CASES)
         if nm == "dateRange"
-            @test_throws E addSparklines(sp, "F$k", "A$k:E$k"; kw...)    # LibreOffice keeps no date range (D-086)
+            @test_throws E addSparklines(sp, "F$k", "A$k:E$k"; kw...)    # LibreOffice keeps no date range
         else
             addSparklines(sp, "F$k", "A$k:E$k"; kw...)
         end
@@ -85,7 +85,7 @@ _spark_attrs(g::AbstractString) = Dict(m.captures[1] => m.captures[2] for m in e
     @test deleteSparklines(sp, "F1:F18") && length(getSparklines(sp)) == 1      # H1's is left
 end
 
-@testset "sparklines through operations (Q-029 option 2)" begin
+@testset "sparklines through operations" begin
     xf, sp = _spark_sheet()
     addSparklines(sp, "F2:F4", "A2:E4")
     addSparklines(sp, "H1", "Data!B2:B7")
@@ -150,4 +150,14 @@ end
             end
         end
     end
+end
+
+@testset "a sparkline's line width: any width, as LibreOffice keeps it" begin
+    E = OpenDocumentSpreadsheets.ODSError
+    xf = newods("S"); ws = xf["S"]
+    ws["A1:E1"] = 1
+    addSparklines(ws, "F1", "A1:E1"; lineWeight = 2000)          # past DrawingML's 1584 pt
+    @test only(getSparklines(ws)).lineWeight == 2000
+    @test_throws E addSparklines(ws, "F1", "A1:E1"; lineWeight = 0)
+    @test_throws E addSparklines(ws, "F1", "A1:E1"; lineWeight = Inf)
 end

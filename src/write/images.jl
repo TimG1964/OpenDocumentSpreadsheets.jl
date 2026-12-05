@@ -1,18 +1,18 @@
-# Pictures (phase 6 step 5, D-074): XLSX.jl's `addImage`, `getImages` and `deleteImage`, on
-# LibreOffice's frames (F-060):
+# Pictures: XLSX.jl's `addImage`, `getImages` and `deleteImage`, on
+# LibreOffice's frames:
 #   - a picture added is a `draw:frame` holding a `draw:image`, anchored in its first cell and resizing
 #     with its cells up to the last (`table:end-cell-address`), as LibreOffice's import places XLSX.jl's;
 #     its bytes are a `Pictures/` part of a zipped file (one per distinct picture, in the manifest), or
-#     `office:binary-data` in a flat one. LibreOffice needs no style, name or z-order (experiment 031 part D)
+#     `office:binary-data` in a flat one. LibreOffice needs no style, name or z-order
 #   - a delete removes a picture lying wholly in the deleted rows or columns, and moves one reaching
-#     beyond them into the cell now at its place, with its offsets and size (F-060, the gap D-055 left)
+#     beyond them into the cell now at its place, with its offsets and size
 #   - LibreOffice has no pictures in cells: `inCell` is an error.
 # The API follows XLSX.jl 0.13.4 (src/images.jl), MIT License, Copyright (c) 2018-2026 Felipe Noronha
 # Tavares and other contributors: names, keywords, checks, return shapes, the cells a picture covers
 # (64 × 20 pixels a cell), and the reading of a picture's type and size (`detect_image_ext`,
 # `image_dimensions`).
 
-# XLSX.jl's fields, then the frame's alt text and description, LibreOffice's (D-076).
+# XLSX.jl's fields, then the frame's alt text and description, LibreOffice's.
 const ImageInfo = NamedTuple{(:sheet, :media_name, :from, :to, :alt, :description),NTuple{6,String}}
 
 #
@@ -46,7 +46,7 @@ end
 
 _hex8(x::Integer) = uppercase(string(x; base = 16, pad = 8))
 
-# Its part name, in LibreOffice's pattern (F-060: `1000000<t>` + width + height in pixels + a checksum,
+# Its part name, in LibreOffice's pattern (`1000000<t>` + width + height in pixels + a checksum,
 # here the first bytes of its SHA-1): the same picture has the same name, and is stored once.
 _picture_name(b::Vector{UInt8}, ext::String, w::Int, h::Int) =
     "Pictures/1000000" * (ext == ".gif" ? "1" : "0") * _hex8(w) * _hex8(h) * uppercase(bytes2hex(sha1(b))[1:8]) * ext
@@ -107,7 +107,7 @@ function _image_frame_xml(io::IO, ws::Worksheet, img::ImageData)
     print(io, "</draw:frame>")
 end
 
-# A frame moved to a cell (by a delete, or a sort: F-060, F-072), its XML with the structural edits
+# A frame moved to a cell (by a delete, or a sort), its XML with the structural edits
 # made since it was taken (`m.second`: how many of the file's operations it has) replayed on it.
 _moved_now(ws::Worksheet, m::Pair{String,Int}) =
     (xf = get_odsfile(ws); isnewfile(xf) ? m.first : _rewritten(m.first, xf.ops[m.second+1:end]))
@@ -148,7 +148,7 @@ _attr_cm(xml::AbstractString, name::AbstractString) =
     (v = _tag_attr(SubString(xml, 1, something(findfirst('>', xml), ncodeunits(xml))), name); v === nothing ? nothing : _length_cm(v))
 
 # A frame holding a picture. A chart's frame also holds a `draw:image`, its replacement picture, after
-# its `draw:object` (F-079): it is no picture.
+# its `draw:object`: it is no picture.
 _is_picture(xml::AbstractString) = startswith(xml, "<draw:frame") && occursin("<draw:image", xml) && !occursin("<draw:object", xml)
 
 function _file_frames(ws::Worksheet)
@@ -283,7 +283,7 @@ function _sheet_images(ws::Worksheet)
                 push!(out, (r, c, ImageInfo((ws.name, _media_name(m === nothing ? "" : XML.unescape(m.captures[1])), name(r, c), name(er, ec), _frame_alt(x)...)), :moved, j))
             end
             for (j, img) in enumerate(fe.added)
-                isempty(img.object) || continue                 # a chart's frame (phase 8)
+                isempty(img.object) || continue                 # a chart's frame
                 push!(out, (r, c, ImageInfo((ws.name, _media_name(img.pic), name(r, c), name(img.torow, img.tocol), img.title, img.desc)), :added, j))
             end
         end
@@ -329,7 +329,7 @@ Returns `(sheet, media_name, from, to, alt, description)`. The file must be writ
 function addImage(ws::Worksheet, ref::Union{AbstractString,CellRef,CellRange}, image::Union{AbstractString,IOBuffer};
                   size::Union{Nothing,Tuple{<:Integer,<:Integer}} = nothing, inCell::Bool = false, alt::AbstractString = "",
                   description::AbstractString = "")
-    inCell && throw(ODSError("LibreOffice has no pictures in cells (F-060): leave out `inCell`."))
+    inCell && throw(ODSError("LibreOffice has no pictures in cells: leave out `inCell`."))
     _require_writable(ws, "add an image")
     _check_xml_text(alt); _check_xml_text(description)
     rows, cols = _link_block(ref)
@@ -419,7 +419,7 @@ end
 #
 
 # Before rows or columns d1:d2 (axis) are deleted: the shapes anchored there that reach beyond them,
-# which LibreOffice keeps where they are, anchored in the cell now at their place (F-060). Returns
+# which LibreOffice keeps where they are, anchored in the cell now at their place. Returns
 # (other coordinate, XML or ImageData) for the cells at d1 after the delete.
 function _rescued_frames(ws::Worksheet, axis::Int, d1::Int, d2::Int)
     out = Tuple{Int,Union{Pair{String,Int},ImageData}}[]
@@ -518,7 +518,7 @@ end
 
 # Whether the document's content holds a `<draw:` element: found by its rare `w` (memchr), checked
 # for `<dra` before and `:` after; cached on the workbook. (A document whose only shapes are 3-D
-# `dr3d:` scenes is taken to have none: they go with deleted cells, as before D-074.)
+# `dr3d:` scenes is taken to have none: they go with deleted cells.)
 function _doc_has_draw(xf::ODSFile)
     xf.hasdraw === nothing || return xf.hasdraw
     s = xf.content

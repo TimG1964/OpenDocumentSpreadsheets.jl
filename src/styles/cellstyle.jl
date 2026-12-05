@@ -1,4 +1,4 @@
-# The full properties of cell styles (phase 4).
+# The full properties of cell styles.
 #
 # The read path needs only each cell style's data style (`StyleIndex`, model/styleindex.jl).
 # Formatting needs everything else too: a `CellStyle` is the canonical, hashable form of a
@@ -9,7 +9,7 @@
 #
 # A `StyleSheet` holds the `CellStyle` of every style id, and is built from the document's
 # XML the first time formatting needs it (stylesheet.jl), so plain reads and writes never
-# pay for it (phase 3's speed).
+# pay for it.
 
 """
     PropSet(attrs, inner)

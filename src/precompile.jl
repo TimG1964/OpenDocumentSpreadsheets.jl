@@ -4,8 +4,8 @@
 # every read path. Compile cost grows with the number of distinct methods and types run,
 # not with the number of cells, so the data stays tiny. Paths are exercised with a file
 # name (`String`) as well as an `IOBuffer`: the entry points specialize on each. Niche
-# features are left out: they cost precompile time paid by every user (D-044, D-065); a feature
-# whose first call passes 0.5 s comes in (D-080).
+# features are left out: they cost precompile time paid by every user; a feature
+# whose first call passes 0.5 s comes in.
 # Users can turn this off with the PrecompileTools preference `precompile_workload = false`.
 PCT.@setup_workload begin
     let
@@ -49,7 +49,7 @@ PCT.@setup_workload begin
                 setColumnWidth(sh, 1; width = 12)
                 mergeCells(sh, "J6:K7")
                 addCellStyle(xf, "Total"; font = (bold = true,), fill = (pattern = "solid", fgColor = "yellow"))
-                setCellStyle(sh, "A4", "Total")       # OpenDocumentSpreadsheets only: named styles (D-045)
+                setCellStyle(sh, "A4", "Total")       # OpenDocumentSpreadsheets only: named styles
                 setCellStyle(sh, "B4", "Heading 1")
                 saveods(xf)
                 writeods(io, xf)
@@ -89,7 +89,7 @@ PCT.@setup_workload begin
                 readdata(path, 1, "A1:C3")
                 readdata(path, "A.A1:B2")
 
-                # Links, notes, validation, filters and sorts (D-080): their first calls took 1.8 s a
+                # Links, notes, validation, filters and sorts: their first calls took 1.8 s a
                 # session (setAutoFilter 0.65 s, addComment 0.55 s), for 5 s more precompilation
                 xf = openods(path; mode = "rw")
                 sh = xf["A"]
@@ -101,7 +101,7 @@ PCT.@setup_workload begin
                 xf = readods(seekstart(io))
                 getHyperlinks(xf["A"]); getComments(xf["A"]); getDataValidations(xf["A"]); getAutoFilter(xf["A"])
 
-                # Conditional formats (D-083): a rule with a format of its own, the kinds without, and
+                # Conditional formats: a rule with a format of its own, the kinds without, and
                 # the bands; their first calls took 2.6 s a session
                 xf = openods(path; mode = "rw")
                 sh = xf["A"]

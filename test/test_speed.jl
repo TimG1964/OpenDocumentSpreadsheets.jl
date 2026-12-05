@@ -1,5 +1,5 @@
-# Phase 3 (speed): the lazy sheet index, reading content.xml only up to one sheet, the fast
-# number parser (Parsers.jl), numbers written without allocating (SheetCore, from XLSX.jl), and `display_text=false` (D-029).
+# Speed: the lazy sheet index, reading content.xml only up to one sheet, the fast
+# number parser (Parsers.jl), numbers written without allocating (SheetCore, from XLSX.jl), and `display_text=false`.
 
 using Dates
 import Tables
@@ -63,7 +63,7 @@ end
     end
 end
 
-@testset "display_text=false (D-029)" begin
+@testset "display_text=false" begin
     data = Any[[1, 2], [0.5, 1.5], [Date(2024, 1, 1), Date(2024, 1, 2)], [true, false], ["a", "b"], [Time(1), Time(2)]]
     names = ["i", "f", "d", "b", "s", "t"]
     dir = mktempdir()

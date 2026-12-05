@@ -1,4 +1,4 @@
-# A file that was read, saved in the other container form (D-117, experiment 044): zipped (.ods/.ots) as
+# A file that was read, saved in the other container form: zipped (.ods/.ots) as
 # flat XML (.fods), and flat as zipped.
 # What a test expects to warn, kept from the output (a passing test of its own).
 _quiet(f) = @test_logs match_mode = :any f()

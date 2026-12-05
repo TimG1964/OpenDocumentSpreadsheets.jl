@@ -1,9 +1,9 @@
-# Writing values into the cell store: OpenDocumentSpreadsheets's typed styles (D-024), the encoding of Julia
-# values as `CellData` (D-026), which style a written cell keeps (D-027), and `store_set!`,
+# Writing values into the cell store: OpenDocumentSpreadsheets's typed styles, the encoding of Julia
+# values as `CellData`, which style a written cell keeps, and `store_set!`,
 # which splits row and cell runs around an edit.
 
 #
-# Typed styles (D-024): ISO formats, so that LibreOffice keeps the value types (F-011, F-028)
+# Typed styles: ISO formats, so that LibreOffice keeps the value types
 #
 
 const _TYPED_STYLE_INFO = Dict(
@@ -80,7 +80,7 @@ _needed_kind(_) = nothing
 function _style_fits(info::DataStyleInfo, kind::Union{Nothing,Symbol})
     if kind === nothing
         # a number or text under a date, time or boolean format would be retyped by
-        # LibreOffice on its next save (F-011): such a style is not kept
+        # LibreOffice on its next save: such a style is not kept
         return !(info.kind in (DK_DATE, DK_TIME, DK_BOOLEAN))
     elseif kind === :date || kind === :datetime
         return info.kind === DK_DATE
@@ -97,7 +97,7 @@ end
 The style a cell written with `value` gets: its current style if that style's data
 format fits the value. Otherwise a style that is only a number format gives way to
 OpenDocumentSpreadsheets's typed style for dates, times and booleans, or `Default` for numbers and text; any
-other style is kept with only its number format replaced (D-037, `retyped_style`).
+other style is kept with only its number format replaced (`retyped_style`).
 """
 function choose_style(styles::StyleIndex, old::Integer, value)
     kind = _needed_kind(value)
@@ -140,11 +140,11 @@ function encode_value(v, style::Int32, pool::TextPool; colspan::Integer = 1, row
     elseif v isa Integer
         x = Int64(v)
         # the digits are kept only where a Float64 can't hold them: the writer prints the others
-        # from the value, with the same digits (experiment 045)
+        # from the value, with the same digits
         return mk(CK_FLOAT, reinterpret(UInt64, Float64(x)), -_EXACT_INT <= x <= _EXACT_INT ? nothing : string(x); extra = F_INTLIKE)
     elseif v isa Real
         x = Float64(v)
-        # ODF has no NaN or Inf: like XLSX.jl, write them as the text "NaN", "Inf", "-Inf" (D-043).
+        # ODF has no NaN or Inf: like XLSX.jl, write them as the text "NaN", "Inf", "-Inf".
         isfinite(x) || return mk(CK_STRING, UInt64(0), string(x))
         return mk(CK_FLOAT, reinterpret(UInt64, x))
     elseif v isa AbstractString
@@ -162,8 +162,8 @@ function encode_value(v, style::Int32, pool::TextPool; colspan::Integer = 1, row
 end
 
 # XML 1.0 allows no control characters but tab, LF and CR, nor U+FFFE, U+FFFF or text that
-# isn't valid UTF-8; LibreOffice refuses a file holding one (F-090). Every setter that takes
-# user text calls this, so the error comes from the call that gave it (code review, Phase 1).
+# isn't valid UTF-8; LibreOffice refuses a file holding one. Every setter that takes
+# user text calls this, so the error comes from the call that gave it.
 function _check_xml_text(s::AbstractString)
     for c in s
         if !isvalid(c)

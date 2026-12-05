@@ -1,13 +1,13 @@
-# Embedded chart objects through edits and operations (phase 8 step 2, D-085): chart frames are not
+# Embedded chart objects through edits and operations: chart frames are not
 # pictures, the objects' references follow line and sheet operations as LibreOffice moves them, copies
-# keep pointing at their source (F-083), and objects whose frames are gone are not written. Fixtures:
-# experiment 039 (test/data/charts).
+# keep pointing at their source, and objects whose frames are gone are not written. Fixtures:
+# test/data/charts.
 import ZipArchives
 const O_C = OpenDocumentSpreadsheets
 const CH = joinpath(@__DIR__, "..", "data", "charts")
 _ch(f) = joinpath(CH, f)
 
-# The oracle files of experiment 039 (lo-charts-oracle.zip).
+# The oracle files (lo-charts-oracle.zip).
 _chart_oracle(name) = String(ZipArchives.zip_readentry(ZipArchives.ZipReader(read(_ch("lo-charts-oracle.zip"))), name))
 
 _colname(c) = c <= 26 ? string(Char('A' + c - 1)) : _colname((c - 1) ÷ 26) * string(Char('A' + (c - 1) % 26))
@@ -78,7 +78,7 @@ function chart_frames(path)
     return out, orphans
 end
 
-# experiment 039 part D's operations, as this package's calls
+# the oracle's operations, as this package's calls
 const _CHART_OPS = Dict(
     "ins_row_5" => xf -> insertRows(xf["Data"], 5), "ins_row_1" => xf -> insertRows(xf["Data"], 1),
     "ins_row_8" => xf -> insertRows(xf["Data"], 8), "del_row_3" => xf -> deleteRows(xf["Data"], 3),
@@ -121,7 +121,7 @@ _frame_key(f) = (f.sheet, f.anchor, f.endcell, f.addrs)
     rm(p)
 end
 
-@testset "LibreOffice's operations on charts (experiment 039 part D)" begin
+@testset "LibreOffice's operations on charts" begin
     lo = _lo_chart_ops()
     base, _ = chart_frames(_ch("lo-charts-ops-base.ods"))
     @test sort(_frame_key.(base)) == sort(lo["base"])
@@ -134,7 +134,7 @@ end
         @test (op, sort(_frame_key.(frames))) == (op, sort(lo[op]))
         @test (op, orphans) == (op, String[])
         @test (op, all(f -> f.parts && f.manifest, frames)) == (op, true)
-        if startswith(op, "copy_")              # a copy's charts keep their source's notify lists (F-083)
+        if startswith(op, "copy_")              # a copy's charts keep their source's notify lists
             new = filter(f -> endswith(f.sheet, "_2"), frames)
             @test !isempty(new) && all(f -> !occursin("_2.", f.notify), new)
         end
@@ -171,7 +171,7 @@ end
     @test cond !== nothing && smap !== nothing
     @test cond.captures[2] == "Data.B3"
     @test (smap.captures[1], smap.captures[2]) == (cond.captures[1], cond.captures[2])
-    # the inline charts' references moved, and copies keep theirs (F-083)
+    # the inline charts' references moved, and copies keep theirs
     @test occursin("chart:values-cell-range-address=\"Data.B3:Data.B8\"", s)
     copysheet!(xf["Data"], "Data_2")
     writeods(p, xf; overwrite = true)

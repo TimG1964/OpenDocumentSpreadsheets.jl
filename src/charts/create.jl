@@ -1,6 +1,5 @@
-# Creating charts (phase 8 step 5, D-085, D-086): XLSX.jl's `addChart`, `addSeries`, `makeCombo` and
-# `deleteChart`, writing LibreOffice's chart objects in LibreOffice's own look (the user's choice,
-# F-082). A chart added here is a frame in its first cell (resizing with its cells to the last, as
+# Creating charts: XLSX.jl's `addChart`, `addSeries`, `makeCombo` and
+# `deleteChart`, writing LibreOffice's chart objects in LibreOffice's own look. A chart added here is a frame in its first cell (resizing with its cells to the last, as
 # pictures are) and an object whose text the workbook keeps (`ODSFile.chartobjs`) until it is saved. A
 # chart's object is changed as text: its styles are added before `</office:automatic-styles>`, its
 # series before `<chart:wall`, its categories into the x axis.
@@ -11,10 +10,10 @@
 
 const _PALETTE = ["#004586", "#ff420e", "#ffd320", "#579d1c", "#7e0021", "#83caff", "#314004", "#aecf00",
                   "#4b1f6f", "#ff950e", "#c5000b", "#0084d1"]
-# LibreOffice's automatic symbols, in order (F-082)
+# LibreOffice's automatic symbols, in order
 const _AUTO_SYMBOLS = ["square", "diamond", "arrow-down", "arrow-up", "arrow-right", "arrow-left", "bow-tie",
                        "hourglass", "circle", "star", "x", "plus", "asterisk", "horizontal-bar", "vertical-bar"]
-# a new Calc document's theme (F-082)
+# a new Calc document's theme
 const _LO_THEME = Dict("accent1" => "#18a303", "accent2" => "#0369a3", "accent3" => "#a33e03", "accent4" => "#8e03a3",
     "accent5" => "#c99c00", "accent6" => "#c9211e", "dark1" => "#000000", "light1" => "#ffffff", "dark2" => "#000000",
     "light2" => "#ffffff", "hyperlink" => "#0000ee", "followed-hyperlink" => "#551a8b")
@@ -43,16 +42,16 @@ const _KINDS = Dict(
     :area => ("chart:area", "", :bar), :stackedArea => ("chart:area", " chart:stacked=\"true\"", :bar),
     :percentStackedArea => ("chart:area", " chart:percentage=\"true\"", :bar),
     :pie => ("chart:circle", "", :pie), :doughnut => ("chart:ring", "", :pie),
-    :pieOfPie => ("chart:circle", "", :pie), :barOfPie => ("chart:circle", "", :pie),   # LibreOffice's (D-086)
+    :pieOfPie => ("chart:circle", "", :pie), :barOfPie => ("chart:circle", "", :pie),   # LibreOffice's
     :scatter => ("chart:scatter", " chart:symbol-type=\"automatic\"", :scatter),
     :bubble => ("chart:bubble", "", :bubble),
     :radar => ("chart:radar", "", :line), :filledRadar => ("chart:filled-radar", "", :bar),
     :combo => ("chart:bar", "", :bar),
-    # LibreOffice's stock charts (D-076, D-086): low-high-close, open-low-high-close, and both with volume
+    # LibreOffice's stock charts: low-high-close, open-low-high-close, and both with volume
     :stock => ("chart:stock", "", :stock), :stockOHLC => ("chart:stock", " chart:japanese-candle-stick=\"true\"", :stock),
     :stockVolume => ("chart:stock", "", :stock), :stockVolumeOHLC => ("chart:stock", " chart:japanese-candle-stick=\"true\"", :stock))
 
-# LibreOffice's line interpolations (D-076)
+# LibreOffice's line interpolations
 const _INTERPOLATIONS = Dict(:straight => nothing, :smooth => "cubic-spline", :bspline => "b-spline", :stepStart => "step-start",
     :stepEnd => "step-end", :stepCenterX => "step-center-x", :stepCenterY => "step-center-y")
 const _EMPTY_CELLS = Dict(:gap => "leave-gap", :zero => "use-zero", :span => "ignore")
@@ -62,7 +61,7 @@ const C_KINDS = Tuple(k for k in (:column, :bar, :stackedColumn, :stackedBar, :p
     :stackedArea, :percentStackedArea, :pie, :doughnut, :scatter, :bubble, :radar, :filledRadar, :combo))
 
 # Every user text a chart gets is escaped here as the setter runs, so the XML check is made
-# here too, and fails the call that gave it (F-090).
+# here too, and fails the call that gave it.
 _esc(s) = (t = String(s); _check_xml_text(t); sprint(_escape_attr, t))
 _esct(s) = (t = String(s); _check_xml_text(t); sprint(_escape_text, t))
 
@@ -74,7 +73,7 @@ end
 
 function _check_title(t, what::String)
     t === nothing || t === false || t isa AbstractString ||
-        throw(ODSError("LibreOffice's $what can't follow a cell (F-081, D-086): give the text instead."))
+        throw(ODSError("LibreOffice's $what can't follow a cell: give the text instead."))
 end
 
 # A new chart's object: LibreOffice's chart of `kind`, with its titles and legend, and no series.
@@ -131,7 +130,7 @@ function _editable(c::AbstractChart)
     f = _frame(c)
     if !haskey(xf.chartobjs, c.name)
         if xf.container !== nothing && xf.container.zip === nothing
-            # a flat file's own chart (phase 8 step 9): its inline object, which the save replaces
+            # a flat file's own chart: its inline object, which the save replaces
             t = _object_text(f)
             xf.chartobjs[c.name] = ChartObj(t, length(xf.ops), "", t, length(xf.ops))
             return xf.chartobjs[c.name]
@@ -270,7 +269,7 @@ function addChart(ws::Worksheet, kind::Symbol; anchor::Union{AbstractString,Cell
                   interpolation::Symbol = :straight, emptyCells = nothing, includeHidden = nothing, sortByX = nothing,
                   startAngle = nothing, data = nothing, seriesIn::Symbol = :columns, firstRowLabels::Bool = true,
                   firstColumnLabels::Bool = true)
-    if kind === :histogram      # D-092: a column chart, made LibreOffice's histogram
+    if kind === :histogram      # a column chart, made LibreOffice's histogram
         given = (threeD, deep, dataTable, interpolation !== :straight, emptyCells !== nothing, includeHidden !== nothing,
                  sortByX !== nothing, startAngle !== nothing, data !== nothing)
         names = (:threeD, :deep, :dataTable, :interpolation, :emptyCells, :includeHidden, :sortByX, :startAngle, :data)
@@ -316,7 +315,7 @@ function addChart(ws::Worksheet, kind::Symbol; anchor::Union{AbstractString,Cell
     text = replace(text, "svg:width=\"16cm\" svg:height=\"9cm\"" => "svg:width=\"$(_fmt_cm(width))\" svg:height=\"$(_fmt_cm(height))\""; count = 1)
     xf.chartobjs[name] = o = ChartObj(text, length(xf.ops))
     kind === :combo && _secondary_y!(o)
-    # LibreOffice's own options (D-076)
+    # LibreOffice's own options
     plot = _plot_style(o)
     opts = Pair{String,String}[]
     interpolation === :straight || push!(opts, "chart:interpolation" => _INTERPOLATIONS[interpolation])
@@ -331,7 +330,7 @@ function addChart(ws::Worksheet, kind::Symbol; anchor::Union{AbstractString,Cell
     push!(_frame_edit!(ws, r, c).added, img)
     _touch_cell!(ws, r, c)
     ch = Chart(xf, name * "/content.xml", name, nothing, ws.name, _cellname(r, c), _cellname(tr, tc))
-    # rich titles (D-088): their runs in place of the plain text written with the object
+    # rich titles: their runs in place of the plain text written with the object
     for (t, st) in ((title, "ch2"), (subtitle, "ch3"), (xtitle, "ch11"), (ytitle, "ch12"))
         t isa RichTextString || continue
         p = _tfirst(o, "chart:title"; pred = n -> _tattr(n, "chart:style-name") == st)
@@ -345,7 +344,7 @@ function addChart(ws::Worksheet, kind::Symbol; anchor::Union{AbstractString,Cell
     return ch
 end
 
-# A stock chart's own parts, as LibreOffice's (experiment 039 part A): with volume, a secondary y axis
+# A stock chart's own parts, as LibreOffice's: with volume, a secondary y axis
 # for the prices; the gain and loss markers and the range line.
 function _stock_parts!(o, volume::Bool)
     volume && _secondary_y!(o)
@@ -356,7 +355,7 @@ function _stock_parts!(o, volume::Bool)
                                       "<chart:stock-range-line chart:style-name=\"$range\"/>")
 end
 
-# LibreOffice's chart wizard (D-076): the series of a range, in its columns or rows, the first row and
+# LibreOffice's chart wizard: the series of a range, in its columns or rows, the first row and
 # column holding the names and the categories (XY: the x values).
 function _add_data_series!(c::Chart, o, data, seriesIn::Symbol, firstRow::Bool, firstCol::Bool)
     areas = _range_areas(_odf_range(data, c.sheet))
@@ -386,7 +385,7 @@ function _add_data_series!(c::Chart, o, data, seriesIn::Symbol, firstRow::Bool, 
     return c
 end
 
-# A secondary y axis, at the plot's right (a combo chart's line group, F-081; a stock chart's prices),
+# A secondary y axis, at the plot's right (a combo chart's line group; a stock chart's prices),
 # in a style of its own: the primary axis' crosses at 0, which would draw it over the primary. ODF's
 # order is axes, then series: LibreOffice ignores an axis after the series.
 function _secondary_y!(o)
@@ -398,7 +397,7 @@ end
 
 # The class of the chart and whether it is an XY, bubble, pie, line-like or combo chart.
 _chart_class(o) = _tget(o, _chart_el(o), "chart:class")
-# A column and line chart: a bar chart with a secondary y axis or line series (F-081).
+# A column and line chart: a bar chart with a secondary y axis or line series.
 # (the line series were looked for with a regex holding a backspace character: never found)
 _is_combo(o) = _chart_class(o) == "chart:bar" &&
     (_has_secondary_y(o) || _tfirst(o, "chart:series"; pred = n -> _tattr(n, "chart:class") == "chart:line") !== nothing)
@@ -408,14 +407,13 @@ _has_secondary_y(o) = _tfirst(o, "chart:axis"; pred = n -> _tattr(n, "chart:name
 
 const _MARKERS = Dict(:circle => "circle", :square => "square", :diamond => "diamond", :triangle => "arrow-up", :x => "x",
     :plus => "plus", :star => "asterisk", :dash => "horizontal-bar", :dot => "arrow-right",
-    # LibreOffice's own (D-076)
+    # LibreOffice's own
     :arrowDown => "arrow-down", :arrowLeft => "arrow-left", :arrowUp => "arrow-up", :arrowRight => "arrow-right",
     :bowTie => "bow-tie", :hourglass => "hourglass", :loStar => "star", :asterisk => "asterisk", :hBar => "horizontal-bar",
     :vBar => "vertical-bar")
 
 # A colour given as XLSX.jl takes it: hex, a Colors.jl name, a theme token (`"accent1"`, `:tx1`) or a
-# SchemeColor — the document's theme colour, resolved: LibreOffice keeps no theme reference in a chart
-# (experiment 039 B2).
+# SchemeColor — the document's theme colour, resolved: LibreOffice keeps no theme reference in a chart.
 function _color_spec(xf, c)
     c === nothing && return nothing
     c isa SchemeColor && return (_color_value(xf, c)[1], nothing)
@@ -493,7 +491,7 @@ function addSeries(c::Chart, values; categories = nothing, name = nothing, name_
     isline = linelike || xy || (combo && group === :line)
     if markers !== nothing
         (isline || xy) || throw(ODSError("Markers are for line, radar and XY series."))
-        markers === :picture && throw(ODSError("A picture marker needs a picture, which LibreOffice can't take from here (D-086)."))
+        markers === :picture && throw(ODSError("A picture marker needs a picture, which LibreOffice can't take from here."))
         markers isa Bool || haskey(_MARKERS, markers) || markers in (:none, :auto) ||
             throw(ODSError("Unknown marker `$markers`: use $(join(string.(":", sort!(collect(keys(_MARKERS)))), ", ")), :none or :auto."))
     end
@@ -506,24 +504,24 @@ function addSeries(c::Chart, values; categories = nothing, name = nothing, name_
     pie && _has_series(o) && throw(ODSError("A pie or doughnut chart has one series."))
     vals = _odf_range(values, c.sheet)
     cats = categories === nothing ? nothing : _odf_range(categories, c.sheet)
-    # categories belong to the x axis (D-086)
+    # categories belong to the x axis
     if cats !== nothing && !xy && !bubble
         cp = _tfirst(o, "chart:categories")
         now = cp === nothing ? nothing : _tget(o, cp, "table:cell-range-address")
         if now === nothing
             _add_categories!(o, cats)
         elseif now != cats
-            throw(ODSError("LibreOffice's categories are the chart's, not a series': this chart's are `$now` (D-086)."))
+            throw(ODSError("LibreOffice's categories are the chart's, not a series': this chart's are `$now`."))
         end
     end
     class == "chart:stock" && return _add_stock_series!(c, o, vals, name, name_ref, color)
-    # smoothing is the chart's (D-086)
+    # smoothing is the chart's
     plot = _plot_style(o)
     plotattr(k) = _style_attr(o, plot, k; element = "style:chart-properties")
     smoothed = plotattr("chart:interpolation") == "cubic-spline"
     nseries = _series_count(o)
     if smooth !== nothing && nseries > 0 && smooth != smoothed
-        throw(ODSError("LibreOffice smooths a chart's lines all or none (D-086): this chart's are $(smoothed ? "" : "not ")smooth."))
+        throw(ODSError("LibreOffice smooths a chart's lines all or none: this chart's are $(smoothed ? "" : "not ")smooth."))
     end
     smooth === true && !smoothed && _set_style_attrs!(o, plot, ["chart:interpolation" => "cubic-spline"])
     k = nseries + 1
@@ -568,7 +566,7 @@ function addSeries(c::Chart, values; categories = nothing, name = nothing, name_
     print(io, " chart:class=\"$serclass\">")
     bubble && print(io, "<chart:domain table:cell-range-address=\"", _esc(vals), "\"/>")
     (xy || bubble) && cats !== nothing && print(io, "<chart:domain table:cell-range-address=\"", _esc(cats), "\"/>")
-    if pie                                      # each point its own colour, as LibreOffice writes a pie (F-082)
+    if pie                                      # each point its own colour, as LibreOffice writes a pie
         for p in 1:_points_of(vals)
             ps = _add_style!(o, """<style:graphic-properties draw:fill-color="$(_PALETTE[mod1(p, length(_PALETTE))])"/>""")
             print(io, "<chart:data-point chart:style-name=\"$ps\"/>")
@@ -579,7 +577,7 @@ function addSeries(c::Chart, values; categories = nothing, name = nothing, name_
     return c
 end
 
-# A stock chart's series, by position (LibreOffice's, experiment 039 part A): with volume, the first is
+# A stock chart's series, by position (LibreOffice's): with volume, the first is
 # the volume, columns on the primary y axis; the prices (open, low, high, close) follow on the secondary.
 function _add_stock_series!(c::Chart, o, vals, name, name_ref, color)
     color === nothing || throw(ODSError("A stock chart's prices are drawn as LibreOffice's candlesticks and range line: `color` is for other charts."))
@@ -675,14 +673,14 @@ function deleteChart(c::AbstractChart)
     _require_writable(xf, "delete a chart")
     f = _frame(c)
     ws = f.ws
-    # a chart sheet's chart (phase 8 step 7): its sheet, an ordinary sheet, stays
+    # a chart sheet's chart: its sheet, an ordinary sheet, stays
     if ws.pagecharts !== nothing && (k = findfirst(img -> img.object == c.name, ws.pagecharts)) !== nothing
         deleteat!(ws.pagecharts, k)
         delete!(xf.chartobjs, c.name)
         return nothing
     end
     rc = (row_number(CellRef(f.from)), column_number(CellRef(f.from)))
-    # a flat file's own chart (phase 8 step 9): its frame goes at the save (its inline object found there)
+    # a flat file's own chart: its frame goes at the save (its inline object found there)
     added = ws.frames !== nothing && haskey(ws.frames, rc) && any(img -> img.object == c.name, ws.frames[rc].added)
     if !added && xf.container !== nothing && xf.container.zip === nothing
         _editable(c).text = ""

@@ -1,6 +1,6 @@
-# Defined names (phase 5 step 5; D-058, F-050): addDefinedName, deleteDefinedName,
+# Defined names: addDefinedName, deleteDefinedName,
 # deleteAllDefinedNames, getDefinedNames, getAllDefinedNames, against LibreOffice's rules and stored
-# forms (experiment 028, test/data/names/), in the model, in saved files and through LibreOffice.
+# forms (test/data/names/), in the model, in saved files and through LibreOffice.
 # XLSX.jl's sheets/defined-names.jl cases are ported where ODF has them. Uses SHIFT from
 # formula/test_refs.jl.
 
@@ -16,7 +16,7 @@ const NAMES = joinpath(DATA, "names")
 # The text of the only match of `rx` in `s`.
 only_match(rx, s) = (ms = collect(eachmatch(rx, s)); @assert length(ms) == 1; ms[1].match)
 
-@testset "names LibreOffice accepts (experiment 028)" begin
+@testset "names LibreOffice accepts" begin
     xf = newods("S")
     for l in eachline(joinpath(NAMES, "lo-names-rules.tsv"))
         name, scope, verdict = split(l, '\t'; limit = 3)
@@ -32,7 +32,7 @@ only_match(rx, s) = (ms = collect(eachmatch(rx, s)); @assert length(ms) == 1; ms
     end
 end
 
-@testset "stored forms are LibreOffice's (experiment 028)" begin
+@testset "stored forms are LibreOffice's" begin
     lo = Dict{String,Vector{String}}()
     for l in eachline(joinpath(NAMES, "lo-names-stored.tsv"))
         f = split(l, '\t')
@@ -138,7 +138,7 @@ end
     @test q2["mine"] == "tim" && q2["yours"] == "another"
 end
 
-@testset "a name refers to cells on another sheet (Q-031)" begin
+@testset "a name refers to cells on another sheet" begin
     xf = newods("S")
     s = xf["S"]
     d = addsheet!(xf, "Data")
@@ -199,7 +199,7 @@ end
     @test_throws ODSError deleteDefinedName(readods(joinpath(DATA, "lo-tables.ods")), "x")
 end
 
-@testset "a patched save changes only the names edited (D-023)" begin
+@testset "a patched save changes only the names edited" begin
     src = joinpath(SHIFT, "lo-shift-before.fods")
     orig = read(src, String)
     dir = mktempdir()
@@ -296,7 +296,7 @@ end
     if lo_ok(; what = "the names oracle")
         dir = mktempdir()
         profile = lo_profile_url(joinpath(dir, "lo-profile"))
-        # experiment 028's sheet-relative names, used from two sheets
+        # the fixture's sheet-relative names, used from two sheets
         xf = newods("S")
         addsheet!(xf, "T")
         for (k, (a, b)) in enumerate(((1, 10), (2, 20), (3, 30)))
@@ -304,12 +304,12 @@ end
         end
         xf["S"]["B3"] = 5; xf["T"]["B3"] = 50; xf["S"]["A1"] = 5; xf["S"]["A2"] = 6; xf["S"]["C1"] = 7
         addDefinedName(xf, "fx_a", "=SUM(S.A2:A4)*2")
-        addDefinedName(xf, "rl_a", "S.A2"; absolute = false)              # its sheet stays S (D-058)
+        addDefinedName(xf, "rl_a", "S.A2"; absolute = false)              # its sheet stays S
         addDefinedName(xf, "multi", "S.A1:A2,S.C1")
         addDefinedName(xf, "num", 42)
         addDefinedName(xf, "txt", "hi")
         addDefinedName(xf["T"], "num", 1)                                  # hides the file's on T
-        addDefinedName(xf["S"], "onT", "T.B3")                              # S's own name, T's cell (Q-031)
+        addDefinedName(xf["S"], "onT", "T.B3")                              # S's own name, T's cell
         setFormula(xf["S"], "F4"; val = "=onT")
         for (sh, cell) in (("S", "E4"), ("T", "E4"))
             setFormula(xf[sh], cell; val = "=fx_a")

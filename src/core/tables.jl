@@ -10,7 +10,7 @@
 #   - XLSXError → SheetCoreError; EXCEL_MAX_ROWS/EXCEL_MAX_COLS → MAX_ROWS/MAX_COLS
 #   - the messages that named Excel or XLSX-only functions are made format-neutral
 #   - `push_unique!` keeps only its string method (the other one reads XLSX cells)
-#   - `CellConcreteType` gains `Dates.CompoundPeriod` (D-017: ODF durations of 24 hours or
+#   - `CellConcreteType` gains `Dates.CompoundPeriod` (ODF durations of 24 hours or
 #     more); its docstring was XLSX-specific and is replaced
 
 """

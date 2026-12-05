@@ -1,8 +1,8 @@
-# Conditional formats (phase 7, D-081): XLSX.jl's `setConditionalFormat` and `setColoredDataBars`, as
-# LibreOffice's rules (F-073), written as LibreOffice's import writes XLSX.jl's (F-074), except where
-# the import loses something LibreOffice can store (D-081):
+# Conditional formats: XLSX.jl's `setConditionalFormat` and `setColoredDataBars`, as
+# LibreOffice's rules, written as LibreOffice's import writes XLSX.jl's, except where
+# the import loses something LibreOffice can store:
 #   - highlight rules are `calcext:condition`s (or `calcext:date-is`) applying a named cell style, one
-#     per rule (`ConditionalStyle_N`, as the import names them), or any named style (`style`, D-076)
+#     per rule (`ConditionalStyle_N`, as the import names them), or any named style (`style`)
 #   - colour scales, data bars and icon sets with XLSX.jl's presets, types and values
 #   - a rule on the range of an existing format joins it as its last entry (its priority is its order)
 # The API follows XLSX.jl dev (src/conditionalformats/setconditionalformat.jl, rules.jl, databar.jl,
@@ -14,7 +14,7 @@
 # XLSX.jl's presets (presets.jl), as LibreOffice stores them
 #
 
-# dxStyle => (font colour, background, border colour): the import's styles (F-074).
+# dxStyle => (font colour, background, border colour): the import's styles.
 const _CF_DX = Dict(
     "redfilltext" => (font = ["color" => "FF9C0006"], fill = ["pattern" => "solid", "bgColor" => "FFFFC7CE"]),
     "yellowfilltext" => (font = ["color" => "FF9C5700"], fill = ["pattern" => "solid", "bgColor" => "FFFFEB9C"]),
@@ -24,7 +24,7 @@ const _CF_DX = Dict(
     "redborder" => (border = ["color" => "FF9C0006", "style" => "thin"],))
 
 # Data bars: fill colour and gradient (the grad presets' borders can't be stored, and the import drops
-# them too, F-074).
+# them too).
 const _CF_DATABARS = Dict(
     "bluegrad" => ("638EC6", true), "greengrad" => ("63C384", true), "redgrad" => ("FF555A", true),
     "orangegrad" => ("FFB628", true), "lightbluegrad" => ("008AEF", true), "purplegrad" => ("D6007B", true),
@@ -47,7 +47,7 @@ const _CF_SCALES = Dict(
     "yellowgreen" => [("min", nothing, "63BE7B"), ("max", nothing, "FFEF9C")])
 
 # Icon sets: XLSX.jl's name => (LibreOffice's, number of icons). LibreOffice's own smiley sets are
-# added (D-076).
+# added.
 const _CF_ICONSETS = Dict(
     "3Arrows" => ("3Arrows", 3), "4Arrows" => ("4Arrows", 4), "5Arrows" => ("5Arrows", 5),
     "3ArrowsGray" => ("3ArrowsGray", 3), "4ArrowsGray" => ("4ArrowsGray", 4), "5ArrowsGray" => ("5ArrowsGray", 5),
@@ -59,7 +59,7 @@ const _CF_ICONSETS = Dict(
     "3Smilies" => ("3Smilies", 3), "3ColorSmilies" => ("3ColorSmilies", 3))
 const _CF_ICON_DEFAULTS = Dict(3 => ["33", "67"], 4 => ["25", "50", "75"], 5 => ["20", "40", "60", "80"])
 
-# timePeriod operators as LibreOffice's periods; this, last and next year are LibreOffice's own (D-076).
+# timePeriod operators as LibreOffice's periods; this, last and next year are LibreOffice's own.
 const _CF_PERIODS = Dict("yesterday" => "yesterday", "today" => "today", "tomorrow" => "tomorrow", "last7Days" => "last-7-days",
     "lastWeek" => "last-week", "thisWeek" => "this-week", "nextWeek" => "next-week", "lastMonth" => "last-month",
     "thisMonth" => "this-month", "nextMonth" => "next-month", "thisYear" => "this-year", "lastYear" => "last-year",
@@ -94,7 +94,7 @@ const CF_FORMAT_KEYWORDS = (:dxStyle, :format, :font, :border, :fill, :style)
 
 # A rule setter's keywords: `own` gives its own with their defaults; the format keywords follow.
 function _cf_rule_keywords(allkws, own::NamedTuple)
-    # not offered (D-084): LibreOffice has no such option, and applies the first true rule of a range
+    # not offered: LibreOffice has no such option, and applies the first true rule of a range
     haskey(allkws, :stopIfTrue) &&
         throw(ODSError("`stopIfTrue` is not supported: LibreOffice has no such option. It applies a range's rules in the order they were set, and the first that holds."))
     valid = (keys(own)..., CF_FORMAT_KEYWORDS...)
@@ -114,7 +114,7 @@ end
 # Values: XLSX.jl's (numbers or cell references as strings; formulas) as LibreOffice's notation
 #
 
-# Excel's `Sheet!A1` inside a formula as LibreOffice's `$Sheet.A1` (D-014), outside string literals.
+# Excel's `Sheet!A1` inside a formula as LibreOffice's `$Sheet.A1`, outside string literals.
 function _cf_sheet_refs(s::AbstractString)
     out = IOBuffer()
     parts = split(s, '"')
@@ -166,7 +166,7 @@ _cf_pairs(v) = Dict{String,Any}(String(first(p)) => last(p) for p in v)
 _cf_true(v) = v === true || v == "true"
 
 # XLSX.jl's differential format (font, fill, border, format pairs) as `addCellStyle`'s keywords,
-# translated as LibreOffice's import translates a dxf (F-074).
+# translated as LibreOffice's import translates a dxf.
 function _cf_style_keywords(kw)
     out = Dict{Symbol,Any}()
     if kw.font !== nothing
@@ -199,7 +199,7 @@ function _cf_style_keywords(kw)
         p = string(get(f, "pattern", "solid"))
         fg = get(f, "fgColor", nothing); bg = get(f, "bgColor", nothing)
         if p in ("none", "solid")
-            c = something(bg, fg, Some(nothing))           # a dxf's fill is its bgColor (F-074)
+            c = something(bg, fg, Some(nothing))           # a dxf's fill is its bgColor
             c === nothing || (out[:fill] = (pattern = "solid", fgColor = c))
         elseif fg !== nothing || bg !== nothing
             out[:fill] = (pattern = p, fgColor = something(fg, "FF000000"), bgColor = something(bg, "FFFFFFFF"))
@@ -217,7 +217,7 @@ function _cf_style_keywords(kw)
     return out
 end
 
-# The display name of the style a highlight rule applies: `style` (D-076), else a new
+# The display name of the style a highlight rule applies: `style`, else a new
 # `ConditionalStyle_N` with `dxStyle`'s or the custom keywords' properties (`redfilltext` by default).
 function _cf_rule_style(xf::ODSFile, kw)
     st = xf.styles
@@ -256,7 +256,7 @@ function _cf_target_of(ws::Worksheet, rng)
 end
 
 # Adds an entry (`entry`, its XML) to the rules of `ws` on `target`: as the last entry of a format on
-# the same areas, else as a new format at the end (D-081).
+# the same areas, else as a new format at the end.
 function _cf_add!(ws::Worksheet, areas, target::String, entry::String)
     st = _cf_state(ws)
     k = findfirst(x -> _cf_areas(_cf_target(x)) == areas, st.list)
@@ -333,7 +333,7 @@ end
 function _cf_average!(ws, areas, target, base, allkws)
     kw = _cf_rule_keywords(allkws, (; operator = "aboveAverage"))
     kw.operator in _CF_STDDEV &&
-        throw(ODSError("`operator=\"$(kw.operator)\"` can't be stored: LibreOffice's above and below average rules have no standard deviations (D-081). Use `:expression` with a formula such as `B2>AVERAGE(\$B\$2:\$B\$20)+STDEV(\$B\$2:\$B\$20)`."))
+        throw(ODSError("`operator=\"$(kw.operator)\"` can't be stored: LibreOffice's above and below average rules have no standard deviations. Use `:expression` with a formula such as `B2>AVERAGE(\$B\$2:\$B\$20)+STDEV(\$B\$2:\$B\$20)`."))
     haskey(_CF_AVERAGE, kw.operator) ||
         throw(ODSError("Invalid operator: $(kw.operator). Valid options are: `aboveAverage`, `aboveEqAverage`, `belowAverage`, `belowEqAverage` (the standard deviations, `plus1StdDev` …, can't be stored in LibreOffice)."))
     xf = get_odsfile(ws)
@@ -350,7 +350,7 @@ function _cf_text!(ws, areas, target, base, allkws, type::Symbol)
     kw.value === nothing && throw(ODSError("Invalid `value`: nothing. Must contain text or a CellRef."))
     haskey(_CF_TEXT, kw.operator) ||
         throw(ODSError("Invalid operator: $(kw.operator). Valid options are: `containsText`, `notContainsText`, `beginsWith`, `endsWith`."))
-    # a cell reference as such (LibreOffice keeps it, F-075), else the text in quotes, its own quotes
+    # a cell reference as such (LibreOffice keeps it), else the text in quotes, its own quotes
     # not doubled: LibreOffice's form (`contains-text(""q"")` for `"q"`; it rewrites a doubled one so)
     operand = _cf_isref(kw.value) ? _cf_formula(kw.value, "value") : "\"" * kw.value * "\""
     xf = get_odsfile(ws)
@@ -390,7 +390,7 @@ end
 
 # A threshold as LibreOffice's (type, value): `t` XLSX.jl's type, `v` its value (a number, a cell
 # reference or, with `formula`, a formula). A reference with `num` is a formula to LibreOffice (its
-# number entries hold numbers, F-073).
+# number entries hold numbers).
 function _cf_threshold(xf::ODSFile, name::String, t::String, v, lo::String, hi::String)
     t == "min" && return ("minimum", "0")
     t == "max" && return ("maximum", "0")
@@ -470,15 +470,15 @@ function _cf_databar!(ws, areas, target, base, allkws)
         v = s(k)
         v === nothing || v in ("true", "false") || throw(ODSError("Invalid keyword $k: $v. Valid values are [\"true\", \"false\"]"))
     end
-    # what LibreOffice's data bars can't show (D-081)
-    s(:borders) == "true" && throw(ODSError("`borders=\"true\"` can't be stored: LibreOffice's data bars have no borders (D-081)."))
+    # what LibreOffice's data bars can't show
+    s(:borders) == "true" && throw(ODSError("`borders=\"true\"` can't be stored: LibreOffice's data bars have no borders."))
     for k in (:border_col, :neg_border_col)
-        haskey(allkws, k) && throw(ODSError("`$k` can't be stored: LibreOffice's data bars have no borders (D-081)."))
+        haskey(allkws, k) && throw(ODSError("`$k` can't be stored: LibreOffice's data bars have no borders."))
     end
-    s(:sameNegBorders) == "true" && throw(ODSError("`sameNegBorders` can't be stored: LibreOffice's data bars have no borders (D-081)."))
+    s(:sameNegBorders) == "true" && throw(ODSError("`sameNegBorders` can't be stored: LibreOffice's data bars have no borders."))
     dir = s(:direction)
     dir === nothing || dir in ("leftToRight", "rightToLeft") || throw(ODSError("Invalid keyword direction: $dir. Valid values are [\"leftToRight\", \"rightToLeft\"]"))
-    dir == "rightToLeft" && throw(ODSError("`direction=\"rightToLeft\"` can't be stored: LibreOffice's data bars always run left to right (D-081)."))
+    dir == "rightToLeft" && throw(ODSError("`direction=\"rightToLeft\"` can't be stored: LibreOffice's data bars always run left to right."))
     ax = s(:axis_pos)
     ax === nothing || ax in ("middle", "none") || throw(ODSError("Invalid keyword axis_pos: $ax. Valid values are [\"middle\", \"none\"]"))
     mnt = s(:min_type, "automatic"); mxt = s(:max_type, "automatic")
@@ -522,8 +522,8 @@ function _cf_iconset!(ws, areas, target, base, allkws)
     for (n, t, _, _) in th
         t === nothing || _cf_check_type(n, t, types)
     end
-    # what LibreOffice can't read back is not offered (D-084): custom icon sets, and so a reversed
-    # set, which ODF can only write as custom icons (F-077)
+    # what LibreOffice can't read back is not offered: custom icon sets, and so a reversed
+    # set, which ODF can only write as custom icons
     (set == "Custom" || haskey(allkws, :icon_list)) &&
         throw(ODSError("Custom icon sets (`iconset = \"Custom\"`, `icon_list`) are not supported: LibreOffice doesn't read them back from a file."))
     s(:reverse) == "true" &&
@@ -533,7 +533,7 @@ function _cf_iconset!(ws, areas, target, base, allkws)
     used = nicons == 3 ? [1, 4] : nicons == 4 ? [1, 2, 4] : [1, 2, 3, 4]
     io = IOBuffer()
     print(io, "<calcext:icon-set", _cf_attr("icon-set-type", lotype))
-    # values hidden: LibreOffice's reader takes `show-value="true"` on the icon set as "hide" (F-075)
+    # values hidden: LibreOffice's reader takes `show-value="true"` on the icon set as "hide"
     s(:showVal) == "false" && print(io, _cf_attr("show-value", "true"))
     print(io, ">")
     print(io, "<calcext:formatting-entry", _cf_attr("value", "0"), _cf_attr("type", "percent"), "/>")
@@ -541,7 +541,7 @@ function _cf_iconset!(ws, areas, target, base, allkws)
     for (j, k) in enumerate(used)
         n, t, v, gte = th[k]
         lt, lv = _cf_threshold(xf, n, something(t, "percent"), something(v, defaults[j]), "percent", "percent")
-        # XLSX.jl gives an icon set's formula thresholds parentheses, which the import keeps (F-074)
+        # XLSX.jl gives an icon set's formula thresholds parentheses, which the import keeps
         t == "formula" && (lv = "=(" * lv[2:end] * ")")
         gte === nothing || gte in ("true", "false") || (gte = nothing)          # XLSX.jl ignores other values
         print(io, "<calcext:formatting-entry", _cf_attr("value", lv))
@@ -689,7 +689,7 @@ function setColoredDataBars(ws::Worksheet, rng; bands::Int = 5, colors = ["green
     end
     direction === nothing || direction in ("leftToRight", "rightToLeft") ||
         throw(ODSError("Invalid keyword direction: $direction. Valid values are [\"leftToRight\", \"rightToLeft\"]"))
-    direction == "rightToLeft" && throw(ODSError("`direction=\"rightToLeft\"` can't be stored: LibreOffice's data bars always run left to right (D-081)."))
+    direction == "rightToLeft" && throw(ODSError("`direction=\"rightToLeft\"` can't be stored: LibreOffice's data bars always run left to right."))
     showVal === nothing || showVal in ("true", "false") || throw(ODSError("Invalid keyword showVal: $showVal. Valid values are [\"true\", \"false\"]"))
     vals = _cf_numbers(ws, areas)
     isempty(vals) && throw(ODSError("No numeric values in `$rng` to band."))

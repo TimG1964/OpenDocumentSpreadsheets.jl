@@ -1,4 +1,4 @@
-# Text in LibreOffice's order (phase 6 step 9; F-072): its collator, ICU's for the root locale, as
+# Text in LibreOffice's order: its collator, ICU's for the root locale, as
 # its sort and its filters' comparisons use it; and its natural sort.
 #
 # Near enough to the Unicode Collation Algorithm for spreadsheet text, without its tables (experiment
@@ -154,7 +154,7 @@ Text `a` against `b` in LibreOffice's order: -1, 0 or 1; `cs`: case-sensitive.
 _lo_collate(a::AbstractString, b::AbstractString, cs::Bool) = a == b ? 0 : _lo_key_cmp(_lo_coll_key(a), _lo_coll_key(b), cs)
 
 #
-# Natural sort (LibreOffice's, `table:embedded-number-behavior="double"`; F-072)
+# Natural sort (LibreOffice's, `table:embedded-number-behavior="double"`)
 #
 
 # Text split as LibreOffice's natural sort splits it: the text before its first digit, the number

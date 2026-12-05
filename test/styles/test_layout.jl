@@ -1,11 +1,11 @@
-# Column widths, row heights, autofit, and writetable's column keywords (phase 4, step 7).
+# Column widths, row heights, autofit, and writetable's column keywords.
 #
 # "Width and height (XLSX.jl)" and "autofitColumns (XLSX.jl)" are ported from XLSX.jl 0.13.4
 # (test/test_files/formatting/styles.jl "Width and height"; formatting/autofit.jl
 # "autofitColumns"), MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other
-# contributors. Adapted: widths and heights read back as XLSX.jl's getters give them (D-034,
-# D-042); whole sheets are not clipped to the used area (D-033); the template files are
-# replaced by new sheets; autofit is LibreOffice's model (F-034).
+# contributors. Adapted: widths and heights read back as XLSX.jl's getters give them;
+# whole sheets are not clipped to the used area; the template files are
+# replaced by new sheets; autofit is LibreOffice's model.
 
 using Dates
 using OpenDocumentSpreadsheets: ODSError, getColumnWidth, getRowHeight, autofitColumns, setColumnWidth, setRowHeight, getText,
@@ -44,7 +44,7 @@ ltmp(name) = joinpath(mktempdir(), name)
     setColumnWidth(s, :, 5:7; width = 10.3); @test getColumnWidth(s, "G22") ≈ 11.0109375
     setColumnWidth(s, :, :; width = 10.4); @test getColumnWidth(s, "G22") ≈ 11.1109375
     setColumnWidth(s, :; width = 10.5); @test getColumnWidth(s, "G22") ≈ 11.2109375
-    @test getColumnWidth(s, "XFD1") ≈ 11.2109375                      # the whole sheet (D-033)
+    @test getColumnWidth(s, "XFD1") ≈ 11.2109375                      # the whole sheet
     setColumnWidth(s, 2:3:11, :; width = 10.6); @test getColumnWidth(s, "Z26") ≈ 11.3109375
     setColumnWidth(s, 2:3:11; width = 10.7); @test getColumnWidth(s, "E26") ≈ 11.4109375
     setColumnWidth(s, :, [2, 3, 11]; width = 10.8); @test getColumnWidth(s, "K15") ≈ 11.5109375
@@ -63,10 +63,18 @@ end
     @test getColumnWidth(s, "B1"; unit = :cm) ≈ 2.5 && getColumnWidth(s, "B1"; unit = :mm) ≈ 25
     @test getColumnWidth(s, "B1") ≈ 2.5 / 0.2152
     setColumnWidth(s, "C"; width = 1, unit = :in); @test getColumnWidth(s, "C1"; unit = :pt) ≈ 72
-    setColumnWidth(s, "D"; width = 10)                                 # LibreOffice's width for XLSX.jl's 10 (D-034)
+    setColumnWidth(s, "D"; width = 10)                                 # LibreOffice's width for XLSX.jl's 10
     @test getColumnWidth(s, "D1"; unit = :cm) ≈ 0.2152 * (10 + EXCEL_COLUMN_WIDTH_PADDING)
     @test getColumnWidth(s, "E1") === nothing && getRowHeight(s, "E1") == -1
     @test_throws ODSError setColumnWidth(s, "B"; width = 1, unit = :furlong)
+    # LibreOffice's widest column and tallest row: 115.596 cm (65535 twips)
+    setColumnWidth(s, "F"; width = 115.596, unit = :cm); @test getColumnWidth(s, "F1"; unit = :cm) ≈ 115.596
+    setColumnWidth(s, "G"; width = 536.44); @test getColumnWidth(s, "G1"; unit = :cm) <= 115.596
+    setRowHeight(s, 3; height = 3276.73); @test getRowHeight(s, "A3") ≈ 3276.73 + 0.2109375
+    @test_throws ODSError setColumnWidth(s, "B"; width = 115.6, unit = :cm)
+    @test_throws ODSError setColumnWidth(s, "B"; width = 536.45)
+    @test_throws ODSError setColumnWidth(s, "B"; width = 46, unit = :in)
+    @test_throws ODSError setRowHeight(s, 3; height = 3276.74)
     x = openods(joinpath(DATA, "lo-scenarios.ods"))                    # read-only
     w = x["S06-col-widths"]
     @test getColumnWidth(w, "A1"; unit = :cm) ≈ 3.0 && getColumnWidth(w, "D1"; unit = :cm) ≈ 2.258
@@ -125,7 +133,9 @@ end
     @test collect(keys(autofitColumns(s, 1:2))) |> sort == [1, 2]
     @test autofitColumns(s, "A"; max_width = 10)[1] == 10
     @test autofitColumns(s, "E"; min_width = 8)[5] == 8
-    @test_throws ODSError autofitColumns(s; max_width = 300)
+    @test autofitColumns(s, "A"; max_width = 300)[1] < 300         # up to LibreOffice's widest column
+    @test autofitColumns(s, "A"; max_width = 536.44)[1] < 300
+    @test_throws ODSError autofitColumns(s; max_width = 536.45)
     @test_throws ODSError autofitColumns(s; min_width = 20, max_width = 10)
     @test_throws ODSError autofitColumns(s, "B2")
     @test_throws ODSError autofitColumns(s, 1.5)
@@ -133,7 +143,7 @@ end
     @test_throws ODSError autofitColumns(readods(seekstart(io))[1])  # read-only
 end
 
-@testset "autofit is LibreOffice's optimal width (F-034)" begin
+@testset "autofit is LibreOffice's optimal width" begin
     f = newods(); s = f[1]
     s["A1"] = "Hello, world"                                          # Liberation Sans 10, as Arial
     w = autofitColumns(s)[1]
@@ -164,7 +174,7 @@ end
     end
     r = openods(p)["S"]
     @test getText(r, "A2") == "2020" && r["A3"] === Int64(7) && getText(r, "A3") == "7"
-    # streamed widths are declared before the first sheet (D-042): a new width on a later sheet
+    # streamed widths are declared before the first sheet: a new width on a later sheet
     # needs `declare_widths`; writetable declares every sheet's
     @test_throws ODSError streamods(ltmp("late.ods")) do w
         addsheet!(w, "A"; columns = ["a"], column_widths = [10])
@@ -202,5 +212,26 @@ end
         r2 = openods(joinpath(dir, "lo", "s.ods"))[1]
         @test getColumnWidth(r2, "A1") ≈ 25.7109375 atol = 0.01
         @test getText(r2, "A2") == "1.00" && getText(r2, "A1") == "n"
+    end
+end
+
+@testset "LibreOffice keeps the largest widths, heights and indents, and any rotation" begin
+    if lo_ok(LO_FIXTURE_MAJOR; what = "the layout limits oracle")
+        dir = mktempdir()
+        f = newods("L"); s = f["L"]
+        s["A1"] = "a"; s["B1"] = "b"; s["A2"] = "r"; s["A3"] = "i"
+        setColumnWidth(s, "A"; width = 115.596, unit = :cm)
+        setRowHeight(s, 2; height = 3276.73)
+        setAlignment(s, "B1"; rotation = 135)
+        setAlignment(s, "A2"; rotation = 400)
+        setAlignment(s, "A3"; indent = 114)
+        p = writeods(joinpath(dir, "limits.fods"), f)
+        lo_convert(p, "fods"; outdir = joinpath(dir, "lo"), profile = lo_profile_url(joinpath(dir, "profile")))
+        r = readods(joinpath(dir, "lo", "limits.fods"))["L"]
+        @test getColumnWidth(r, "A1"; unit = :cm) ≈ 115.596 atol = 0.002
+        @test getRowHeight(r, "A2") ≈ 3276.73 + 0.2109375 atol = 0.05
+        @test getAlignment(r, "B1").alignment["alignment"]["textRotation"] == "135"
+        @test getAlignment(r, "A2").alignment["alignment"]["textRotation"] == "40"
+        @test getAlignment(r, "A3").alignment["alignment"]["indent"] == "114"
     end
 end

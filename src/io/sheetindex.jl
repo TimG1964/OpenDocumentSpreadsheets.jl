@@ -1,5 +1,5 @@
 # Locating the sheets (`table:table` elements) in content.xml or a flat document, without
-# parsing their contents. See D-007 and experiment 002.
+# parsing their contents.
 #
 # Each sheet is recorded as an `XML.LazyNode` snapshot. `XML.Cursor(snapshot)` later
 # restarts a walk at that sheet. Byte offsets are not used: `Cursor(data, startpos)` is
@@ -29,8 +29,7 @@ const _BODY_PATH = ("office:body", "office:spreadsheet")
 
 Find every `table:table` element directly under `office:body/office:spreadsheet`.
 Everything else is skipped without being tokenised: automatic styles, font declarations,
-master styles, and the sheets' own contents (XML.jl `skip_element!`, about 3 GB/s in
-experiment 002).
+master styles, and the sheets' own contents (XML.jl `skip_element!`, about 3 GB/s).
 """
 index_sheets(xml::String) = index_body(xml).sheets
 

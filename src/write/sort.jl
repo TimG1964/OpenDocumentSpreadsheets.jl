@@ -1,6 +1,6 @@
-# Sorting (phase 6 step 9; D-079): `setAutoFilter(...; sort)`, XLSX.jl's keyword, as LibreOffice's
-# Data ▸ Sort sorts the rows below the header (experiment 037, F-072), and stored as LibreOffice
-# stores it in the sheet's anonymous database range (`table:sort`, F-064).
+# Sorting: `setAutoFilter(...; sort)`, XLSX.jl's keyword, as LibreOffice's
+# Data ▸ Sort sorts the rows below the header, and stored as LibreOffice
+# stores it in the sheet's anonymous database range (`table:sort`).
 #
 # Adapted from XLSX.jl dev (src/filtersort.jl `_parse_sort`, `_sort_rows!`, `_check_sortable`), MIT
 # License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors. Changes: LibreOffice's
@@ -8,7 +8,7 @@
 # empty cells last), its refusals (merged cells unless formats stay, and here array formulas), and what
 # its sort moves: each cell's value, formula (as if copied), formats and validation (`includeFormats`),
 # note, links and pictures, and its row's hidden state; not row heights, and nothing that refers to
-# the cells. LibreOffice's own options are keywords (D-076): `caseSensitive`, `naturalSort`,
+# the cells. LibreOffice's own options are keywords: `caseSensitive`, `naturalSort`,
 # `includeFormats`.
 
 struct _SortKey
@@ -32,7 +32,7 @@ end
 # A key's cells: as a filter sees them (`_AFCell`), and their text's collation key.
 const _SortText = Union{Nothing,Vector{_CollElem},_NatKey}
 
-# Cell a against cell b (with their text keys): LibreOffice's order (F-064, F-072). Numbers (logicals
+# Cell a against cell b (with their text keys): LibreOffice's order. Numbers (logicals
 # among them), then text, then errors, which are all equal; descending reverses that; empty cells
 # are last either way.
 function _sort_cmp(a::_AFCell, ka::_SortText, b::_AFCell, kb::_SortText, desc::Bool, cs::Bool)
@@ -51,7 +51,7 @@ function _sort_cmp(a::_AFCell, ka::_SortText, b::_AFCell, kb::_SortText, desc::B
 end
 
 # LibreOffice's quicksort (ScTable::QuickSort): the first element as the pivot, `cmp` with ties broken
-# by the original order. Its order where `cmp` is not transitive (natural sort, F-072).
+# by the original order. Its order where `cmp` is not transitive (natural sort).
 function _lo_quicksort!(a::Vector{Int}, lo::Int, hi::Int, cmp)
     if hi - lo == 1
         cmp(a[lo], a[hi]) > 0 && ((a[lo], a[hi]) = (a[hi], a[lo]))
@@ -87,7 +87,7 @@ end
 
 _overlaps(a1, b1, a2, b2) = a1 <= b2 && a2 <= b1
 
-# What LibreOffice refuses to sort (F-072): merged cells, unless the formats stay; and what this
+# What LibreOffice refuses to sort: merged cells, unless the formats stay; and what this
 # package can't move: array formulas (LibreOffice moves one over a single cell).
 function _sort_check(ws::Worksheet, a::Int, c1::Int, b::Int, c2::Int, formats::Bool)
     area = string(_db_cell(a, c1), ':', _db_cell(b, c2))
@@ -98,7 +98,7 @@ function _sort_check(ws::Worksheet, a::Int, c1::Int, b::Int, c2::Int, formats::B
                                "without their formats: give `includeFormats=false`."))
         end
     end
-    for m in _cached_store(ws).arrays           # the sheet's array formulas (F-095)
+    for m in _cached_store(ws).arrays           # the sheet's array formulas
         r, c = row_number(m.start), column_number(m.start)
         (_overlaps(r, row_number(m.stop), a, b) && _overlaps(c, column_number(m.stop), c1, c2)) &&
             throw(ODSError("Cannot sort `$area`: cell $(_db_cell(r, c)) holds an array formula, which a sort can't move."))
@@ -135,7 +135,7 @@ function _rows_singles!(rows::Vector{RowData}, a::Int, b::Int)
     return rows
 end
 
-# A shape's XML (current numbers) with its end cell moved `d` rows, as its anchor moves (F-072).
+# A shape's XML (current numbers) with its end cell moved `d` rows, as its anchor moves.
 function _shift_end_cell(x::String, d::Int, sheet::String)
     v = _tag_attr(x, "table:end-cell-address")
     v === nothing && return x
@@ -205,12 +205,12 @@ function _sort_rows!(ws::Worksheet, r1::Int, c1::Int, r2::Int, c2::Int, keys::Ve
         inv[perm[i]] = i
     end
     now = _sort_now(ws, s, f, rows, r1, r2, c1, c2, perm, inv, moved, formats, cache, over)
-    # everything is read: the changes (Phase 2 of the code review)
+    # everything is read: the changes
     _all_or_nothing(get_odsfile(ws), "sorting `$(ws.name)`") do
         _sort_move_cells!(ws, s, f, rows, c1, c2, perm, moved, formats, now)
         _sort_move_objects!(ws, rows, r1, c1, c2, perm, inv, moved, now)
     end
-    _maybe_compact!(s)                             # the moved formulas' old text goes (experiment 045)
+    _maybe_compact!(s)                             # the moved formulas' old text goes
     return over
 end
 
@@ -418,7 +418,7 @@ function _sort_move_objects!(ws::Worksheet, rows::UnitRange{Int}, r1::Int, c1::I
 end
 
 #
-# The stored form (F-064, F-072)
+# The stored form
 #
 
 function _sort_xml(keys::Vector{_SortKey}, cs::Bool, nat::Bool, formats::Bool)

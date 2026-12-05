@@ -1,5 +1,5 @@
-# Annotations and threaded comments (phase 6 step 4, D-073): LibreOffice's notes and `loext` threads
-# (F-059), with XLSX.jl's API. Fixtures: experiment 030 (test/data/links).
+# Annotations and threaded comments: LibreOffice's notes and `loext` threads,
+# with XLSX.jl's API. Fixtures: test/data/links.
 using Dates
 const O_N = OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: ODSError
@@ -27,7 +27,7 @@ end
 @testset "LibreOffice's import of XLSX.jl's notes and threads" begin
     xf = readods(NT_IMPORT)
     ws = xf["Notes"]
-    @test O_N.getComment(ws, "B1").author == "Ann Author"                # the import's shifted authors (F-059)
+    @test O_N.getComment(ws, "B1").author == "Ann Author"                # the import's shifted authors
     @test O_N.getComment(ws, "B3").text == "Line one\nLine two\n\nLine four"
     @test O_N.getComment(ws, "B7").text == "<a & b> \"q\" 'x'  two  spaces\ttab"
     @test O_N.getComment(ws, "B8").text == "Größe ✓ 日本"
@@ -126,7 +126,7 @@ end
     @test O_N.getThreadedComment(ra["Own"], "C2").text == "A thread"
     t = read(joinpath(dir, "own.fods"), String)
     @test count("<loext:persons>", t) == 1
-    @test occursin("<text:a xlink:href=\"https://example.org/whole\"", t)          # links untouched (D-023)
+    @test occursin("<text:a xlink:href=\"https://example.org/whole\"", t)          # links untouched
     rb = readods(writeods(joinpath(dir, "import.fods"), b))
     @test _threads(rb) == _threads(b) && _notes(rb) == _notes(b)
     tb = O_N.getThreadedComment(rb["Threads"], "B2")

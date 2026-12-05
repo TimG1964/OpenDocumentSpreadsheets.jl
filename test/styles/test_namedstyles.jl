@@ -1,6 +1,5 @@
-# Named cell styles (phase 4 step 8, D-045): getCellStyle, setCellStyle, addCellStyle.
-# XLSX.jl has no named styles; the expectations are LibreOffice's (experiment 018, F-039 to
-# F-041).
+# Named cell styles: getCellStyle, setCellStyle, addCellStyle.
+# XLSX.jl has no named styles; the expectations are LibreOffice's.
 
 using OpenDocumentSpreadsheets: ODSError, getCellStyle, getFont, getFill, getBorder, getAlignment, getFormat, getText, encode_style_name
 using Dates
@@ -9,7 +8,7 @@ import ZipArchives
 ntmp(name) = joinpath(mktempdir(), name)
 _part(path, name) = String(ZipArchives.zip_readentry(ZipArchives.ZipReader(read(path)), name))
 
-@testset "name encoding (F-040)" begin
+@testset "name encoding" begin
     for (d, n) in ("My Style" => "My_20_Style", "a&b" => "a_26_b", "1st" => "_31_st", "x_y" => "x_5f_y",
                    "a.b c" => "a.b_20_c", "Größe" => "Größe", "Heading 1" => "Heading_20_1", "Good" => "Good")
         @test encode_style_name(d) == n
@@ -26,7 +25,7 @@ end
         @test getCellStyle(s, "D20") == "Default"
         @test getCellStyle(s, 7, 1) == "My Style"
         @test getCellStyle(openods(joinpath(DATA, f)), "Sheet1.B2") == "a&b"
-        @test s["A8"] == Date(2023, 3, 15)        # a date under Good keeps its format (F-039)
+        @test s["A8"] == Date(2023, 3, 15)        # a date under Good keeps its format
     end
     @test getCellStyle(openods(joinpath(DATA, "lo-scenarios.ods"))[1], "A1") == "Default"
     @test_throws ODSError getCellStyle(openods(joinpath(DATA, "lo-named-styles.ods"))[1], "A1:B2")
@@ -39,7 +38,7 @@ end
     setFill(s, "A1:A2"; pattern = "solid", fgColor = "FF0000")
     setAlignment(s, "A1:A2"; horizontal = "center")
     # Heading 1 sets the size, and through Heading bold and an upright posture: those go,
-    # the fill, the alignment and the date format stay (F-039)
+    # the fill, the alignment and the date format stay
     n = setCellStyle(s, "A1", "Heading 1")
     @test n isa String && n != "Heading_20_1"
     @test getCellStyle(s, "A1") == "Heading 1"
@@ -110,7 +109,7 @@ end
     p = writeods(ntmp("a.ods"), f)
     check(openods(p)[1])
     sx = _part(p, "styles.xml"); cx = _part(p, "content.xml")
-    # the data style and the font face are in styles.xml (F-040), not in content.xml
+    # the data style and the font face are in styles.xml, not in content.xml
     @test occursin("<number:text> kg</number:text>", sx) && !occursin("<number:text> kg</number:text>", cx)
     @test occursin("<style:font-face style:name=\"Liberation Serif\"", sx) && occursin("xmlns:svg=", sx)
     @test occursin("style:display-name=\"a&amp;b\"", sx)
@@ -133,7 +132,7 @@ end
     @test getText(openods(p)[1], "C1") == ""
 end
 
-@testset "patching styles.xml (D-023)" begin
+@testset "patching styles.xml" begin
     src = joinpath(DATA, "lo-scenarios.ods")
     before = _part(src, "styles.xml")
     # no named styles: styles.xml is copied byte for byte

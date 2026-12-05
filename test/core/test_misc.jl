@@ -1,4 +1,4 @@
-# SheetCore: tables, colours, text widths, errors and limits. New tests (phase 0b).
+# SheetCore: tables, colours, text widths, errors and limits. New tests.
 
 using Dates
 import Tables
@@ -96,7 +96,7 @@ end
 end
 
 @testset "SheetCore is self-contained" begin
-    # it must not depend on anything ODS-specific (D-001)
+    # it must not depend on anything ODS-specific
     src = joinpath(pkgdir(OpenDocumentSpreadsheets), "src", "core")
     for f in readdir(src; join = true)
         endswith(f, ".jl") || continue

@@ -1,10 +1,10 @@
-# `addChartEx` and chart sheets (phase 8 step 7, D-085, D-086). Of XLSX.jl's seven chartex kinds,
-# LibreOffice has the histogram (F-080): the others are errors. A chart sheet is LibreOffice's import's
-# form of one: an ordinary sheet holding one chart anchored to the page (F-081).
+# `addChartEx` and chart sheets. Of XLSX.jl's seven chartex kinds,
+# LibreOffice has the histogram: the others are errors. A chart sheet is LibreOffice's import's
+# form of one: an ordinary sheet holding one chart anchored to the page.
 
 const CX_KINDS = (:waterfall, :funnel, :treemap, :sunburst, :histogram, :pareto, :boxWhisker)
 
-# LibreOffice's import's chart sheet: the frame's size (experiment 039 part B).
+# LibreOffice's import's chart sheet: the frame's size.
 const _CHARTSHEET_CM = (25.821, 16.856)
 
 """
@@ -41,9 +41,9 @@ function _check_cx_kind(kind::Symbol)
         throw(ODSError("LibreOffice has no $kind chart: addChartEx makes only histograms (`:histogram`)."))
 end
 
-# A histogram, as LibreOffice's own (F-080): a bar chart of class `loext:histogram`, its bins chosen by
+# A histogram, as LibreOffice's own: a bar chart of class `loext:histogram`, its bins chosen by
 # LibreOffice (`frequency-type` 0), no gap between its columns, and (added by `addSeries`) one series of
-# class `chart:histogram`. `addChart(…, :histogram)` makes it (D-092).
+# class `chart:histogram`. `addChart(…, :histogram)` makes it.
 function _make_histogram!(c::Chart)
     xf = c.package
     o = xf.chartobjs[c.name]
@@ -180,7 +180,7 @@ function _cx_series(c::ChartEx, i::Integer)
     1 <= i <= length(ss) || throw(ODSError("The chart has $(length(ss)) series; there is no series $i."))
     return doc, ss[i]
 end
-_no_pareto(pareto::Bool) = pareto && throw(ODSError("LibreOffice has no pareto charts: no series has a Pareto line (D-086)."))
+_no_pareto(pareto::Bool) = pareto && throw(ODSError("LibreOffice has no pareto charts: no series has a Pareto line."))
 
 """
     getChartSeriesCount(c::ChartEx) -> Int
@@ -243,7 +243,7 @@ function setSeriesBinning(c::ChartEx, i::Integer; intervalClosed = nothing, unde
                           binSize = nothing, binCount = nothing)
     for (k, v) in (("intervalClosed", intervalClosed), ("underflow", underflow), ("overflow", overflow))
         v === nothing || v === :inherit ||
-            throw(ODSError("LibreOffice's histogram bins have no `$k` (D-086): only a width or a count."))
+            throw(ODSError("LibreOffice's histogram bins have no `$k`: only a width or a count."))
     end
     binSize === nothing || binCount === nothing || throw(ODSError("`binSize` and `binCount` are alternatives; set only one."))
     o = _editable(c)
@@ -271,12 +271,12 @@ makeCombo(::ChartEx) = throw(ODSError("A histogram has one series and can't be a
 
 for (f, kind) in ((:setSeriesSubtotals, "waterfall"), (:setSeriesQuartileMethod, "box-and-whisker"),
                   (:setSeriesParentLabelLayout, "treemap"))
-    @eval $f(::ChartEx, ::Integer, ::Any) = throw(ODSError(string("LibreOffice has no ", $kind, " chart (D-086).")))
+    @eval $f(::ChartEx, ::Integer, ::Any) = throw(ODSError(string("LibreOffice has no ", $kind, " chart.")))
 end
 setSeriesAggregation(::ChartEx, ::Integer, ::Bool) =
-    throw(ODSError("LibreOffice's histogram has no category aggregation (D-086): it bins its values."))
+    throw(ODSError("LibreOffice's histogram has no category aggregation: it bins its values."))
 setSeriesLayoutFlag(::ChartEx, ::Integer, flag::Symbol, value) =
-    throw(ODSError("LibreOffice's histogram has no layout flag `:$flag` (D-086)."))
+    throw(ODSError("LibreOffice's histogram has no layout flag `:$flag`."))
 
 
 """

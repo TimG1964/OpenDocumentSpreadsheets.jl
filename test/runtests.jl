@@ -8,7 +8,7 @@ const DATA = joinpath(@__DIR__, "data")
 using Dates
 import Tables, ZipArchives, XML
 const SHIFT = joinpath(DATA, "shift")
-# LibreOffice as the oracle (Q-005). Skipped when it is not installed, as on CI.
+# LibreOffice as the oracle. Skipped when it is not installed, as on CI.
 const SOFFICE = get(ENV, "ODS_SOFFICE",
     Sys.iswindows() ? raw"C:\Program Files\LibreOffice\program\soffice.com" : something(Sys.which("soffice"), ""))
 
@@ -21,7 +21,7 @@ lo_profile_url(path) = "file://" * (startswith(path, "/") ? "" : "/") * replace(
 # notes) are checked only with the version the fixtures were made with (`data/lo-version.txt`) or
 # later: by major version, or by major and minor where a distribution's LibreOffice can share the
 # fixtures' major version and still lack a feature of its minor one (CI's 26.x: threaded comments,
-# the histogram; phase 9).
+# the histogram).
 _lo_vnum(s) = (m = match(r"LibreOffice\s+(\d+)\.(\d+)", s); m === nothing ? v"0" : VersionNumber(parse(Int, m.captures[1]), parse(Int, m.captures[2])))
 const _LO_VERSION = Dict{String,VersionNumber}()
 lo_version(soffice) = get!(() -> _lo_vnum(try read(`$soffice --version`, String) catch; "" end), _LO_VERSION, soffice)
@@ -116,7 +116,7 @@ _group("read", "read model") do
     @testfile "workbook" "model/test_workbook.jl"
     @testfile "tables" "model/test_tables.jl"
     @testfile "byte scanner" "model/test_sheetscan.jl"
-    @testfile "text pool (experiment 045)" "model/test_textpool.jl"
+    @testfile "text pool" "model/test_textpool.jl"
 end
 _group("formulas", "formulas") do
     @testfile "OpenFormula" "formula/test_openformula.jl"
@@ -177,7 +177,7 @@ _group("display", "REPL display") do
     @testfile "sizes, rows, formats, charts" "test_display.jl"
 end
 _group("speed", "speed paths") do
-    @testfile "lazy reading, parsing, writing" "test_phase3.jl"
+    @testfile "lazy reading, parsing, writing" "test_speed.jl"
 end
 _group("docs", "docs") do
     @testfile "examples, wording, pictures" "test_docs.jl"

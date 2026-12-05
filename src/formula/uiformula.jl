@@ -1,6 +1,6 @@
-# LibreOffice's function names in both directions, from its own opcode maps (experiment 010,
-# F-027): `data/odff-ui.tsv`, ODFF (stored) name → UI name. And the conversion from the UI
-# notation to OpenFormula for `setFormula` (D-025), the reverse of `render_ui_formula`.
+# LibreOffice's function names in both directions, from its own opcode maps:
+# `data/odff-ui.tsv`, ODFF (stored) name → UI name. And the conversion from the UI
+# notation to OpenFormula for `setFormula`, the reverse of `render_ui_formula`.
 
 const _ODFF_UI_FILE = joinpath(@__DIR__, "data", "odff-ui.tsv")
 include_dependency(_ODFF_UI_FILE)
@@ -34,7 +34,7 @@ function odff_function_name(name::AbstractString)
     return get(UI_TO_ODFF, uppercase(name), String(name))
 end
 
-# LET and LAMBDA parameters are stored with the prefix `_xlpm.` (F-025): `LET(x,1,x)` →
+# LET and LAMBDA parameters are stored with the prefix `_xlpm.`: `LET(x,1,x)` →
 # `COM.MICROSOFT.LET(_xlpm.x;1;_xlpm.x)`. `f` is OpenFormula with `;` separators.
 function _prefix_parameters(f::String)
     for fname in ("COM.MICROSOFT.LET(", "COM.MICROSOFT.LAMBDA(")
@@ -132,7 +132,7 @@ _is_name_char(c::Char) = isletter(c) || isdigit(c) || c == '_' || c == '.' || c 
 
 A formula in LibreOffice's UI notation (en-US separators), such as
 `"=SUM(A1:B2,'My sheet'.C3)"`, as stored OpenFormula: `"of:=SUM([.A1:.B2];['My sheet'.C3])"`.
-Function names get their ODFF names (experiment 010); `,` separates arguments and
+Function names get their ODFF names; `,` separates arguments and
 array columns, `;` array rows.
 """
 function ui_to_openformula(f::AbstractString)

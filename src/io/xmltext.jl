@@ -1,4 +1,4 @@
-# Text for XML: escaping, and numbers in attribute values (code review Phase 4, D-110).
+# Text for XML: escaping, and numbers in attribute values.
 #
 # Escaping: the package's one implementation.
 # `XML.unescape` reads values back. `XML.escape` (public) is not used for writing: it also
@@ -8,7 +8,7 @@
 # would turn into spaces).
 
 # Whether `s` holds none of the given ASCII bytes (most texts and names need no escaping:
-# they are then written at once, phase 3).
+# they are then written at once).
 @inline function _none_of(s::AbstractString, bytes)
     for b in codeunits(s)
         b in bytes && return false

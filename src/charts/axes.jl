@@ -1,5 +1,5 @@
-# A chart's axes (phase 8 step 4): XLSX.jl's axis getters on LibreOffice's `chart:axis` elements and
-# their styles (F-082). Axes are numbered as XLSX.jl's selectors name them: 1 primary x, 2 primary y,
+# A chart's axes: XLSX.jl's axis getters on LibreOffice's `chart:axis` elements and
+# their styles. Axes are numbered as XLSX.jl's selectors name them: 1 primary x, 2 primary y,
 # 3 secondary x, 4 secondary y, 5 z.
 
 const _AXIDS = Dict("primary-x" => 1, "primary-y" => 2, "secondary-x" => 3, "secondary-y" => 4, "primary-z" => 5)

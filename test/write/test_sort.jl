@@ -1,6 +1,6 @@
-# Sorting (phase 6 step 9, D-079): `setAutoFilter(...; sort)` as LibreOffice's Data ▸ Sort sorts
-# (F-064, F-072). Fixtures: experiment 037 (test/data/sort: LibreOffice's save of the data before it
-# sorted, the cases, and the rows its sort gave for each).
+# Sorting: `setAutoFilter(...; sort)` as LibreOffice's Data ▸ Sort sorts.
+# Fixtures: test/data/sort (LibreOffice's save of the data before it sorted, the cases, and the
+# rows its sort gave for each).
 using Dates
 const O_S = OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: ODSError, setAutoFilter, getAutoFilter, deleteAutoFilter, isRowHidden, getFormula
@@ -8,7 +8,7 @@ const SD = joinpath(@__DIR__, "..", "data", "sort")
 _sx(s) = (i = findfirst("<table:database-ranges", s); i === nothing ? "" : s[first(i):last(findnext("</table:database-ranges>", s, last(i)))])
 _spath(xf, ext = "ods") = writeods(joinpath(mktempdir(), "s." * ext), xf)
 
-# A row as experiment 037's ModuleA.bas writes it: columns A..F as LibreOffice's getFormula shows them.
+# A row as the fixture's macro wrote it: columns A..F as LibreOffice's getFormula shows them.
 function _srow(ws, r)
     parts = String[]
     for c in 1:6
@@ -57,7 +57,7 @@ _skeys(k) = [parse(Int, split(x, ':')[1]) => (split(x, ':')[2] == "asc" ? :ascen
         end
         @test (name => _snorm.(ours)) == (name => _snorm.(lo))
     end
-    # the patched file, read again: LibreOffice's sort of the carry sheet (experiment 037 part C)
+    # the patched file, read again: LibreOffice's sort of the carry sheet
     r = readods(_spath(xf))
     ws = r["carry"]
     @test [getdata(ws, i, 1) for i in 2:7] == ["L3", "L5", "L2", "L7", "L4", "L6"]
@@ -158,7 +158,7 @@ end
     @test sort([(i.from, i.to) for i in O_S.getImages(r["carry"])]) == exp
     @test O_S.getComment(r["carry"], "D4").text == "note on D2" && O_S.getHyperlink(r["carry"], "D3").url == "https://example.org/"
     @test [getdata(r["carry"], i, 1) for i in 2:7] == ["Label", "L3", "L2", "L7", "L4", "L6"]
-    # sheets the sort didn't touch are written as they were (D-023)
+    # sheets the sort didn't touch are written as they were
     src = joinpath(SD, "lo-sort-presort.ods")
     a = openods(src; mode = "rw")
     setAutoFilter(a["carry"], "A1:D7"; sort = "Key")

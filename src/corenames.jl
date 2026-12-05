@@ -1,4 +1,4 @@
-# The shared core's public names, bound here as constants under the same names (D-091). They are
+# The shared core's public names, bound here as constants under the same names. They are
 # the same objects (`OpenDocumentSpreadsheets.CellRef === SheetCore.CellRef`), and the methods this
 # package defines extend the core's functions as before. Binding them here gives them this package's
 # own documentation: the docstrings below, and those of the methods defined in this package
@@ -71,7 +71,7 @@ table. `gettable(itr)` reads all its rows into a [`DataTable`](@ref).
 """
 const TableRowIterator = SheetCore.TableRowIterator
 
-# Sheet-qualified references are always in LibreOffice's notation (D-015): they print as
+# Sheet-qualified references are always in LibreOffice's notation: they print as
 # `Sheet1.A1`, and parse that form as well as `Sheet1!A1`.
 """
     SheetCellRef(ref::AbstractString)

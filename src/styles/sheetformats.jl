@@ -1,5 +1,5 @@
 # A sheet's formats (styles/formats.jl), read on first use, and the edits formatting makes
-# to them: restyling blocks of cells (empty ones too, D-033), and setting the attributes of
+# to them: restyling blocks of cells (empty ones too), and setting the attributes of
 # columns and rows. The public setters (font, fill, widths, …) are built on these.
 
 """
@@ -37,7 +37,7 @@ function _fmt_cell(f::SheetFormats, row::Integer, col::Integer)
 end
 
 # The style a cell shows when it has none of its own: its row's default, else its column's
-# (only within the cells its row writes, F-035), else Default (F-009).
+# (only within the cells its row writes), else Default.
 _inherited_style(f::SheetFormats, row::Integer, col::Integer) = _inherited_style(f, _fmt_at(f.rows, row), col)
 function _inherited_style(f::SheetFormats, r::Union{Nothing,RowFormat}, col::Integer)
     r === nothing && return Int32(0)
@@ -65,7 +65,7 @@ end
 
 # For a value or formula written where the store holds nothing: the cell's effective style,
 # and from its formats whether it is covered and its spans. The formats of a sheet read
-# from a file are read for it, so a formatted empty cell keeps its style (D-038).
+# from a file are read for it, so a formatted empty cell keeps its style.
 function _empty_cell_base(ws::Worksheet, row::Int, col::Int)
     f = ws.entry === nothing ? ws.formats : sheet_formats(ws)
     f === nothing && return (Int32(0), 0x00, Int32(1), Int32(1))
@@ -176,7 +176,7 @@ function _row_bounds!(bps::Vector{Int}, rows::Vector{RowData}, a::Int, b::Int)
     return bps
 end
 # Adds to `bps` every row of the repeated rows in a:b that hold a merge's anchor: each is written
-# alone, as a repeated row's merge is its first row's only (F-092).
+# alone, as a repeated row's merge is its first row's only.
 function _anchor_bounds!(bps::Vector{Int}, rows::Vector{RowData}, a::Int, b::Int)
     i = _first_row_index(rows, a)
     while i <= length(rows) && rows[i].row <= b

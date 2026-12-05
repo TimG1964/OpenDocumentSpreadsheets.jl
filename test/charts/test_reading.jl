@@ -1,5 +1,5 @@
-# Reading charts: discovery and data (phase 8 step 3, D-085), against LibreOffice's API reading the same
-# files (experiment 039's oracle, test/data/charts/lo-charts-oracle.zip). Uses `_ch`, `_chart_oracle`,
+# Reading charts: discovery and data, against LibreOffice's API reading the same
+# files (test/data/charts/lo-charts-oracle.zip). Uses `_ch`, `_chart_oracle`,
 # `_CHART_OPS` and `_lo_chart_ops` from write/test_chartobjects.jl.
 using OpenDocumentSpreadsheets.Charts
 const OC = OpenDocumentSpreadsheets.Charts
@@ -185,7 +185,7 @@ end
         if op == "copy_data"
             cs = getCharts(xf["Data_2"])
             @test length(cs) == 8 && all(c -> startswith(c.name, "Object "), cs)
-            @test getChartSeries(cs[1])[1].values.ref == "Data.B2:B7"         # a copy points at its source (F-083)
+            @test getChartSeries(cs[1])[1].values.ref == "Data.B2:B7"         # a copy points at its source
         end
     end
 end
@@ -199,7 +199,7 @@ end
     deleteRows(xf["Data"], 46)                       # the anchor row of a resizing chart: it stays in K46
     c = getChart(xf, "opt_anchor_cell")
     @test (c.from, c.to) == ("K46", "N56")
-    deleteRows(xf["Data"], 40:60)                    # now all its cells: it goes (F-083)
+    deleteRows(xf["Data"], 40:60)                    # now all its cells: it goes
     @test !any(c -> c.name == "opt_anchor_cell", getCharts(xf))
     @test isempty(getCharts(newods()))
 end

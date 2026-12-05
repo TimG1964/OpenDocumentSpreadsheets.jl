@@ -1,17 +1,16 @@
-# Named cell styles (phase 4 step 8, D-045): `getCellStyle`, `setCellStyle`, `addCellStyle`.
+# Named cell styles: `getCellStyle`, `setCellStyle`, `addCellStyle`.
 #
 # ODF's named ("common") cell styles live in styles.xml's `office:styles`, with a
-# `style:name` encoded from the name shown to users (`style:display-name`, F-040). Cells refer
+# `style:name` encoded from the name shown to users (`style:display-name`). Cells refer
 # to them directly, or through an automatic style whose parent they are (direct formatting
-# over the named style, D-035). XLSX.jl has no counterpart; the semantics are LibreOffice's
-# (experiment 018).
+# over the named style). XLSX.jl has no counterpart; the semantics are LibreOffice's.
 
 #
 # Names
 #
 
 # Whether a character may start (`start`) or continue an XML NCName, as far as LibreOffice's
-# style name encoding needs (letters, digits, '.', '-'; F-040).
+# style name encoding needs (letters, digits, '.', '-').
 _ncname_char(c::Char, start::Bool) =
     isletter(c) || (!start && (('0' <= c <= '9') || c == '.' || c == '-' || (c > '\x7f' && isnumeric(c))))
 
@@ -48,8 +47,8 @@ function _display_name(st::StyleIndex, name::AbstractString)
 end
 
 #
-# LibreOffice's built-in cell styles (F-041), as LibreOffice 26.8.3 writes them in every
-# document's styles.xml (experiment 018, out/lo/blank.styles.xml). They are added to a
+# LibreOffice's built-in cell styles, as LibreOffice 26.8.3 writes them in every
+# document's styles.xml (out/lo/blank.styles.xml). They are added to a
 # document, with their parents, the first time `setCellStyle` or `addCellStyle(…; parent)`
 # names one it doesn't define.
 #
@@ -137,7 +136,7 @@ end
 
 #
 # The XML of added named styles: in styles.xml's office:styles, with the data styles they use
-# and the font faces they name (F-040)
+# and the font faces they name
 #
 
 has_named_styles(st::StyleIndex) = (sh = st.sheet[1]; sh !== nothing && !isempty(sh.added_named))
@@ -207,7 +206,7 @@ function getCellStyle(x::Union{Worksheet,ODSFile}, ref...)
     return _display_name(st, name)
 end
 
-# The Calc item an ODF attribute belongs to: applying a style clears whole items (F-039).
+# The Calc item an ODF attribute belongs to: applying a style clears whole items.
 const _FONT_NAME_RE = r"^(?:style:font-name|fo:font-family|style:font-family|style:font-family-generic|style:font-pitch|style:font-charset)(-asian|-complex)?$"
 function _item_of(k::AbstractString)
     (startswith(k, "fo:border") || startswith(k, "style:border-line-width")) && return "border"
@@ -221,8 +220,8 @@ function _item_of(k::AbstractString)
     return String(k)
 end
 
-# A memoised map from a cell's style to the one it gets when named style `nid` is applied
-# (F-039): a named style (or Default) gives way to it; an automatic style keeps the direct
+# A memoised map from a cell's style to the one it gets when named style `nid` is applied:
+# a named style (or Default) gives way to it; an automatic style keeps the direct
 # properties the named style's chain doesn't set, and its number format unless the chain
 # sets one.
 function _apply_named_map(st::StyleIndex, nid::Int32)

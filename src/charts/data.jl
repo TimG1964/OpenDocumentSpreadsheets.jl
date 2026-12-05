@@ -1,8 +1,8 @@
-# A chart's series, groups, data and title (phase 8 step 3). Values are read from the cells now, since
-# LibreOffice draws a chart from its cells (F-079); the object's local table is its cache for other
+# A chart's series, groups, data and title. Values are read from the cells now, since
+# LibreOffice draws a chart from its cells; the object's local table is its cache for other
 # programs.
 
-# XLSX.jl's group tags for LibreOffice's classes (F-080); a 3-D chart's are XLSX.jl's 3-D tags.
+# XLSX.jl's group tags for LibreOffice's classes; a 3-D chart's are XLSX.jl's 3-D tags.
 const _TAGS = Dict("chart:bar" => :barChart, "chart:line" => :lineChart, "chart:area" => :areaChart,
     "chart:circle" => :pieChart, "chart:ring" => :doughnutChart, "chart:scatter" => :scatterChart,
     "chart:bubble" => :bubbleChart, "chart:radar" => :radarChart, "chart:filled-radar" => :radarChart,
@@ -231,7 +231,7 @@ function _chart_ref(xf::ODSFile, addr::Union{Nothing,AbstractString})
 end
 _chart_range_text(addr) = (r = _chart_range(addr); r === nothing ? nothing : string(r))
 
-# A series name given as text: `loext:label-string="&quot;Literal name&quot;"` (F-081).
+# A series name given as text: `loext:label-string="&quot;Literal name&quot;"`.
 _literal(s::AbstractString) = length(s) >= 2 && startswith(s, '"') && endswith(s, '"') ? replace(s[2:prevind(s, end)], "\"\"" => "\"") : s
 
 function _categories_addr(doc::_ChartDoc)
@@ -259,7 +259,7 @@ function _series_addrs(doc::_ChartDoc)
             isempty(domains) ? (domains = lastdom) : (lastdom = domains)
         end
         vals = _get(s, "chart:values-cell-range-address")
-        cat, v, sz = tag === :bubbleChart ? (get(domains, 2, nothing), get(domains, 1, nothing), vals) :   # (F-083)
+        cat, v, sz = tag === :bubbleChart ? (get(domains, 2, nothing), get(domains, 1, nothing), vals) :
                      tag === :scatterChart ? (get(domains, 1, cats), vals, nothing) : (cats, vals, nothing)
         push!(out, (node = s, tag = tag, categories = cat, values = v, sizes = sz,
                     label = _get(s, "chart:label-cell-address"), literal = _get(s, "loext:label-string")))

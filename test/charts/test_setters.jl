@@ -1,5 +1,5 @@
-# Formatting setters and LibreOffice's own options (phase 8 step 6, D-085, D-086): each setter read back by
-# its getter, the refusals, theme colours as LibreOffice's import resolves them (experiment 039 part B2),
+# Formatting setters and LibreOffice's own options: each setter read back by
+# its getter, the refusals, theme colours as LibreOffice's import resolves them,
 # and LibreOffice keeping what is written (a round trip through LibreOffice, read with the getters).
 # Uses `_ch`, `OC` and `_chart_data_sheet` from the files before.
 
@@ -107,7 +107,7 @@ const _SETTER_PROBES = [
 end
 
 @testset "theme colours as LibreOffice resolves them" begin
-    # experiment 039 part B2: LibreOffice's import of XLSX.jl's SchemeColors against the xlsx theme
+    # LibreOffice's import of XLSX.jl's SchemeColors against the xlsx theme
     for (hex, tr, want) in [("#4472c4", [:lumMod => 75.0], "#2f5597"), ("#4472c4", [:lumMod => 60.0, :lumOff => 40.0], "#8faadc"),
                             ("#4472c4", [:tint => 40.0], "#cfd5e9"), ("#ed7d31", [:tint => 75.0], "#f1aa8f"),
                             ("#4472c4", [:shade => 50.0], "#325490"), ("#ed7d31", [:shade => 75.0], "#d16e2b"),
@@ -128,7 +128,7 @@ end
     @test_throws OpenDocumentSpreadsheets.ODSError OC.setChartTitleTextProp(c, :fill, OC.SchemeColor(:accent1; alpha = 50))
 end
 
-@testset "setters' refusals (D-084, D-086)" begin
+@testset "setters' refusals" begin
     E = OpenDocumentSpreadsheets.ODSError
     xf, c = _setters_chart()
     @test_throws E OC.setSeriesLineCompound(c, 1, :dbl)
@@ -146,7 +146,10 @@ end
     @test_throws E OC.setSeriesFill(c, 1, :none)                    # a line series' one colour
     @test_throws E OC.setSeriesFill(c, 1, "FF0000"; gradient = "00FF00")
     @test_throws E OC.setSeriesExplosion(c, 1, 10)                  # not a pie
-    @test_throws E OC.setMarkerSize(c, 1, 100)
+    @test_throws E OC.setMarkerSize(c, 1, 0.4)                      # whole points, from 1
+    @test_throws E OC.setMarkerSize(c, 1, OC._MAX_CHART_PT + 1)
+    @test_throws E OC.setSeriesLineWidth(c, 1, OC._MAX_CHART_PT + 1)
+    @test_throws E OC.setSeriesLineWidth(c, 1, -1)
     @test_throws E OC.setSeriesLineDash(c, 1, :wiggly)
     @test_throws E OC.setLegendPos(c, :tr; expansion = :wide)
     xf2, ws2 = _chart_data_sheet()
@@ -161,7 +164,7 @@ end
     @test_throws E OC.setChartTitleText(first(getCharts(flat)), "x")
 end
 
-@testset "LibreOffice's own options (D-076)" begin
+@testset "LibreOffice's own options" begin
     xf, ws = _chart_data_sheet()
     s = OC.addChart(ws, :stockVolumeOHLC; anchor = "H2:O18")
     for col in ("E", "B", "D", "C", "B"); OC.addSeries(s, "$(col)2:$(col)7"; categories = "A2:A7"); end
@@ -169,7 +172,7 @@ end
     text = OC._object_text(OC._frame(s))
     @test occursin("chart:japanese-candle-stick=\"true\"", text) && occursin("chart:name=\"secondary-y\"", text)
     @test occursin(r"<chart:series [^>]*chart:class=\"chart:bar\"", text)
-    # (an element without children is written `<x/>` once edited as a tree: XML.jl's writer, D-102)
+    # (an element without children is written `<x/>` once edited as a tree: XML.jl's writer)
     @test occursin(r"(?:</chart:series>|<chart:series [^>]*/>)<chart:stock-gain-marker [^>]*/><chart:stock-loss-marker [^>]*/><chart:stock-range-line [^>]*/><chart:wall"s, text)
     @test OC.getChartTypes(s) == [:barChart, :stockChart]
     w = OC.addChart(ws, :line; anchor = "H20:O36", data = "A1:D7", seriesIn = :rows, interpolation = :stepStart,
@@ -256,7 +259,7 @@ end
     end
 end
 
-@testset "a flat file's own charts, changed and deleted (phase 8 step 9)" begin
+@testset "a flat file's own charts, changed and deleted" begin
     xf = openods(_ch("lo-charts-flat-cf.fods"); mode = "rw")
     cs = getCharts(xf)
     n = length(cs)
@@ -287,7 +290,7 @@ end
     end
 end
 
-@testset "setter fixes (code review, Phase 1 item 9)" begin
+@testset "setter fixes" begin
     E = OpenDocumentSpreadsheets.ODSError
     xf, ws = _chart_data_sheet()
     sc = OC.addChart(ws, :scatter; anchor = "H2:O18")
@@ -334,7 +337,7 @@ end
     @test_throws E OC.setLegendEntryDeleted(c, [1], :yes)                    # showed the entries
 end
 
-@testset "the missing halves (API consistency R4)" begin
+@testset "the missing halves" begin
     E = OpenDocumentSpreadsheets.ODSError
     xf, ws = _chart_data_sheet()
     pie = OC.addChart(ws, :pie; anchor = "H2:O18")
@@ -347,7 +350,7 @@ end
     OC.setAxisLabelArrangement(ln, :x; stagger = :even, overlap = true, breakText = false)
     @test OC.getAxisLogBase(ln, :y) === nothing
     OC.setAxisLogBase(ln, :y, 10)
-    @test_throws E OC.setAxisLogBase(ln, :y, 2)                  # ODF stores base 10 only (D-084)
+    @test_throws E OC.setAxisLogBase(ln, :y, 2)                  # ODF stores base 10 only
     @test_throws E OC.setAxisLogBase(ln, :x, 10)                 # a category axis
     OC.setLabelFlag(ln, 1, :value, true)
     @test !OC.getLabelDeleted(ln, 1, 2)
@@ -371,7 +374,7 @@ end
     end
 end
 
-@testset "axis formats of several sections (D-114)" begin
+@testset "axis formats of several sections" begin
     xf, ws = _chart_data_sheet()
     c = OC.addChart(ws, :bar; anchor = "H2:O18")
     OC.addSeries(c, "B2:B7"; categories = "A2:A7")
@@ -384,7 +387,7 @@ end
     end
 end
 
-@testset "the setters no other test calls (code review Phase 6)" begin
+@testset "the setters no other test calls" begin
     xf, ws = _chart_data_sheet()
     b = OC.addChart(ws, :column; anchor = "H2:O18", title = "T")
     OC.addSeries(b, "B2:B7"; categories = "A2:A7", name_ref = "B1"); OC.addSeries(b, "C2:C7"; name_ref = "C1")
@@ -422,5 +425,32 @@ end
         lo = getCharts(readods(joinpath(dir, "lo", "more.ods")))
         @test length(lo) == 2
         check(lo[1], lo[2])
+    end
+end
+
+@testset "LibreOffice's ranges: line widths, marker sizes, gap widths" begin
+    E = OpenDocumentSpreadsheets.ODSError
+    xf, c = _setters_chart()
+    OC.setSeriesLineWidth(c, 1, 2000)                             # past DrawingML's 1584 pt
+    OC.setMarkerSize(c, 2, 100)                                   # past DrawingML's 72 pt
+    OC.setMarkerSize(c, 1, 1)
+    b = OC.addChart(xf["Data"], :column; anchor = "H40:O56"); OC.addSeries(b, "B2:B7")
+    g = OC.getChartGroups(b)[1]
+    OC.setGroupGapWidth(b, g, 600)                                # LibreOffice draws 0 to 600 %
+    @test_throws E OC.setGroupGapWidth(b, g, 601)
+    @test_throws E OC.setGroupGapWidth(b, g, -1)
+    # widths are kept in cm to 1/100 mm, so 2000 pt reads back as 2000.01
+    probe(c, b) = (round(OC.getSeriesLine(c, 1).value.width; digits = 1), OC.getSeriesMarker(c, 2).size,
+                   OC.getSeriesMarker(c, 1).size, OC.getGroupGapWidth(b, OC.getChartGroups(b)[1]))
+    @test probe(c, b) == (2000.0, 100, 1, 600)
+    if lo_ok(LO_FIXTURE_MAJOR; what = "the chart ranges oracle")
+        mktempdir() do dir
+            p = joinpath(dir, "r.ods")
+            OpenDocumentSpreadsheets.writeods(p, xf)
+            lo_convert(p, "ods"; outdir = joinpath(dir, "lo"), profile = lo_profile_url(joinpath(dir, "profile")))
+            back = getCharts(readods(joinpath(dir, "lo", "r.ods")))       # in the order they were added
+            @test length(back) == 2
+            @test probe(back[1], back[2]) == probe(c, b)
+        end
     end
 end

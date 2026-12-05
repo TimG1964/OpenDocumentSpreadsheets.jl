@@ -1,5 +1,5 @@
-# Sheet operations (phase 5 step 4; D-053, D-054): renamesheet!, deletesheet!, copysheet!,
-# movesheet!, against LibreOffice's results (experiment 022, test/data/shift/lo-sheetops-*), on the
+# Sheet operations: renamesheet!, deletesheet!, copysheet!,
+# movesheet!, against LibreOffice's results (test/data/shift/lo-sheetops-*), on the
 # model, in saved files, and through LibreOffice. Uses test/oracle_refs.jl's `load_oracle`,
 # `cf_meaning` and write/test_lines.jl's `saved_refs`.
 
@@ -36,7 +36,7 @@ end
 const SHEETOP_ORDERS = Dict(String(split(l, '\t')[1]) => split(split(l, '\t')[3], ',')
                             for l in eachline(joinpath(SHIFT, "lo-sheetops-ops.tsv")) if count('\t', l) >= 2)
 
-@testset "sheet operations: the model and saved files (experiment 022)" begin
+@testset "sheet operations: the model and saved files" begin
     dir = mktempdir()
     fails = String[]
     n = 0
@@ -95,7 +95,7 @@ end
 
 @testset "sheet operations: names, settings and errors" begin
     xf = openods(joinpath(SHIFT, "lo-shift-before.fods"); mode = "rw")
-    # the sheets' entries in the settings follow (F-047)
+    # the sheets' entries in the settings follow
     renamesheet!(xf["Data"], "D 1")
     deletesheet!(xf, "Z")
     copysheet!(xf["Other"])
@@ -105,7 +105,7 @@ end
     @test occursin("config:name=\"D 1\"><config:config-item config:name=\"CodeName\" config:type=\"string\">Sheet1<", s)
     @test !occursin("config:name=\"Data\"", s) && !occursin("config:name=\"Z\">", s)
     @test occursin("config:name=\"Other (copy)\"><config:config-item config:name=\"CodeName\" config:type=\"string\">Other (copy)<", s)
-    # the copy's own local names: the source's, and the global names its formulas use (F-047)
+    # the copy's own local names: the source's, and the global names its formulas use
     ln = Dict(dn.name => dn for dn in OpenDocumentSpreadsheets._local_names(copysheet!(xf["D 1"], "D 2")))
     @test ln["LocalN"].range == "\$'D 2'.\$C\$5" && ln["NR"].range == "\$'D 2'.\$A\$5:.\$A\$8" && ln["NRel"].base == "\$'D 2'.\$J\$1"
     @test getFormula(xf["D 2"], "J28") == "='D 2'.A5+N(\"f28\")"      # a relative sheet name: the copy
@@ -210,7 +210,7 @@ end
     end
 end
 
-# An error part-way through a structural edit (Phase 2 of the code review): injected by a more
+# An error part-way through a structural edit: injected by a more
 # specific method of a step late in the edit, which throws while `_FAIL` is set and otherwise
 # calls the package's own.
 const _FAIL = Ref(false)
@@ -286,7 +286,7 @@ end
     writeods(IOBuffer(), xf)
 end
 
-@testset "settings and page styles read as trees (D-101)" begin
+@testset "settings and page styles read as trees" begin
     O = OpenDocumentSpreadsheets
     # LibreOffice writes `'` in a name as &apos; (scratchpad set/n.ods): the entry was not found by its text
     s = """<office:settings><config:config-item-set config:name="ooo:view-settings"><config:config-item-map-indexed config:name="Views">""" *

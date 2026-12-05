@@ -1,4 +1,4 @@
-# Namespace prefixes other than the usual ones (D-067; experiment 029, F-057). The fixtures
+# Namespace prefixes other than the usual ones. The fixtures
 # are LibreOffice's lo-tables and lo-values with only their prefixes changed, and
 # lo-verdict.tsv is what LibreOffice made of each: the same sheets and values as the
 # original, or not a spreadsheet at all.
@@ -88,12 +88,12 @@ end
     @test_throws ArgumentError _ns_rewrite("""<r xmlns:t="$T"><t:a b="1></r>""")
 end
 
-@testset "LibreOffice's variants (experiment 029)" begin
+@testset "LibreOffice's variants" begin
     @test Set(keys(NS_VERDICT)) == Set(f for f in readdir(NSDIR) if !endswith(f, ".tsv"))   # a verdict for every variant
     for (f, verdict) in sort!(collect(NS_VERDICT))
         path = joinpath(NSDIR, f)
         if verdict == "not a spreadsheet"
-            # LibreOffice's type detection keys on `office:mimetype` as written (F-057)
+            # LibreOffice's type detection keys on `office:mimetype` as written
             @test_throws ODSError readods(path)
             @test occursin("office:mimetype is nothing", sprint(showerror, try readods(path) catch e; e end))
             continue

@@ -1,4 +1,4 @@
-# Font, fill, border and alignment (phase 4): XLSX.jl's setters and getters, on ODF cell
+# Font, fill, border and alignment: XLSX.jl's setters and getters, on ODF cell
 # styles.
 #
 # The API follows XLSX.jl 0.13.4 (src/cellformats/font.jl, fill.jl, border.jl,
@@ -6,8 +6,8 @@
 # src/cellformat-helpers.jl), MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares
 # and other contributors. The implementation is OpenDocumentSpreadsheets's own: each setter is a transform
 # of a cell style (`CellStyle` → `CellStyle`), applied once per distinct style in the target
-# (`apply_format!`); ODF's form of each keyword is LibreOffice's (F-032, D-036). Getters
-# return XLSX.jl's shapes (D-032), from the properties the cell's style resolves to.
+# (`apply_format!`); ODF's form of each keyword is LibreOffice's. Getters
+# return XLSX.jl's shapes, from the properties the cell's style resolves to.
 
 #
 # Resolved properties: the style's own over its parents' over the document's defaults
@@ -168,10 +168,10 @@ function _font_transform(st::StyleIndex, caller::Symbol; bold::Union{Nothing,Boo
                          vertAlign::Union{Nothing,AbstractString} = nothing, kw...)
     _check_keywords(caller, kw)
     _check_choice("value for under", under, ("none", "single", "double"))
-    size === nothing || 1 <= size <= 10000 || throw(ODSError("Invalid size value: $size. Must be between 1 and 10000."))   # LibreOffice's range (F-102)
+    size === nothing || 1 <= size <= 10000 || throw(ODSError("Invalid size value: $size. Must be between 1 and 10000."))   # LibreOffice's range
     _check_choice("vertAlign", vertAlign, ("superscript", "subscript", "baseline"))
     vertAlign in ("superscript", "subscript") &&
-        throw(ODSError("`vertAlign=\"$vertAlign\"` can't be set: an ODF cell style has no superscript or subscript (D-036)."))
+        throw(ODSError("`vertAlign=\"$vertAlign\"` can't be set: an ODF cell style has no superscript or subscript."))
     ch = _Changes()
     bold === nothing || _font_prop!(ch, "fo:font-weight", bold ? "bold" : "normal")
     italic === nothing || _font_prop!(ch, "fo:font-style", italic ? "italic" : "normal")
@@ -208,7 +208,7 @@ end
 const _FONT_MAPPED = Set(["fo:font-weight", "fo:font-style", "fo:font-size", "style:font-name", "fo:font-family", "fo:color",
                           _UNDER_KEYS..., _STRIKE_KEYS..., (t for v in values(_FONT_TWINS) for t in v)...])
 
-# LibreOffice's defaults when the document's default style says nothing (F-033).
+# LibreOffice's defaults when the document's default style says nothing.
 const _LO_FONT = "Liberation Sans"
 const _LO_SIZE = "10"
 
@@ -265,7 +265,7 @@ const VALID_FILL_PATTERNS = (
     "gray125", "gray0625")
 
 # The weight (of 255) LibreOffice gives the foreground colour of a pattern it blends into
-# one colour (experiment 013).
+# one colour.
 const _PATTERN_WEIGHT = Dict(
     "mediumGray" => 127, "darkHorizontal" => 127, "darkVertical" => 127, "darkDown" => 127, "darkUp" => 127, "darkGrid" => 127,
     "darkGray" => 191, "darkTrellis" => 191,
@@ -298,7 +298,7 @@ function _fill_transform(st::StyleIndex, caller::Symbol; pattern::Union{Nothing,
             fg === nothing || cur === nothing ? nothing : fg          # a new colour for the fill there is
         elseif pattern == "solid"
             something(fg, cur, "#000000")
-        else                                                           # blended, as LibreOffice does (D-036)
+        else                                                           # blended, as LibreOffice does
             _blend(something(fg, cur, "#000000"), something(bg, "#ffffff"), _PATTERN_WEIGHT[pattern])
         end
         new === nothing && return cs
@@ -321,7 +321,7 @@ end
 function _get_fill(ws::Worksheet, r::Int, c::Int)
     st = get_odsfile(ws).styles
     id = effective_style(ws, r, c)
-    cell, _, _ = resolved_props(st, id; defaults = false)   # what the cell's styles set (D-032)
+    cell, _, _ = resolved_props(st, id; defaults = false)   # what the cell's styles set
     own, _, _ = resolved_props(st, id; defaults = false)
     rgb = SheetCore.parse_odf_color(get(cell, "fo:background-color", "transparent"))
     pf = rgb === nothing ? Dict("patternType" => "none") : Dict("patternType" => "solid", "fgrgb" => rgb)
@@ -338,7 +338,7 @@ const VALID_BORDER_STYLES = (
     "mediumDashed", "dashDot", "mediumDashDot", "dashDotDot", "mediumDashDotDot", "slantDashDot")
 const VALID_DIAGONAL_DIRECTIONS = ("up", "down", "both")
 
-# XLSX.jl's border styles as LibreOffice's xlsx import writes them (F-032).
+# XLSX.jl's border styles as LibreOffice's xlsx import writes them.
 const _BORDER_ODF = Dict(
     "thin" => ("0.74pt", "solid"), "medium" => ("1.76pt", "solid"), "thick" => ("2.49pt", "solid"),
     "hair" => ("0.06pt", "solid"), "dotted" => ("0.74pt", "dotted"), "dashed" => ("0.74pt", "fine-dashed"),
@@ -504,7 +504,10 @@ end
 
 const VALID_HORIZONTAL_ALIGNMENTS = ("left", "center", "right", "fill", "justify", "centerContinuous", "distributed")
 const VALID_VERTICAL_ALIGNMENTS = ("top", "center", "bottom", "justify", "distributed")
-const _INDENT_CM = 0.286          # per level (F-032)
+const _INDENT_CM = 0.286          # per level
+# LibreOffice keeps an indent below 32.767 cm (a 16-bit count of 1/100 mm; past it the indent
+# wraps round or is refused): 114 levels
+const _MAX_INDENT = floor(Int, 32.766 / _INDENT_CM)
 
 function _alignment_transform(st::StyleIndex, caller::Symbol; horizontal::Union{Nothing,AbstractString} = nothing,
                               vertical::Union{Nothing,AbstractString} = nothing, wrapText::Union{Nothing,Bool} = nothing,
@@ -513,9 +516,8 @@ function _alignment_transform(st::StyleIndex, caller::Symbol; horizontal::Union{
     _check_keywords(caller, kw)
     _check_choice("horizontal alignment", horizontal, VALID_HORIZONTAL_ALIGNMENTS)
     _check_choice("vertical alignment", vertical, VALID_VERTICAL_ALIGNMENTS)
-    indent === nothing || indent >= 0 || throw(ODSError("Invalid indent value: $indent. Must be a positive integer."))
-    rotation === nothing || rotation in -90:90 ||
-        throw(ODSError("Invalid rotation value: $rotation. Must be an integer between -90 and 90."))
+    indent === nothing || 0 <= indent <= _MAX_INDENT ||
+        throw(ODSError("Invalid indent value: $indent. Must be from 0 to $_MAX_INDENT."))
     cell = _Changes(); para = _Changes()
     if horizontal !== nothing
         push!(cell, "style:text-align-source" => "fix", "style:repeat-content" => (horizontal == "fill" ? "true" : nothing))
@@ -528,6 +530,7 @@ function _alignment_transform(st::StyleIndex, caller::Symbol; horizontal::Union{
     wrapText === nothing || push!(cell, "fo:wrap-option" => (wrapText ? "wrap" : "no-wrap"))
     shrink === nothing || push!(cell, "style:shrink-to-fit" => string(shrink))
     indent === nothing || push!(para, "fo:margin-left" => _fmt_num(indent * _INDENT_CM) * "cm")
+    # any angle: LibreOffice keeps it as 0 to 359, as written here
     rotation === nothing || push!(cell, "style:rotation-angle" => string(mod(rotation, 360)))
     isempty(cell) && isempty(para) && return identity
     return cs -> with_para(with_cell(cs, setprops(cs.cell, cell...)), setprops(cs.para, para...))
@@ -678,7 +681,8 @@ setBorder
 Set cell alignment (address forms as [`setFont`](@ref)): `horizontal` (`"left"`, `"center"`,
 `"right"`, `"fill"`, `"justify"`, `"centerContinuous"`, `"distributed"`), `vertical`
 (`"top"`, `"center"`, `"bottom"`, `"justify"`, `"distributed"`), `wrapText`, `shrink`,
-`indent` (levels of 0.286 cm) and `rotation` (−90 to 90 degrees).
+`indent` (levels of 0.286 cm, at most 114) and `rotation` (any whole number of degrees,
+anticlockwise, kept as 0 to 359; [`getAlignment`](@ref) reports −179 to 180).
 
 ```julia
 setAlignment(sh, "A1:B1"; horizontal = "center", wrapText = true)

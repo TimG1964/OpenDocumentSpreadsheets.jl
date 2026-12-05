@@ -1,11 +1,11 @@
-# Number formats (phase 4, step 5): format codes ↔ ODF data styles, setFormat/getFormat,
+# Number formats: format codes ↔ ODF data styles, setFormat/getFormat,
 # and the text a cell shows (getText), as LibreOffice shows it.
 #
 # The "setFormat (XLSX.jl)" test set is ported from XLSX.jl 0.13.4
 # (test/test_files/formatting/styles.jl, "setFormat"), MIT License, Copyright (c) 2018-2026
-# Felipe Noronha Tavares and other contributors. Adapted: setters return the style name
-# (D-032); custom ids are compared as "164 or more", in the order formats are added; empty
-# cells and out-of-dimension targets are formatted (D-033); `getFormat` of an unformatted
+# Felipe Noronha Tavares and other contributors. Adapted: setters return the style name;
+# custom ids are compared as "164 or more", in the order formats are added; empty
+# cells and out-of-dimension targets are formatted; `getFormat` of an unformatted
 # cell is General, not `nothing`.
 
 using Dates
@@ -13,7 +13,7 @@ using OpenDocumentSpreadsheets: ODSError, getFont, getFormat, getText, numfmt_to
 
 nftmp(name) = joinpath(mktempdir(), name)
 const LO_CASES = [split(l, '\t') for l in eachline(joinpath(DATA, "core", "number_formats_libreoffice.tsv")) if !startswith(l, '#')]
-# codes no ODF data style can say: LibreOffice writes them as mmm and AM/PM too (F-031)
+# codes no ODF data style can say: LibreOffice writes them as mmm and AM/PM too
 const LOSSY = Dict("mmmmm" => "mmm", "h:mm:ss A/P" => "h:mm:ss AM/PM")
 fmtcode(c::CellFormat) = c.format["numFmt"]["formatCode"]
 fmtid(c::CellFormat) = c.numFmtId
@@ -34,7 +34,7 @@ fmtid(c::CellFormat) = c.numFmtId
     @test n == 240
     @test numfmt_to_odf("General") === nothing
     @test_throws ODSError numfmt_to_odf("[Purple]0")
-    # LibreOffice's forms (F-031)
+    # LibreOffice's forms
     xml(code) = (r = numfmt_to_odf(code); r[2])
     @test xml("#,##0.00").inner == """<number:number number:decimal-places="2" number:min-decimal-places="2" number:min-integer-digits="1" number:grouping="true"/>"""
     @test xml("0.00%").element == "number:percentage-style"
@@ -135,7 +135,7 @@ end
     @test fmtid(getFormat(s, "E2")) == 0 && fmtid(getFormat(f, "Sheet1!F2")) == 7
     setFormat(f, "Sheet1!E1:F5"; format = "#,##0.000")
     @test fmtcode(getFormat(s, "E2")) == "#,##0.000" && fmtid(getFormat(f, "Sheet1.F2")) == fmtid(getFormat(s, "E2")) > id
-    # past the used area: formatted, not refused (D-033)
+    # past the used area: formatted, not refused
     @test setFormat(s, "Z100"; format = "Currency") isa String && fmtid(getFormat(s, "Z100")) == 7
     @test_throws ODSError setFormat(s, "E2"; format = "[Purple]0")       # Excel refuses an unknown colour
     @test_throws ODSError setFormat(s, "E2"; format = "0 h")             # and date codes among digits
@@ -179,14 +179,14 @@ end
     f = newods(); s = f[1]
     s["A1"] = 5
     @test s["A1"] === Int64(5)
-    setFormat(s, "A1"; format = "0.00")                                    # decimals: read as Float64 (D-016)
+    setFormat(s, "A1"; format = "0.00")                                    # decimals: read as Float64
     @test s["A1"] === 5.0 && getText(s, "A1") == "5.00"
     s["A2"] = Date(2024, 3, 7)
     setFormat(s, "A2"; format = "d mmm yyyy")
     @test getText(s, "A2") == "7 Mar 2024" && s["A2"] == Date(2024, 3, 7)
     s["A2"] = Date(2025, 1, 2)                                             # a date fits: the format is kept
     @test getText(s, "A2") == "2 Jan 2025"
-    s["A2"] = 3                                                            # a number doesn't: only the format goes (D-037)
+    s["A2"] = 3                                                            # a number doesn't: only the format goes
     @test getText(s, "A2") == "3" && fmtcode(getFormat(s, "A2")) == "General"
     setFont(s, "A3"; bold = true); s["A3"] = 1.5
     setFormat(s, "A3"; format = "0.000")
@@ -250,7 +250,7 @@ end
     @test O._int_attr(Dict("k" => "1000000000"), "k", 0) === 255
     @test O._int_attr(Dict("k" => "3000000000000"), "k", 0) === 255
     @test O._int_attr(Dict{String,String}(), "k", 3) === 3
-    # numbers no format has digits for show as the text a file stores them as (D-043); they threw
+    # numbers no format has digits for show as the text a file stores them as; they threw
     for lo in (false, true), (x, t) in ((Inf, "Inf"), (-Inf, "-Inf"), (NaN, "NaN")), f in ("0.00", "General", "0.0E+00", "# ?/?", "yyyy-mm-dd", "0%")
         @test O.SheetCore._display_text(x, f; libreoffice = lo) == t
     end

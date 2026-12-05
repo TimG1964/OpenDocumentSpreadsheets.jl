@@ -1,4 +1,4 @@
-# The byte scanner (D-047): the same rows, columns, merges and array formulas as the XML.jl cursor walk, on
+# The byte scanner: the same rows, columns, merges and array formulas as the XML.jl cursor walk, on
 # every test file and on sheets written in each shape the scanner treats specially; the
 # prefix read's walk to a sheet's end; batched table columns.
 # Needs `fods`/`open_fods` from model/test_values.jl.
@@ -187,7 +187,7 @@ end
     @test isequal(t1.data[3][1], missing) && t1.data[3][n] === true
 end
 
-@testset "scanner = cursor on huge counts and spans (F-092)" begin
+@testset "scanner = cursor on huge counts and spans" begin
     for body in ("""<table:table table:name="S"><table:table-column table:number-columns-repeated="3000000000"/>
                     <table:table-row table:number-rows-repeated="2"><table:table-cell table:number-columns-repeated="3"
                     table:number-columns-spanned="2" office:value-type="float" office:value="1"/></table:table-row>
@@ -210,7 +210,7 @@ end
     @test _sheet_read(ws, true)[3] == [OpenDocumentSpreadsheets.SheetCore.CellRange("B1048576:C1048576")]
 end
 
-@testset "formats read huge counts as the cells do (code review Phase 4; 32-bit safe)" begin
+@testset "formats read huge counts as the cells do (32-bit safe)" begin
     O = OpenDocumentSpreadsheets
     # counts past 2^31 (a 32-bit `Int` didn't parse them, and read 1) are cut to the sheet
     ws = open_fods("""<table:table table:name="S"><table:table-column table:number-columns-repeated="3000000000"/>
@@ -220,7 +220,7 @@ end
     @test isempty(f.rows) || Int(f.rows[end].row) + Int(f.rows[end].count) - 1 == O.SheetCore.MAX_ROWS
 end
 
-@testset "one helper per job (code review Phase 4)" begin
+@testset "one helper per job" begin
     O = OpenDocumentSpreadsheets
     # numbers in attributes: decimal, never an exponent; exact digits for whole numbers past 2^31
     @test O._decimal_text(1e-7) == "0.0000001" && O._decimal_text(-2.5e-5) == "-0.000025"

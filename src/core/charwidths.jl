@@ -11,7 +11,7 @@
 # The widths were measured from Excel 365 (Windows, 144 dpi). Turning a text width into a
 # column width is the back end's job: Excel counts columns in widths of the default
 # font's widest digit (plus `_AUTOFIT_PADDING`), while ODF gives column widths as lengths.
-# How LibreOffice's optimal width compares is Q-010.
+# LibreOffice's optimal width is these widths plus its own padding (styles/layout.jl).
 
 const _CHAR_WIDTHS_PATH = joinpath(@__DIR__, "data", "charwidths.tsv")
 include_dependency(_CHAR_WIDTHS_PATH)

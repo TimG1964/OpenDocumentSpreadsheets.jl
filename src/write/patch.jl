@@ -1,4 +1,4 @@
-# Saving a file that was read: patch its content.xml (D-023).
+# Saving a file that was read: patch its content.xml.
 #
 # Everything is copied from the original text, verbatim, except:
 #   - a sheet with edits: its table:table is rebuilt from the original, child by child. Rows
@@ -9,9 +9,9 @@
 #     Rows and columns beyond the original ones are added after the last row / column.
 #   - new sheets, added after the last sheet
 #   - OpenDocumentSpreadsheets's typed and formatting styles, added to office:automatic-styles; named
-#     styles (D-045) are added to styles.xml (`patched_styles`), or to a flat file's office:styles
+#     styles are added to styles.xml (`patched_styles`), or to a flat file's office:styles
 #   - namespace declarations the new XML needs, added to the root element
-# Original text is reached through XML.jl's `sourcespan` (zero-copy, D-009).
+# Original text is reached through XML.jl's `sourcespan` (zero-copy).
 
 # The index of the `>` that ends the start tag at the beginning of `text`.
 function _start_tag_end(text::AbstractString)
@@ -145,7 +145,7 @@ mutable struct _PatchState
     store::SheetStore
     styles::StyleIndex
     src::String
-    out::_ChunkedIO                # the document being written (D-048)
+    out::_ChunkedIO                # the document being written
     pos::Int                       # the next index of src to copy
     nextrow::Int                   # the row number of the next table:table-row
     ncols::Int                     # columns defined so far
@@ -156,20 +156,20 @@ mutable struct _PatchState
     dcols::Dict{Int,Vector{Int}}   # edited columns of each such row, sorted
     erows::Vector{UnitRange{Int}}  # every edited row (cells, restyled blocks, row formats), sorted, disjoint
     fmt::Union{Nothing,SheetFormats}   # the sheet's formats, if read
-    display::Bool                  # write display text in typed cells (D-029)
-    # phase 5: structural edits (D-049)
+    display::Bool                  # write display text in typed cells
+    # structural edits
     rw::Union{Nothing,RefRewriter} # the operations to replay on copied text, or nothing
     sheetname::String              # the sheet's name in the original text
     orow::Int                      # original rows walked so far (the mapped walk)
     ocol::Int                      # original columns walked so far
     posrow::Int                    # original rows before `pos` (the mapped walk; -1 elsewhere)
-    extras::Int8                   # whether the original table may hold cell extras (D-071): 1, 0, or -1 unknown yet
+    extras::Int8                   # whether the original table may hold cell extras: 1, 0, or -1 unknown yet
     tested::Int                    # cells given the quick test while unknown
     tspan::UnitRange{Int}          # the original table, in src
 end
 
 # Copies original text to the output: as it is, or with its references replayed through the
-# operations (phase 5). `row`/`col`: the original position of the cell the text is, if any.
+# operations. `row`/`col`: the original position of the cell the text is, if any.
 # `orig`: where in the source a text made from it (a retagged element) came from.
 function _emit(st::_PatchState, s::AbstractString; row::Int = 0, col::Int = 0, orig::Union{Nothing,UnitRange{Int}} = nothing)
     rw = st.rw
@@ -292,7 +292,7 @@ function _walk!(st::_PatchState, node::XML.LazyNode, level::Symbol)
         if t == "table:table-row" || t == "table:table-column"
             key = t == "table:table-row" ? "table:number-rows-repeated" : "table:number-columns-repeated"
             for (k, v) in XML.eachattribute!(ch)
-                # as the reader and LibreOffice count (F-092): 0 or less is one (it shrank the column count)
+                # as the reader and LibreOffice count: 0 or less is one (it shrank the column count)
                 k == key && (repeat = _file_count(v, 1, 1, key == "table:number-rows-repeated" ? SheetCore.MAX_ROWS : SheetCore.MAX_COLS))
             end
         end
@@ -514,12 +514,12 @@ function _write_model_cols!(st::_PatchState, r::Int, x::Int, y::Int, celltext, r
     return
 end
 
-# The same, for an original cell that holds more than its value (`ex`, D-071); `row`, `col`: its
+# The same, for an original cell that holds more than its value (`ex`); `row`, `col`: its
 # original position (for `_emit`). Callers test `ex === nothing` themselves: a keyword or a union
 # here costs a dynamic call on every cell of a restyled block.
 function _write_model_cols!(st::_PatchState, r::Int, x::Int, y::Int, celltext, rowdefault::Bool,
                             ex::_CellExtras, row::Int, col::Int)
-    if x == y && _sort_cleared(st.ws, r, x)       # a sort filled the cell from another (F-072)
+    if x == y && _sort_cleared(st.ws, r, x)       # a sort filled the cell from another
         ex = _CellExtras(ex.validation, ex.lead, Union{String,SubString{String}}[], nothing, nothing, ex.single)
     end
     ne = _cell_edits_in(st.ws, r, x, y)
@@ -585,7 +585,7 @@ function _write_edited_row!(st::_PatchState, ln::XML.LazyNode, text::SubString{S
                 k = max(1, _attr_int(celltext, "table:number-columns-repeated", 1))
                 lastc = col + k - 1
                 cur = col
-                ex = nothing; exread = false     # the cell's extras (D-071), read when an edit reaches it
+                ex = nothing; exread = false     # the cell's extras, read when an edit reaches it
                 while ci <= length(cols) && first(cols[ci]) <= lastc
                     if !exread
                         ex = _extras_possible(st) && _maybe_extras(celltext) ? _cell_extras(src, XML.LazyNode(ch), celltext) : nothing
@@ -663,12 +663,12 @@ function write_patched_table(out::_ChunkedIO, ws::Worksheet; display::Bool = tru
     _start_tag_changed(ws) && _renamed_start_tag!(st, ws)
     if ws.rowmap !== nothing || ws.colmap !== nothing
         st.posrow = 0
-        _walk_mapped!(st, node, :table)        # rows or columns inserted or deleted (phase 5)
+        _walk_mapped!(st, node, :table)        # rows or columns inserted or deleted
     else
         _walk!(st, node, :table)
     end
-    # the rest of the table, verbatim, with its names' edits (they follow the rows; phase 5) and its
-    # conditional formats' (phase 7: after the names)
+    # the rest of the table, verbatim, with its names' edits (they follow the rows) and its
+    # conditional formats' (after the names)
     for (a, b, rep) in vcat(_name_splices(ws.localnames, _names_at!(ws), src), _cf_splices(ws, src), _spark_splices(ws, src))
         _copy_to!(st, a)
         print(out, rep)
@@ -678,7 +678,7 @@ function write_patched_table(out::_ChunkedIO, ws::Worksheet; display::Bool = tru
     return nothing
 end
 
-# A renamed sheet's start tag: its references replayed, its `table:name` the new one (phase 5).
+# A renamed sheet's start tag: its references replayed, its `table:name` the new one.
 function _table_start_tag(ws::Worksheet, rw::Union{Nothing,RefRewriter}, src::String, a::Int, e::Int)
     if rw === nothing
         tag = String(SubString(src, a, e))
@@ -687,9 +687,9 @@ function _table_start_tag(ws::Worksheet, rw::Union{Nothing,RefRewriter}, src::St
         rewrite_xml(io, rw, src, a, e; sheet = ws.entry.name)
         tag = String(take!(io))
     end
-    changed = _props_changed(ws)                   # its table style (phase 5 step 6)
-    prot = _prot_changed(ws)                       # its protection (phase 5 step 9)
-    area = _area_changed(ws)                       # its print area (phase 5 step 10)
+    changed = _props_changed(ws)                   # its table style
+    prot = _prot_changed(ws)                       # its protection
+    area = _area_changed(ws)                       # its print area
     ws.name == ws.entry.name && !changed && !prot && !area && return tag
     ch = Pair{String,Union{Nothing,String}}[]
     ws.name == ws.entry.name || push!(ch, "table:name" => _escape_attr(ws.name))
@@ -699,7 +699,7 @@ function _table_start_tag(ws::Worksheet, rw::Union{Nothing,RefRewriter}, src::St
     return _set_attrs(tag, ch; open = true)
 end
 
-# Whether a sheet's start tag changes (phase 5).
+# Whether a sheet's start tag changes.
 _start_tag_changed(ws::Worksheet) = ws.name != ws.entry.name || _props_changed(ws) || _prot_changed(ws) || _area_changed(ws)
 
 # A sheet's protection options, when its protection changed: (the span of the text's element, or an
@@ -756,7 +756,7 @@ set.
 """
 function _write_sheet(out::_ChunkedIO, ws::Worksheet, rw::Union{Nothing,RefRewriter}; display::Bool = true)
     ws.entry === nothing && return write_table(out, ws; display)
-    # groups changed (phase 5 step 7): the table is written, then its group containers rebuilt
+    # groups changed: the table is written, then its group containers rebuilt
     _groups_touched(ws) && return _with_groups(io -> _write_chunked(o -> _write_sheet_now(o, ws, rw; display), io), out, ws.formats)
     return _write_sheet_now(out, ws, rw; display)
 end
@@ -773,10 +773,10 @@ function _write_sheet_now(out::_ChunkedIO, ws::Worksheet, rw::Union{Nothing,RefR
     put(x, y) = x > y ? nothing : srw === nothing ? print(out, SubString(src, x, y)) :
                                    rewrite_xml(out, srw, src, x, y; sheet = ws.entry.name)
     pos = e + 1
-    splices = _name_splices(ws.localnames, _names_at!(ws), src)          # its names' edits (phase 5)
-    append!(splices, _cf_splices(ws, src))                               # its conditional formats (phase 7)
-    append!(splices, _spark_splices(ws, src))                            # its sparklines (phase 8 step 8)
-    ps = _protection_splice(ws, e)                                       # its protection options (step 9)
+    splices = _name_splices(ws.localnames, _names_at!(ws), src)          # its names' edits
+    append!(splices, _cf_splices(ws, src))                               # its conditional formats
+    append!(splices, _spark_splices(ws, src))                            # its sparklines
+    ps = _protection_splice(ws, e)                                       # its protection options
     ps === nothing || pushfirst!(splices, (first(ps[1]), last(ps[1]), ps[2]))
     for (x, y, rep) in splices
         put(pos, prevind(src, x))
@@ -843,7 +843,7 @@ function _append_splice!(splices, src::AbstractString, node, tag::AbstractString
 end
 
 # A splice: (first, last, replacement), where last = first - 1 inserts. The replacement is
-# text, or a function that writes it to the output (an edited or new sheet, D-048).
+# text, or a function that writes it to the output (an edited or new sheet).
 const _Splice = Tuple{Int,Int,Union{String,Function}}
 
 # Writes `src` with the splices made to `out`. Splices at the same place keep their order.
@@ -857,7 +857,7 @@ function _apply_splices(out::IO, src::AbstractString, splices::Vector{<:Tuple{In
                                   "what ends at $(prevind(src, pos))). Please report it."))
         if a > pos
             rw === nothing ? write(out, SubString(src, pos, prevind(src, a))) :
-                             rewrite_xml(out, rw, String(src), pos, prevind(src, a))   # phase 5: references replayed
+                             rewrite_xml(out, rw, String(src), pos, prevind(src, a))   # references replayed
         end
         rep isa Function ? rep(out) : write(out, rep)
         pos = b >= a ? nextind(src, b) : max(pos, a)
@@ -889,7 +889,7 @@ order (splices at the same place keep it).
 function write_patched_content(out::_ChunkedIO, xf::ODSFile; display::Bool = true)
     src, rootspan, kids = _top_elements(xf.content)
     body = get(kids, "office:body", nothing)
-    # structural edits (phase 5): their references are replayed on all the text that is copied
+    # structural edits: their references are replayed on all the text that is copied
     rw = any(op -> !(op isa SheetCopy), xf.ops) ? RefRewriter(xf.ops, String(src)) : nothing
     sheets = _sheets(xf)
     orig = [ws for ws in sheets if ws.entry !== nothing && !ws.copied]
@@ -904,7 +904,7 @@ function write_patched_content(out::_ChunkedIO, xf::ODSFile; display::Bool = tru
     return nothing
 end
 
-# Whether the patched save writes sheet `ws` again: it was edited, a setter ran on it (D-100), or
+# Whether the patched save writes sheet `ws` again: it was edited, a setter ran on it, or
 # structural edits rewrite its references. Every feature with state of a sheet's own is here.
 _sheet_edited(ws::Worksheet, rw) = ws.touched || _has_edits(ws) || rw !== nothing || _start_tag_changed(ws) ||
     _names_edited(ws) || _cf_edited(ws) || _spark_edited(ws)
@@ -914,7 +914,7 @@ function _ns_splices!(splices, cx)
     _ns_splice!(splices, cx.src, cx.rootspan, _content_ns(cx.xf))
 end
 
-# Font faces (phase 4), in office:font-face-decls, which comes before the styles; and a flat
+# Font faces, in office:font-face-decls, which comes before the styles; and a flat
 # document's named styles, before the automatic styles.
 function _face_and_named_style_splices!(splices, cx)
     xf, src, kids = cx.xf, cx.src, cx.kids
@@ -928,7 +928,7 @@ function _face_and_named_style_splices!(splices, cx)
 end
 
 # The tables: edited sheets written again, new sheets (and copies) after the last one, or, after
-# sheets were deleted, copied or moved (phase 5), all of them in their new order.
+# sheets were deleted, copied or moved, all of them in their new order.
 function _table_splices!(splices, cx)
     (; xf, src, rw, sheets, orig, spans, last_table_end, display) = cx
     k = findfirst(ws -> ws.entry === nothing || ws.copied, sheets)
@@ -947,13 +947,13 @@ function _table_splices!(splices, cx)
     isempty(newsheets) || push!(splices, (_after_tables(cx), _after_tables(cx) - 1, io -> foreach(ws -> _write_sheet(io, ws, rw; display), newsheets)))
 end
 
-# Validations (phase 6 step 6): before the tables, so first among splices at the same place.
+# Validations: before the tables, so first among splices at the same place.
 function _rules_part_splices!(splices, cx)
     ft = isempty(cx.spans) ? _spreadsheet_end(cx.body, cx.src) : minimum(first, values(cx.spans))
     prepend!(splices, _rules_splices(cx.xf, ft))
 end
 
-# The threads' people (phase 6 step 4): added to the file's loext:persons, or in a new one after
+# The threads' people: added to the file's loext:persons, or in a new one after
 # the tables (before the names, as LibreOffice writes them).
 function _persons_splices!(splices, cx)
     isempty(cx.xf.persons.added) && return
@@ -966,7 +966,7 @@ function _persons_splices!(splices, cx)
     end
 end
 
-# The workbook's names (phase 5): deleted ones removed, added ones written, in a new element after
+# The workbook's names: deleted ones removed, added ones written, in a new element after
 # the tables if there is none.
 function _wb_name_splices!(splices, cx)
     xf = cx.xf
@@ -976,13 +976,13 @@ function _wb_name_splices!(splices, cx)
     append!(splices, _name_splices(xf.names, ed, cx.src))
 end
 
-# Database ranges added by copies (phase 5), through the operations after each copy, and the
-# tables added or changed (phase 6 step 7): the file's they replace, or that were removed, go.
+# Database ranges added by copies, through the operations after each copy, and the
+# tables added or changed: the file's they replace, or that were removed, go.
 function _db_splices!(splices, cx)
     xf, src = cx.xf, cx.src
     (!isempty(xf.extras) || _db_edited(xf)) || return
     de = xf.dbedits
-    # a file's range changed is written in its place, so the tables keep their order (D-077)
+    # a file's range changed is written in its place, so the tables keep their order
     repl = Dict{Int,DBRange}(Int(m.order) => m for m in de.model if m.order < 1.0e6 && _db_alive(xf, m))
     x = join(_rewritten(xx, xf.ops[n+1:end]) for (k, (xx, n)) in enumerate(xf.extras) if !(k in de.removedx)) *
         join(_db_xml(m) for m in de.model if m.order >= 1.0e6 && _db_alive(xf, m))
@@ -1013,7 +1013,7 @@ _after_tables(cx) = cx.last_table_end > 0 ? nextind(cx.src, cx.last_table_end) :
 # The end of the root's start tag, where an element that comes first is inserted.
 _root_start_end(cx) = first(cx.rootspan) + _start_tag_end(SubString(cx.src, first(cx.rootspan), last(cx.rootspan)))
 
-# A flat document's properties (phase 5 step 11): office:meta written again (first, where it has none).
+# A flat document's properties: office:meta written again (first, where it has none).
 function _meta_splices!(splices, cx)
     _meta_edited(cx.xf) || return
     meta = get(cx.kids, "office:meta", nothing)
@@ -1026,8 +1026,8 @@ function _meta_splices!(splices, cx)
     end
 end
 
-# A flat document's settings (phase 5): the sheets' entries follow renames, deletes and copies;
-# view settings (phase 5 step 8) in a flat document without settings go after its meta.
+# A flat document's settings: the sheets' entries follow renames, deletes and copies;
+# view settings in a flat document without settings go after its meta.
 function _settings_splices!(splices, cx)
     xf, src, kids = cx.xf, cx.src, cx.kids
     setnode = get(kids, "office:settings", nothing)
@@ -1040,7 +1040,7 @@ function _settings_splices!(splices, cx)
         push!(splices, (at, at - 1, _settings_views(xf, "<office:settings></office:settings>")))
     end
     if _views_edited(xf) && xf.container.format === :fods
-        # LibreOffice reads view settings only with the config and ooo namespaces declared (F-053)
+        # LibreOffice reads view settings only with the config and ooo namespaces declared
         roottext = SubString(src, first(cx.rootspan), _root_start_end(cx) - 1)
         ns = _xmlns(p for p in ("config", "ooo") if !occursin("xmlns:$p=", roottext))
         e = _root_start_end(cx) - 1
@@ -1048,7 +1048,7 @@ function _settings_splices!(splices, cx)
     end
 end
 
-# The file's structure protection (phase 5 step 9): office:spreadsheet's start tag.
+# The file's structure protection: office:spreadsheet's start tag.
 function _wbprot_splices!(splices, cx)
     xf = cx.xf
     _wbprot_changed(xf) || return
@@ -1059,7 +1059,7 @@ function _wbprot_splices!(splices, cx)
     push!(splices, (first(r), last(r), _set_attrs(tag, ch; open = !endswith(tag, "/>"))))
 end
 
-# Page styles (phase 5 step 10) and the typed, formatting and table styles (phase 5 step 6), in
+# Page styles and the typed, formatting and table styles, in
 # the automatic styles (a flat document's master pages in office:master-styles).
 function _auto_style_splices!(splices, cx)
     xf, src, kids = cx.xf, cx.src, cx.kids
@@ -1100,7 +1100,7 @@ function patched_styles(xf::ODSFile, xml::AbstractString)
     stylesnode = get(kids, "office:styles", nothing)
     after = something(get(kids, "office:automatic-styles", nothing), get(kids, "office:master-styles", nothing), Some(nothing))
     isempty(fx) || _append_splice!(splices, src, decls, "office:font-face-decls", fx, something(stylesnode, after, Some(nothing)))
-    # page styles (phase 5 step 10): page layouts and text styles in the automatic styles, master pages
+    # page styles: page layouts and text styles in the automatic styles, master pages
     pautos, pmasters = _page_styles_xml(xf)
     rootend = first(findlast("</", SubString(src, first(rootspan), last(rootspan)))) + first(rootspan) - 1
     autos = get(kids, "office:automatic-styles", nothing)
@@ -1137,8 +1137,8 @@ function _spreadsheet_end(body, src::String)
     return first(sp) - 1 + r[1]
 end
 
-# Columns x:y of row r where some cells' notes or frames changed (D-073, D-074; `ne`: column => edit,
-# sorted) or a validation was set or removed (D-075; `vs`, from `_val_layer_in`): each noted cell
+# Columns x:y of row r where some cells' notes or frames changed (`ne`: column => edit,
+# sorted) or a validation was set or removed (`vs`, from `_val_layer_in`): each noted cell
 # written alone, its note and frames in place of the original's (`ex`), and each validation segment
 # with its validation in place of the original's.
 function _write_noted_cols!(st::_PatchState, r::Int, x::Int, y::Int, celltext, rowdefault::Bool,

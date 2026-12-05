@@ -1,15 +1,15 @@
-# Font, fill, border and alignment (phase 4, step 4).
+# Font, fill, border and alignment.
 #
 # The first test sets are ported from XLSX.jl 0.13.4 (test/test_files/formatting/styles.jl:
 # "setFont", "setBorder", "setFill", "setAlignment", "UniformStyle"), MIT License, Copyright
 # (c) 2018-2026 Felipe Noronha Tavares and other contributors. Adapted to OpenDocumentSpreadsheets's model:
-#   - getters report the style a cell resolves to (D-032): every font has a size and a name
+#   - getters report the style a cell resolves to: every font has a size and a name
 #     (LibreOffice's defaults, Liberation Sans 10, in a new file), there is no default
 #     colour, and an unformatted cell reports the defaults rather than `nothing`
 #   - empty cells are formatted, and whole columns and rows are not clipped to the used
-#     area (D-033): XLSX.jl's out-of-dimension errors become successes
-#   - pattern fills are blended into one colour (D-036); colours are rgb only
-#   - setters return the cell's style name for a single cell (D-032)
+#     area: XLSX.jl's out-of-dimension errors become successes
+#   - pattern fills are blended into one colour; colours are rgb only
+#   - setters return the cell's style name for a single cell
 
 using OpenDocumentSpreadsheets: ODSError, getFont, getFill, getBorder, getAlignment, getDefaultFont, effective_style, style_name
 import ZipArchives
@@ -117,7 +117,7 @@ cellstyle(s, ref) = style_name(OpenDocumentSpreadsheets.get_odsfile(s).styles, e
     @test getFont(s, "A4").font == fd(sz(18), nm("Arial"), rgb("FF040404"))
     @test getFont(s, "A3").font == fd(sz(12), nm("Aptos"), rgb("FF040408"))
     @test getFont(f, "Sheet1!D5").font == fd(sz(6), nm("Courier New"), rgb("FF040400"))
-    # past the used area: formatted, not refused (D-033)
+    # past the used area: formatted, not refused
     setFont(s, "1:10"; size = 18, name = "Arial", color = "FF040404")
     @test getFont(s, "K10").font == fd(sz(18), nm("Arial"), rgb("FF040404"))
     setFont(s, "A:K"; size = 9)
@@ -163,10 +163,10 @@ end
     setFont(s, "A2"; size = 10.5)
     @test getFont(s, "A2").font["sz"] == Dict("val" => "10.5")
     @test setFont(s, "A3"; vertAlign = "baseline") isa String
-    @test_throws ODSError setFont(s, "A3"; vertAlign = "superscript")           # D-036
+    @test_throws ODSError setFont(s, "A3"; vertAlign = "superscript")           # ODF cell styles have none
     @test_throws ODSError setFont(s, "A3"; under = "triple")
     @test_throws ODSError setFont(s, "A3"; size = 0)
-    setFont(s, "A4"; size = 10000)                                               # LibreOffice's range, 1 to 10000 (F-102)
+    setFont(s, "A4"; size = 10000)                                               # LibreOffice's range, 1 to 10000
     @test getFont(s, "A4").font["sz"] == Dict("val" => "10000")
     @test_throws ODSError setFont(s, "A3"; size = 10000.5)
     @test_throws ODSError setFont(s, "A3"; color = "notAcolor")
@@ -230,7 +230,7 @@ end
     @test getBorder(s, "A12").border == bd(left = side("thin"), bottom = side("thin"))
 end
 
-@testset "border styles round trip (F-032)" begin
+@testset "border styles round trip" begin
     f = newods(); s = f[1]
     styles = ("thin", "medium", "thick", "hair", "dotted", "dashed", "mediumDashed", "dashDot", "mediumDashDot",
               "dashDotDot", "mediumDashDotDot", "slantDashDot", "double")
@@ -251,7 +251,7 @@ end
     @test getFill(s, "A1").fill == Dict("patternFill" => Dict("patternType" => "none"))
     setFill(s, "D17"; pattern = "solid", fgColor = "FF222222")
     @test getFill(s, "D17").fill == Dict("patternFill" => Dict("patternType" => "solid", "fgrgb" => "FF222222"))
-    # patterns are blended, as LibreOffice blends them (D-036, experiment 013)
+    # patterns are blended, as LibreOffice blends them
     setFill(s, "D18"; pattern = "darkTrellis", fgColor = "FF0000", bgColor = "0000FF")
     @test getFill(s, "D18").fill["patternFill"]["fgrgb"] == "FFBF0040"
     setFill(s, "D19"; pattern = "lightGrid", fgColor = "FF0000", bgColor = "0000FF")
@@ -310,7 +310,15 @@ end
     p = writeods(ctmp("align.ods"), f)
     @test getAlignment(openods(p)[1], "Y30").alignment == getAlignment(s, "Y30").alignment
     @test_throws ODSError setAlignment(s, "A1"; horizontal = "middle")
-    @test_throws ODSError setAlignment(s, "A1"; rotation = 91)
+    # any angle, kept as LibreOffice keeps it (0 to 359) and reported as −179 to 180
+    for (r, shown) in ((91, "91"), (135, "135"), (180, "180"), (270, "-90"), (360, "0"), (400, "40"), (-450, "-90"))
+        setAlignment(s, "AA1"; rotation = r)
+        @test getAlignment(s, "AA1").alignment["alignment"]["textRotation"] == shown
+    end
+    # an indent of up to 114 levels: LibreOffice's largest, 32.766 cm, holds 114 of 0.286 cm
+    setAlignment(s, "AA2"; indent = 114)
+    @test getAlignment(s, "AA2").alignment["alignment"]["indent"] == "114"
+    @test_throws ODSError setAlignment(s, "A1"; indent = 115)
     @test_throws ODSError setAlignment(s, "A1"; indent = -1)
 end
 
@@ -371,7 +379,7 @@ end
     end
 end
 
-@testset "patched files: formatting changes only the formatted cells (D-023)" begin
+@testset "patched files: formatting changes only the formatted cells" begin
     src = joinpath(DATA, "lo-scenarios.ods")
     xf = openods(src; mode = "rw")
     ws = xf["S01-gaps"]
@@ -422,7 +430,7 @@ end
     end
 end
 
-@testset "styles no cell uses are not written (D-046)" begin
+@testset "styles no cell uses are not written" begin
     content(p) = String(ZipArchives.zip_readentry(ZipArchives.ZipReader(read(p)), "content.xml"))
     f = newods(); s = f[1]
     s["A1"] = 1.5
@@ -477,7 +485,7 @@ end
     @test getFont(r, 777, 2).font == fb[1]
 end
 
-@testset "a refused format call changes nothing (code review, Phase 1 item 8)" begin
+@testset "a refused format call changes nothing" begin
     O = OpenDocumentSpreadsheets
     sheet_of(xf) = O.stylesheet(xf.styles)
     # read-only: an outside border was drawn all the same

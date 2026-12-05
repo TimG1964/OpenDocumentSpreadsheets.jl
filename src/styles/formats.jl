@@ -1,4 +1,4 @@
-# The formats of a sheet (phase 4): what the value store leaves out.
+# The formats of a sheet: what the value store leaves out.
 #
 # The store (`SheetStore`, model/sheetreader.jl) holds the cells with a value or formula.
 # Formatting also needs:
@@ -8,7 +8,7 @@
 #   - the columns: their column style (width), default cell style and visibility
 #   - the rows: their row style (height), default cell style and visibility
 # A `SheetFormats` is read the first time formatting needs it, by a pass over the sheet
-# that reads only styles, so plain reads and writes never pay for it (phase 3's speed).
+# that reads only styles, so plain reads and writes never pay for it.
 
 """
     ColFormat(col, count, style, default, visibility)
@@ -28,7 +28,7 @@ end
     RowFormat(row, count, style, default, visibility, ncells)
 
 `count` rows from `row` (`table:table-row`): their row style name (`""` for none), default
-cell style id (-1 for none; LibreOffice misreads these and never writes them, F-035, so
+cell style id (-1 for none; LibreOffice misreads these and never writes them, so
 OpenDocumentSpreadsheets only reads them), `table:visibility`, and the number of columns their cells cover.
 A column's default cell style reaches only those columns.
 """
@@ -88,12 +88,12 @@ mutable struct SheetFormats
     cols_touched::Bool
     rows_touched::Vector{UnitRange{Int}}
     rects::Vector{Tuple{UnitRange{Int},UnitRange{Int}}}
-    # phase 5 step 7: the row and column groups (`table:table-row-group`, `-column-group`), and
-    # whether they changed (then a save writes the sheet's containers again, D-060)
+    # the row and column groups (`table:table-row-group`, `-column-group`), and
+    # whether they changed (then a save writes the sheet's containers again)
     rowgroups::Vector{LineGroup}
     colgroups::Vector{LineGroup}
     groups_touched::Bool
-    # phase 5 step 10: the print titles (`table:table-header-rows`, `-columns`), or nothing
+    # the print titles (`table:table-header-rows`, `-columns`), or nothing
     title_rows::Union{Nothing,UnitRange{Int}}
     title_cols::Union{Nothing,UnitRange{Int}}
 end

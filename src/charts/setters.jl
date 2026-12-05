@@ -1,10 +1,10 @@
-# Formatting setters (phase 8 step 6, D-085, D-086): XLSX.jl's setters on LibreOffice's chart styles,
+# Formatting setters: XLSX.jl's setters on LibreOffice's chart styles,
 # for charts added here and LibreOffice's own (zipped files). Every setter returns the chart; `:inherit`
-# removes the setting. What LibreOffice can't store is an error (D-084, D-086).
-# Since Phase 3 of the code review (D-102) they work on the chart object's XML.jl tree (charts/tree.jl).
+# removes the setting. What LibreOffice can't store is an error.
+# They work on the chart object's XML.jl tree (charts/tree.jl).
 
 #
-# The elements and styles are found and changed in the object's tree (charts/tree.jl, D-102). An
+# The elements and styles are found and changed in the object's tree (charts/tree.jl). An
 # element is a path; a style is its name.
 #
 
@@ -44,6 +44,9 @@ end
 _set_tag_attrs!(o, p::_Path, attrs) = (_tset!(o, p, Pair{String,Union{Nothing,String}}[String(k) => v for (k, v) in attrs]); p)
 
 _pts(x::Real) = _fmt_cm(x * 2.54 / 72)
+# The longest length LibreOffice keeps in a chart (a line width, a symbol size): a 32-bit count of
+# 1/100 mm, 2147483.647 cm. It clamps longer ones, and draws what it keeps.
+const _MAX_CHART_PT = floor(Int, 2147483.647 * 72 / 2.54)      # 60873552
 _fmt_cm(x::Real) = string(round(x; digits = 3)) * "cm"
 
 #
@@ -96,13 +99,13 @@ const SchemeColorLike = Union{AbstractString,Symbol,SchemeColor}
 
 # A colour value: (#rrggbb, opacity in percent or nothing). A theme colour is resolved against the
 # document's theme, its transforms applied as LibreOffice's import applies them: LibreOffice keeps no
-# theme reference in a chart, its own save writes the colour (experiment 039 B2).
+# theme reference in a chart, its own save writes the colour.
 function _color_value(xf, c; alpha::Bool = false)
     if c isa SchemeColor
         op = nothing
         for (k, v) in c.transforms
             k === :alpha || continue
-            alpha || throw(ODSError("LibreOffice's chart text has no transparency: `alpha` is for fills and lines (D-086)."))
+            alpha || throw(ODSError("LibreOffice's chart text has no transparency: `alpha` is for fills and lines."))
             op = round(Int, v)
         end
         return (_apply_transforms(_theme_colors(xf)[_THEME_TOKENS[getfield(c, :token)]], c.transforms), op)
@@ -125,7 +128,7 @@ function _apply_transforms(hex::AbstractString, ts)
             continue
         end
         hsl === nothing || (rgb = _from_hsl(hsl...); hsl = nothing)
-        if k in (:tint, :shade)                     # on linear RGB, as LibreOffice's import (experiment 039 B2)
+        if k in (:tint, :shade)                     # on linear RGB, as LibreOffice's import
             f = clamp(v / 100, 0, 1)
             rgb = map(rgb) do x
                 c = _gamma(div(x * 100000, 255), 2.3)
@@ -164,12 +167,12 @@ function _style_fill!(o, xf, st, color; transparency = nothing, gradient = nothi
     end
     col, a = _color_value(xf, color; alpha = true)
     attrs = ["draw:fill" => "solid", "draw:fill-color" => col]
-    if gradient !== nothing                     # LibreOffice's gradient, from the colour to `gradient` (D-076)
+    if gradient !== nothing                     # LibreOffice's gradient, from the colour to `gradient`
         gradientStyle in _GRADIENT_STYLES || throw(ODSError("`gradientStyle` is " * Base.join(string.(":", _GRADIENT_STYLES), ", ") * "."))
         col2, _ = _color_value(xf, gradient)
         attrs = ["draw:fill" => "gradient", "draw:fill-color" => col,
                  "draw:fill-gradient-name" => _gradient_def!(o, col, col2, gradientStyle, mod(gradientAngle, 360))]
-    elseif hatch !== nothing                    # LibreOffice's hatch, lines of the colour (D-076)
+    elseif hatch !== nothing                    # LibreOffice's hatch, lines of the colour
         hatch in _HATCH_STYLES || throw(ODSError("`hatch` is " * Base.join(string.(":", _HATCH_STYLES), ", ") * "."))
         attrs = ["draw:fill" => "hatch", "draw:fill-color" => col, "draw:fill-hatch-name" => _hatch_def!(o, col, hatch, mod(hatchAngle, 180))]
     end
@@ -187,7 +190,7 @@ function _del_complex!(o, st, kind)
     end
 end
 
-# XLSX.jl's dash names (and Excel's aliases) as LibreOffice's import writes them (F-081): dots and gaps in
+# XLSX.jl's dash names (and Excel's aliases) as LibreOffice's import writes them: dots and gaps in
 # percent of the line width.
 const _DASH_ALIASES = Dict(:roundDot => :sysDot, :squareDot => :sysDash, :longDash => :lgDash, :longDashDot => :lgDashDot,
                            :longDashDotDot => :lgDashDotDot)
@@ -222,8 +225,8 @@ end
 const _GRADIENT_STYLES = (:linear, :axial, :radial, :ellipsoid, :square, :rectangular)
 const _HATCH_STYLES = (:single, :double, :triple)
 
-# A gradient (from `col` to `col2`) or hatch (lines of `col`) as LibreOffice writes them (experiment 039
-# part A): named after their colours and settings, so alike fills share one definition.
+# A gradient (from `col` to `col2`) or hatch (lines of `col`) as LibreOffice writes them:
+# named after their colours and settings, so alike fills share one definition.
 function _gradient_def!(o, col, col2, style::Symbol, angle::Integer)
     name = "odsfGradient" * uppercasefirst(string(style)) * lstrip(col, '#') * lstrip(col2, '#') * string(angle)
     return _put_def!(o, name, "<draw:gradient draw:name=\"$name\" draw:display-name=\"$name\" draw:style=\"$style\" draw:start-color=\"$col\" " *
@@ -240,9 +243,9 @@ end
 function _style_line!(o, xf, st; color = nothing, width = nothing, dash = nothing, cap = nothing, compound = nothing,
                       join = nothing, miterLimit = nothing, linked::Bool = false)
     compound === nothing || compound === :inherit ||
-        throw(ODSError("LibreOffice's chart lines are single: compound lines can't be stored (D-086)."))
-    join === nothing || join === :inherit || throw(ODSError("LibreOffice's chart lines have no join setting (D-086)."))
-    miterLimit === nothing || miterLimit === :inherit || throw(ODSError("LibreOffice's chart lines have no miter limit (D-086)."))
+        throw(ODSError("LibreOffice's chart lines are single: compound lines can't be stored."))
+    join === nothing || join === :inherit || throw(ODSError("LibreOffice's chart lines have no join setting."))
+    miterLimit === nothing || miterLimit === :inherit || throw(ODSError("LibreOffice's chart lines have no miter limit."))
     G = "style:graphic-properties"
     if color !== nothing
         _del_style_attrs!(o, st, ["svg:stroke-color", "svg:stroke-opacity"]; element = G); _del_complex!(o, st, "stroke")
@@ -254,14 +257,14 @@ function _style_line!(o, xf, st; color = nothing, width = nothing, dash = nothin
             _set_style_attrs!(o, st, ["svg:stroke-color" => col]; element = G)
             a === nothing || _set_style_attrs!(o, st, ["svg:stroke-opacity" => "$a%"]; element = G)
             _own_stroke(o, st) in ("none", nothing) && _set_style_attrs!(o, st, ["draw:stroke" => "solid"]; element = G)
-            # a line series' one colour: its symbols' too (LibreOffice's series colour, experiment 039 B)
+            # a line series' one colour: its symbols' too (LibreOffice's series colour)
             linked && (_del_complex!(o, st, "fill"); _set_style_attrs!(o, st, ["draw:fill-color" => col]; element = G))
         end
     end
     if width !== nothing
         _del_style_attrs!(o, st, ["svg:stroke-width"]; element = G)
         if width !== :inherit
-            width isa Real && 0 <= width <= 1584 || throw(ODSError("A line's width is 0 to 1584 points."))
+            width isa Real && 0 <= width <= _MAX_CHART_PT || throw(ODSError("A line's width is 0 to $_MAX_CHART_PT points."))
             _set_style_attrs!(o, st, ["svg:stroke-width" => _pts(width)]; element = G)
         end
     end
@@ -313,9 +316,9 @@ hatchAngle::Integer = 0)
     o = _editable(c)
     if _line_like(o, i)
         # a line, XY or radar series has one colour, its line's and its symbols' (LibreOffice's series colour)
-        color in (:none, :inherit) && throw(ODSError("LibreOffice draws a line series' symbols in its line colour: it has no fill of its own to remove (D-086)."))
+        color in (:none, :inherit) && throw(ODSError("LibreOffice draws a line series' symbols in its line colour: it has no fill of its own to remove."))
         (transparency === nothing && gradient === nothing && hatch === nothing) ||
-throw(ODSError("LibreOffice's line series have one colour: no fill transparency, gradient or hatch (D-086)."))
+throw(ODSError("LibreOffice's line series have one colour: no fill transparency, gradient or hatch."))
         _style_line!(o, c.package, _series_style!(o, i); color, linked = true)
     else
         _style_fill!(o, c.package, _series_style!(o, i), color; transparency, gradient, gradientStyle, gradientAngle, hatch, hatchAngle)
@@ -334,7 +337,7 @@ end
     setSeriesLineColor / setSeriesLineWidth / setSeriesLineDash / setSeriesLineCap(c, i, value) -> Chart
     setSeriesLineCompound / setSeriesLineJoin / setSeriesLineMiterLimit(c, i, value) -> error
 
-Series `i`'s line: a colour, a width in points, a dash (`:solid`, `:dot`, `:dash`, `:lgDash` (long),
+Series `i`'s line: a colour, a width in points (0 to 60873552), a dash (`:solid`, `:dot`, `:dash`, `:lgDash` (long),
 `:dashDot`, `:lgDashDot`, `:lgDashDotDot`, `:sysDash`, `:sysDot`, `:sysDashDot`, `:sysDashDotDot`;
 the `sys` ones are denser), a cap (`:rnd` round, `:sq` square, `:flat`). LibreOffice's chart lines have no
 compound lines, joins or miter limits: those are errors.
@@ -452,7 +455,7 @@ function _set_marker!(o, st, symbol, size)
     if size !== nothing
         _del_style_attrs!(o, st, ["chart:symbol-width", "chart:symbol-height"])
         if size !== :inherit
-            size isa Real && 2 <= size <= 72 || throw(ODSError("A marker's size is 2 to 72 points."))
+            size isa Real && 1 <= round(size) <= _MAX_CHART_PT || throw(ODSError("A marker's size is 1 to $_MAX_CHART_PT points, in whole points."))
             v = _pts(round(Int, size))
             _set_style_attrs!(o, st, ["chart:symbol-width" => v, "chart:symbol-height" => v])
         end
@@ -469,14 +472,14 @@ end
     setMarkerSymbol(c, i, symbol; point = nothing) / setMarkerSize(c, i, size; point = nothing) -> Chart
     setMarkerFill / setMarkerLineColor / setMarkerLineWidth(c, i, value; point = nothing) -> error
 
-A line, XY or radar series' (or point's, from 1) symbol and size (2 to 72 points). Symbols are
+A line, XY or radar series' (or point's, from 1) symbol and size (1 to 60873552 whole points). Symbols are
 `:circle`, `:square`, `:diamond`, `:triangle`, `:x`, `:plus`, `:star`, `:dash`, `:dot`,
 `:none`, `:auto`, `:arrowDown`, `:arrowLeft`, `:bowTie`, `:hourglass`, `:loStar` and `:vBar`. LibreOffice draws a symbol in its series' colours: a fill or border of its own is an error.
 """
 function setMarker(c::AbstractChart, i::Integer; point = nothing, symbol = nothing, size = nothing, fill = nothing,
                    lineColor = nothing, lineWidth = nothing)
     (fill === nothing && lineColor === nothing && lineWidth === nothing) ||
-        throw(ODSError("LibreOffice draws a marker in its series' colours: it has no fill or border of its own (D-086). Set the series' with `setSeriesFill`."))
+        throw(ODSError("LibreOffice draws a marker in its series' colours: it has no fill or border of its own. Set the series' with `setSeriesFill`."))
     o = _editable(c)
     _check_marker_series(o, i)
     st = point === nothing ? _series_style!(o, i) : _point_style!(o, i, point)
@@ -507,9 +510,9 @@ function _text_attrs(xf, field::Symbol, v)
     field in _TEXT_FIELDS || throw(ODSError("Unknown text property `:$field`: use $(join(string.(":", _TEXT_FIELDS), ", "))."))
     field === :underline && (field = :under); field === :strikethrough && (field = :strike)
     field === :color && (field = :fill); field === :font && (field = :latin)
-    field === :caps && throw(ODSError("LibreOffice's chart text has no capitals setting (D-086)."))
-    field === :kern && throw(ODSError("LibreOffice's chart text has no kerning size (D-086)."))
-    field === :line && throw(ODSError("LibreOffice's chart text outline has no colour or width (D-086)."))
+    field === :caps && throw(ODSError("LibreOffice's chart text has no capitals setting."))
+    field === :kern && throw(ODSError("LibreOffice's chart text has no kerning size."))
+    field === :line && throw(ODSError("LibreOffice's chart text outline has no colour or width."))
     ks = field === :size ? _font_keys("fo:font-size") : field === :bold ? _font_keys("fo:font-weight") :
            field === :italic ? _font_keys("fo:font-style") :
            field === :under ? ["style:text-underline-style", "style:text-underline-type", "style:text-underline-width", "style:text-underline-color"] :
@@ -653,9 +656,9 @@ function setAxisTitleText(c::AbstractChart, ax, text)
     return c
 end
 _title_element(st, paras) = XML.Element("chart:title", paras...; (st === nothing ? () : (Symbol("chart:style-name") => st,))...)
-# A rich title's paragraphs (D-088): a span per run with attributes, its text style (`style:family="text"`)
-# in the object's automatic styles, as LibreOffice's import writes one (F-087); the font as
-# `fo:font-family`, and colours as their RGB (LibreOffice keeps no theme link in a chart, F-085).
+# A rich title's paragraphs: a span per run with attributes, its text style (`style:family="text"`)
+# in the object's automatic styles, as LibreOffice's import writes one; the font as
+# `fo:font-family`, and colours as their RGB (LibreOffice keeps no theme link in a chart).
 function _rich_title_paras(o, rts::RichTextString)
     io = IOBuffer()
     print(io, "<text:p>")
@@ -720,7 +723,7 @@ end
 function _title_xml(text, o, xf)
     text isa RichTextString && return _rich_title_paras(o, text)
     text isa AbstractString && return _title_paras(text)
-    text isa DrawingText || throw(ODSError("LibreOffice's titles can't follow a cell (F-081, D-086): give the text."))
+    text isa DrawingText || throw(ODSError("LibreOffice's titles can't follow a cell: give the text."))
     io = IOBuffer()
     for p in text.paragraphs
         print(io, "<text:p>")
@@ -739,7 +742,7 @@ function _title_xml(text, o, xf)
 end
 
 # A DrawingML run's properties as a text style's (the text property setters' fields): every set field
-# is kept, and LibreOffice's refusals (caps, kerning, an outline) are errors (D-086).
+# is kept, and LibreOffice's refusals (caps, kerning, an outline) are errors.
 function _drawing_run_props(xf, rp::DrawingRunProps)
     out = Pair{String,String}[]
     for (field, v) in ((:size, rp.size), (:bold, rp.bold), (:italic, rp.italic), (:under, rp.under === nothing ? nothing : Symbol(rp.under)),
@@ -756,7 +759,7 @@ end
 const _LEGEND_ODF = Dict(:b => "bottom", :bottom => "bottom", :t => "top", :top => "top", :l => "start", :left => "start",
     :r => "end", :right => "end")
 # The corners: LibreOffice has no corner positions (it reads `top-end` as `end`), so a corner is a
-# custom position, as its import writes `:tr` (F-081): beside the side, in the corner, sized to the
+# custom position, as its import writes `:tr`: beside the side, in the corner, sized to the
 # entries (LibreOffice sizes it again as it draws).
 const _LEGEND_CORNERS = Dict(:tr => (:r, :t), :topRight => (:r, :t), :tl => (:l, :t), :topLeft => (:l, :t),
     :bl => (:l, :b), :bottomLeft => (:l, :b), :br => (:r, :b), :bottomRight => (:r, :b))
@@ -852,7 +855,7 @@ Whether series `i`'s labels show `flag`: `:value`, `:percent`, `:categoryName`, 
 `:legendKey`. LibreOffice has no bubble-size labels: `:bubbleSize` is an error.
 """
 function setLabelFlag(c::AbstractChart, i::Integer, flag::Symbol, on::Bool)
-    flag === :bubbleSize && throw(ODSError("LibreOffice's labels can't show bubble sizes (D-086)."))
+    flag === :bubbleSize && throw(ODSError("LibreOffice's labels can't show bubble sizes."))
     flag in (:value, :percent, :categoryName, :seriesName, :legendKey) ||
         throw(ODSError("Unknown label flag `:$flag`: use :value, :percent, :categoryName, :seriesName or :legendKey."))
     o = _editable(c)
@@ -961,11 +964,11 @@ function setAxisScaling(c::AbstractChart, ax; orientation = nothing, min = nothi
     return _axis_set!(c, ax, attrs)
 end
 # A logarithmic axis (`chart:logarithmic`): LibreOffice's are base 10, and ODF stores no other base, so
-# another is refused (D-084). `:inherit` makes the axis linear again.
+# another is refused. `:inherit` makes the axis linear again.
 function setAxisLogBase(c::AbstractChart, ax, base)
     base === :inherit && return _axis_set!(c, ax, ["chart:logarithmic" => nothing])
     base isa Real && base == 10 ||
-        throw(ODSError("LibreOffice's logarithmic axes are base 10, and ODF stores no other base: give 10 or :inherit (D-084)."))
+        throw(ODSError("LibreOffice's logarithmic axes are base 10, and ODF stores no other base: give 10 or :inherit."))
     _check_value_axis(c, ax)
     return _axis_set!(c, ax, ["chart:logarithmic" => "true"])
 end
@@ -985,10 +988,10 @@ function setAxisMinorUnit(c::AbstractChart, ax, v)
     v === :inherit && return _axis_set!(c, ax, ["chart:interval-minor-divisor" => nothing])
     v isa Real && v > 0 || throw(ODSError("A unit is a positive number."))
     major = getAxisMajorUnit(c, ax)
-    major === nothing && throw(ODSError("LibreOffice stores a minor unit as a division of the major unit: set the major unit first (D-086)."))
+    major === nothing && throw(ODSError("LibreOffice stores a minor unit as a division of the major unit: set the major unit first."))
     k = major / v
     isapprox(k, round(k); atol = 1e-9) && k >= 1 ||
-        throw(ODSError("LibreOffice stores a minor unit as a division of the major unit: $v doesn't divide $major (D-086)."))
+        throw(ODSError("LibreOffice stores a minor unit as a division of the major unit: $v doesn't divide $major."))
     return _axis_set!(c, ax, ["chart:interval-minor-divisor" => string(round(Int, k))])
 end
 _check_value_axis(c, ax) = getChartAxis(c, ax).kind in (:valAx, :dateAx) || throw(ODSError("Units are for value and date axes."))
@@ -1084,10 +1087,11 @@ setAxisNumberFormatLinked(c::AbstractChart, ax, linked::Bool) = _axis_set!(c, ax
 """
     setGroupGapWidth(c, g, pct) / setGroupOverlap(c, g, pct) -> Chart
 
-A bar group's gap width (0 to 500 percent) and overlap (−100 to 100), on its y axis' style.
+A bar group's gap width (0 to 600 percent) and overlap (−100 to 100), on its y axis' style.
 """
 function setGroupGapWidth(c::AbstractChart, g::ChartGroup, pct)
-    pct === :inherit || (pct isa Integer && 0 <= pct <= 500) || throw(ODSError("A gap width is 0 to 500 percent."))
+    # LibreOffice keeps any gap width, but draws them as 0 to 600 %
+    pct === :inherit || (pct isa Integer && 0 <= pct <= 600) || throw(ODSError("A gap width is 0 to 600 percent."))
     return _axis_set!(c, 3 in g.axids ? 4 : 2, ["chart:gap-width" => pct === :inherit ? nothing : string(pct)])
 end
 function setGroupOverlap(c::AbstractChart, g::ChartGroup, pct)
@@ -1096,7 +1100,7 @@ function setGroupOverlap(c::AbstractChart, g::ChartGroup, pct)
 end
 
 #
-# LibreOffice's own (D-076, D-086): trendlines, error bars, label arrangement, explosion
+# LibreOffice's own: trendlines, error bars, label arrangement, explosion
 #
 
 

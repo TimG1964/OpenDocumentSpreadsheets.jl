@@ -1,8 +1,8 @@
-# XLSX.jl's names that this package's consistency rules renamed (code review, Phase 5): kept as aliases,
+# XLSX.jl's names that this package's consistency rules renamed: kept as aliases,
 # `public` but not exported, so code written for XLSX.jl still runs. Each is the same function as its
 # new name. The guide's *Coming from XLSX.jl* page and records/api-divergence.md list them.
 
-# D-104 (R2): one verb, `delete`, for every removal (XLSX.jl's `remove…` and `clear…`)
+# One verb, `delete`, for every removal (XLSX.jl's `remove…` and `clear…`)
 
 """
     removeAutoFilter(sheet)

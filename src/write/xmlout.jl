@@ -1,12 +1,12 @@
 # Writing cells, rows and tables as ODF XML, from the store.
 #
-# A cell is written as LibreOffice writes one (F-005, F-010, F-021): its style, repeat and
+# A cell is written as LibreOffice writes one: its style, repeat and
 # spans, its formula, its value attributes by type, and its text as `text:p` paragraphs
 # (runs of spaces as `text:s`, tabs as `text:tab`, one paragraph per line). Numbers are
-# written in their shortest exact form (D-026); a formula is written without a result,
-# which LibreOffice computes on load (F-028).
+# written in their shortest exact form; a formula is written without a result,
+# which LibreOffice computes on load.
 
-# A text as paragraphs (F-021): lines become text:p; a run of n > 1 spaces, or a space at
+# A text as paragraphs: lines become text:p; a run of n > 1 spaces, or a space at
 # the start or end of a paragraph, becomes text:s; tabs become text:tab.
 function _write_paragraphs(io::IO, s::AbstractString)
     # most texts need no text:s, text:tab or second paragraph: write them at once
@@ -91,7 +91,7 @@ end
 # Numbers, dates, times and durations as text, through the document's digit buffer
 # (`StyleIndex.numbuf`; a document is written by one task at a time) and SheetCore's
 # `write_integer` / `write_float` (adapted from XLSX.jl), so that no string is made for
-# each value (phase 3).
+# each value.
 
 _two(io, buf, x) = SheetCore.write_integer(io, buf, x; mindigits = 2)
 
@@ -110,7 +110,7 @@ function _write_datetime(io::IO, buf::Vector{UInt8}, t::Dates.DateTime)
     ms == 0 || (write(io, UInt8('.')); SheetCore.write_integer(io, buf, ms; mindigits = 3))
 end
 
-# An ISO 8601 duration in LibreOffice's form (F-020): [-]PT{h}H{mm}M{ss[.fffffffff]}S.
+# An ISO 8601 duration in LibreOffice's form: [-]PT{h}H{mm}M{ss[.fffffffff]}S.
 function _write_duration(io::IO, buf::Vector{UInt8}, ns::Int64)
     ns < 0 && write(io, UInt8('-'))
     a = unsigned(abs(Int128(ns)))
@@ -125,7 +125,7 @@ function _write_duration(io::IO, buf::Vector{UInt8}, ns::Int64)
     write(io, UInt8('S'))
 end
 
-# The text of a number as written (D-026).
+# The text of a number as written.
 function _write_number(io::IO, buf::Vector{UInt8}, d::CellData, pool::TextPool)
     if (d.flags & F_INTLIKE) != 0
         d.text != NO_TEXT && d.kind === CK_FLOAT ? write(io, pooltext(pool, d.text)::String) :
@@ -178,7 +178,7 @@ function write_cell(io::IO, d::Union{Nothing,CellData}, styles::StyleIndex, pool
     end
     buf = styles.numbuf
     covered = (d.flags & F_COVERED) != 0
-    # the common cell: a plain number or date, written from a cached prefix (phase 3)
+    # the common cell: a plain number or date, written from a cached prefix
     if repeat == 1 && !covered && d.colspan == 1 && d.rowspan == 1 && d.formula == NO_TEXT &&
        (d.kind === CK_FLOAT || d.kind === CK_DATE) && display
         write(io, _cell_prefix(styles, d.style, d.kind, style_default))
@@ -200,7 +200,7 @@ function write_cell(io::IO, d::Union{Nothing,CellData}, styles::StyleIndex, pool
     repeat > 1 && print(io, " table:number-columns-repeated=\"", repeat, "\"")
     d.colspan > 1 && print(io, " table:number-columns-spanned=\"", d.colspan, "\"")
     d.rowspan > 1 && print(io, " table:number-rows-spanned=\"", d.rowspan, "\"")
-    if matrix !== nothing                          # an array formula's area, as LibreOffice writes it (F-095)
+    if matrix !== nothing                          # an array formula's area, as LibreOffice writes it
         print(io, " table:number-matrix-columns-spanned=\"", column_number(matrix.stop) - column_number(matrix.start) + 1,
               "\" table:number-matrix-rows-spanned=\"", row_number(matrix.stop) - row_number(matrix.start) + 1, '"')
     end
@@ -244,7 +244,7 @@ function write_cell(io::IO, d::Union{Nothing,CellData}, styles::StyleIndex, pool
     else # CK_STRING
         print(io, '>')
         if (d.flags & F_RICH) != 0
-            print(io, styles.rich[d.bits])          # a hyperlink's paragraphs (D-072)
+            print(io, styles.rich[d.bits])          # a hyperlink's paragraphs
         else
             _write_paragraphs(io, something(pooltext(pool, d.text), ""))
         end
@@ -303,7 +303,7 @@ function write_rows(io::IO, rows, styles::StyleIndex, pool::TextPool, from::Int;
     for rd in rows
         rd.row < next && continue
         _write_empty_rows(io, Int(rd.row) - next)
-        # repeated rows holding a merge's anchor are written one by one (F-092: a repeated row's
+        # repeated rows holding a merge's anchor are written one by one (a repeated row's
         # merge is its first row's only)
         alone = rd.count > 1 && _has_anchor(rd)
         for r in (alone ? (Int(rd.row):_lastrow(rd)) : (Int(rd.row):Int(rd.row)))
@@ -319,7 +319,7 @@ function write_rows(io::IO, rows, styles::StyleIndex, pool::TextPool, from::Int;
 end
 
 #
-# Rows with formats (phase 4): the store's cells, the formatted empty cells, and the row and
+# Rows with formats: the store's cells, the formatted empty cells, and the row and
 # column attributes
 #
 
@@ -411,11 +411,11 @@ function write_model_rows(io::IO, s::SheetStore, f::SheetFormats, styles::StyleI
     _row_bounds!(bps, s.rows, from, last)
     _row_bounds!(bps, f.cells, from, last)
     _row_bounds!(bps, f.rows, from, last)
-    _anchor_bounds!(bps, s.rows, from, last)      # each row of repeated merge anchors alone (F-092)
+    _anchor_bounds!(bps, s.rows, from, last)      # each row of repeated merge anchors alone
     _anchor_bounds!(bps, f.cells, from, last)
     if ws !== nothing
-        _edit_bounds!(bps, ws, from, last)        # a row with notes or frames is written alone (D-073, D-074)
-        _val_bounds!(bps, ws, from, last)         # validation blocks start and end segments (D-075)
+        _edit_bounds!(bps, ws, from, last)        # a row with notes or frames is written alone
+        _val_bounds!(bps, ws, from, last)         # validation blocks start and end segments
     end
     if isempty(bps)
         pad || return from
@@ -467,7 +467,7 @@ A sheet made by OpenDocumentSpreadsheets, written whole: its columns, its rows f
 formats, if any), and one empty cell for an empty sheet (as LibreOffice writes one).
 """
 function write_table(io::IO, ws::Worksheet; display::Bool = true)
-    _has_groups(ws.formats) && return _with_groups(o -> _write_table_flat(o, ws; display), io, ws.formats)   # phase 5 step 7
+    _has_groups(ws.formats) && return _with_groups(o -> _write_table_flat(o, ws; display), io, ws.formats)
     return _write_table_flat(io, ws; display)
 end
 
@@ -476,11 +476,11 @@ function _write_table_flat(io::IO, ws::Worksheet; display::Bool = true)
     f = ws.formats
     styles = get_odsfile(ws).styles
     print(io, "<table:table table:name=\""); _escape_attr(io, ws.name); print(io, '"')
-    p = ws.props                                   # a derived table style (phase 5 step 6)
+    p = ws.props                                   # a derived table style
     (p === nothing || p.style === nothing) || (print(io, " table:style-name=\""); _escape_attr(io, p.style); print(io, '"'))
-    pa = ws.print                                  # its print area (phase 5 step 10)
+    pa = ws.print                                  # its print area
     (pa === nothing || pa.area === nothing) || (print(io, " table:print-ranges=\""); _escape_attr(io, pa.area); print(io, '"'))
-    pr = ws.protection                             # its protection (phase 5 step 9)
+    pr = ws.protection                             # its protection
     if pr !== nothing
         for k in _PROT_ATTRS
             haskey(pr.attrs, k) && (print(io, ' ', k, "=\""); _escape_attr(io, pr.attrs[k]); print(io, '"'))
@@ -488,7 +488,7 @@ function _write_table_flat(io::IO, ws::Worksheet; display::Bool = true)
     end
     print(io, '>')
     pr === nothing || print(io, _protection_xml(pr))
-    _page_charts_xml(io, ws)                      # a chart sheet's chart (phase 8 step 7)
+    _page_charts_xml(io, ws)                      # a chart sheet's chart
     dim = store_dimension(s)
     ncols = dim === nothing ? 1 : column_number(dim.stop)
     if f === nothing
@@ -505,7 +505,7 @@ function _write_table_flat(io::IO, ws::Worksheet; display::Bool = true)
             ncols = max(ncols, _lastcol(rd.runs))
         end
         isempty(f.cols) || (ncols = max(ncols, _stop(f.cols[end])))
-        if ws.valrects !== nothing                 # columns validations reach (D-075)
+        if ws.valrects !== nothing                 # columns validations reach
             for (rr, cc, v) in ws.valrects
                 (v === nothing || isempty(rr) || isempty(cc)) || (ncols = max(ncols, last(cc)))
             end
@@ -513,9 +513,9 @@ function _write_table_flat(io::IO, ws::Worksheet; display::Bool = true)
         write_columns(io, f.cols, styles, 1, ncols)
         write_model_rows(io, s, f, styles, 1; display, ws) == 1 && print(io, _EMPTY_ROW)
     end
-    ln = ws.localnames                             # its names (phase 5)
+    ln = ws.localnames                             # its names
     (ln === nothing || isempty(ln)) || print(io, "<table:named-expressions>", _names_xml(ln), "</table:named-expressions>")
-    ws.cfs === nothing || print(io, _cf_element(ws.cfs))   # its conditional formats (phase 7)
-    ws.sparks === nothing || print(io, _spark_element(ws.sparks))   # its sparklines (phase 8 step 8), last
+    ws.cfs === nothing || print(io, _cf_element(ws.cfs))   # its conditional formats
+    ws.sparks === nothing || print(io, _spark_element(ws.sparks))   # its sparklines, last
     print(io, "</table:table>")
 end

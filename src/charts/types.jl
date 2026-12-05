@@ -1,4 +1,4 @@
-# The chart types, with XLSX.jl's names and fields (D-085). A handle holds a chart's identity and
+# The chart types, with XLSX.jl's names and fields. A handle holds a chart's identity and
 # anchor; everything else is read from the chart as it is now, on each call.
 
 """

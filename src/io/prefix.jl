@@ -1,6 +1,6 @@
-# Reading content.xml only as far as one sheet (phase 3). All sheets share content.xml, so a
+# Reading content.xml only as far as one sheet. All sheets share content.xml, so a
 # one-shot read of the first sheet (`readtable`, `readdata`) would otherwise inflate them
-# all. The inflated bytes are walked tag by tag as they arrive (D-047): each `<` is found
+# all. The inflated bytes are walked tag by tag as they arrive: each `<` is found
 # with `findnext` (memchr), and only `table:table` start and end tags are told apart, with
 # their nesting, so that a table inside a sheet doesn't end it. Comments, CDATA and
 # processing instructions are stepped over. Inflating stops at the end tag that closes the

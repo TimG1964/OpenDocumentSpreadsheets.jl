@@ -1,4 +1,4 @@
-# Saving a file in the other container form (D-117): a read `.ods` saved as `.fods`, and the `.fods` saved as
+# Saving a file in the other container form: a read `.ods` saved as `.fods`, and the `.fods` saved as
 # `.ods`, against the same file saved in its own form, on XLSX.jl's benchmark fixtures (bench/fixtures: run
 # make_fixtures.sh first). LibreOffice's `soffice --convert-to` of the same file is timed once for comparison
 # when ODS_SOFFICE (or LibreOffice's usual place) has it; it includes LibreOffice's start-up.

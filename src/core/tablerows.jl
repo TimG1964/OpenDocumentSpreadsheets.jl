@@ -1,5 +1,5 @@
 # Reading a table from a sheet's rows: `eachtablerow`, `TableRowIterator`, `TableRow`,
-# `gettable`, and their Tables.jl interface. Format-independent (D-020): it reads rows only
+# `gettable`, and their Tables.jl interface. Format-independent: it reads rows only
 # through the row protocol below, which each back end implements for its own row types.
 #
 # Adapted from XLSX.jl 0.13.4 (src/table.jl `_eachtablerow`, `_detect_column_range`,
@@ -28,7 +28,7 @@
 #     push the value to a typed column (see `_push_column!`), returning the column
 #   table_rows_batchable(::Type{R}) -> Bool
 #     true when a row stays valid after the source has given the next one; `gettable`
-#     then fills the columns a batch of rows at a time (D-047). Default false.
+#     then fills the columns a batch of rows at a time. Default false.
 #
 
 function table_row_value end

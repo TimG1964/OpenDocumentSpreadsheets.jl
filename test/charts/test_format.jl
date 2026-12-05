@@ -1,5 +1,5 @@
-# Reading charts' formatting (phase 8 step 4, D-085), against LibreOffice's API reading the same files
-# (experiment 039's oracle). Uses `_ch`, `_oracle_charts_lines` and `OC` from test_reading.jl.
+# Reading charts' formatting, against LibreOffice's API reading the same files
+# (test/data/charts/lo-charts-oracle.zip). Uses `_ch`, `_oracle_charts_lines` and `OC` from test_reading.jl.
 
 const _O_SYMBOLS = [:square, :diamond, :arrowDown, :triangle, :dot, :arrowLeft, :bowTie, :hourglass, :circle,
                     :loStar, :x, :plus, :star, :dash, :vBar]

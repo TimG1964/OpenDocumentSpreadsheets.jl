@@ -1,5 +1,5 @@
-# The style model (phase 4, step 2): full cell styles parsed lazily (CellStyle, StyleSheet),
-# added styles deduplicated and written as automatic styles, and the retype rule (D-037).
+# The style model: full cell styles parsed lazily (CellStyle, StyleSheet),
+# added styles deduplicated and written as automatic styles, and the retype rule.
 
 using Dates
 using OpenDocumentSpreadsheets: CellStyle, PropSet, setprops, getprop, parse_cell_style, write_cell_style, stylesheet, cell_style,
@@ -73,7 +73,7 @@ end
     @test style_info(st, three).decimals == 3
 end
 
-@testset "typed styles are unchanged (D-024)" begin
+@testset "typed styles are unchanged" begin
     xf = newods()
     ws = xf[1]
     ws["A1"] = Date(2024, 1, 2); ws["B1"] = true
@@ -87,14 +87,14 @@ end
     @test added_styles_xml(xf.styles) == typed_styles_xml(xf.styles)
 end
 
-# A cell of a new or read sheet given a style by id (the setters come in step 4).
+# A cell of a new or read sheet given a style by id.
 function put!(ws, ref, v, style)
     c = SheetCore.CellRef(ref)
     store_set!(OpenDocumentSpreadsheets._cached_store(ws), row_number(c), column_number(c), encode_value(v, Int32(style), OpenDocumentSpreadsheets._cached_store(ws).pool))
     OpenDocumentSpreadsheets._mark_dirty!(ws, row_number(c), column_number(c))
 end
 
-@testset "retyping keeps the formatting (D-037)" begin
+@testset "retyping keeps the formatting" begin
     xf = newods()
     ws = xf[1]; st = xf.styles
     ws["A1"] = Date(2024, 1, 2)
@@ -111,7 +111,7 @@ end
     ws["A4"] = 6                                    # the same derivation is reused
     put!(ws, "A4", Date(2024, 1, 5), bd); ws["A4"] = 6
     @test getcell(ws, "A4").style == getcell(ws, "A1").style
-    # a plain number-format style gives way, as before (D-027)
+    # a plain number-format style gives way, as before
     ws["B1"] = Date(2024, 1, 2); ws["B1"] = 7
     @test getcell(ws, "B1").style == "Default"
     p = writeods(stmp("retyped.ods"), xf)
@@ -138,7 +138,7 @@ end
     @test cs.parent == "Heading" && cs.datastyle == ""
 end
 
-@testset "patched saves add styles and change nothing else (D-023)" begin
+@testset "patched saves add styles and change nothing else" begin
     src = joinpath(DATA, "lo-scenarios.ods")
     orig = OpenDocumentSpreadsheets.read_xml(OpenDocumentSpreadsheets.open_container(read(src)), :content)
     xf = openods(src; mode = "rw")

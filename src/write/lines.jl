@@ -1,13 +1,13 @@
-# Inserting and deleting rows and columns (phase 5 step 3: D-050, D-051, D-052, D-054).
+# Inserting and deleting rows and columns.
 #
 # The model is updated at once:
 #   - the edited sheet's cells (store), formatted empty cells, row and column formats and merges
-#     move; inserted lines take LibreOffice's formats (D-051)
+#     move; inserted lines take LibreOffice's formats
 #   - every formula in every sheet, and every defined name, is rewritten (src/formula/refs.jl)
 #   - the edit records (`dirty`, `rects`, `rows_touched`) move with the lines
 # and the operation is logged (`xf.ops`), with an `IndexMap` per sheet read from the file, so that a
 # patched save can find where each original line went and rewrite the references in the text it
-# copies (D-023, D-049).
+# copies.
 
 #
 # Run lists
@@ -174,7 +174,7 @@ function _line_after(x::Int, at::Int, n::Int)
 end
 
 # A range of lines after the operation (empty when wholly deleted). An insert inside a range, or at
-# its last line, grows it (F-043).
+# its last line, grows it.
 function _range_after(r::UnitRange{Int}, at::Int, n::Int, max::Int)
     lo, hi = first(r), last(r)
     if n > 0
@@ -228,7 +228,7 @@ function _set_merge_state!(s::SheetStore, f::SheetFormats, row::Int, col::Int, c
     return
 end
 
-# What LibreOffice refuses for an array formula (F-095): inserting lines at the first of its lines
+# What LibreOffice refuses for an array formula: inserting lines at the first of its lines
 # or inside them, when it has more than one (an array one row deep moves down when a row is
 # inserted at it); deleting part of it; and pushing it past the sheet's end. `at`, `n` as `shift_lines!`.
 function _check_array_lines(ws::Worksheet, s::SheetStore, axis::Int, at::Int, n::Int)
@@ -274,7 +274,7 @@ end
 
 # The merges after the operation (on line numbers already moved): a merge moves, grows and shrinks
 # as a range; one whose anchor line is deleted, or that is left as one cell, goes and its cells are
-# uncovered (experiment 021).
+# uncovered.
 function _shift_merges!(s::SheetStore, f::SheetFormats, axis::Int, at::Int, n::Int)
     max = axis == 1 ? SheetCore.MAX_ROWS : SheetCore.MAX_COLS
     kept = CellRange[]
@@ -339,7 +339,7 @@ end
 # The style a new cell copies from a neighbour's data, or -1 for none.
 _copied_style(d::CellData) = d.style > 0 ? d.style : Int32(-1)
 
-# Inserted lines' formats (D-051, F-045): rows copy the row above's cell styles; columns copy the
+# Inserted lines' formats: rows copy the row above's cell styles; columns copy the
 # left column's cell styles and default cell style. Not hidden; nothing at line 1.
 function _format_new_lines!(s::SheetStore, f::SheetFormats, axis::Int, at::Int, n::Int)
     at == 1 && return
@@ -414,10 +414,10 @@ end
 
 # Every formula of every sheet, and every defined name, rewritten by `op` (src/formula/refs.jl).
 # Formulas are rewritten before the cells move: a formula's cell is where it was when the
-# operation happened (the end-of-sheet rule of F-043 needs it).
+# operation happened (LibreOffice's end-of-sheet rule needs it).
 function _rewrite_model_refs!(xf::ODSFile, op::RefOp)
     for ws in _sheets(xf)
-        # a print area set by OpenDocumentSpreadsheets (phase 5 step 10): the file's are replayed with the text
+        # a print area set by OpenDocumentSpreadsheets: the file's are replayed with the text
         pa = ws.print
         if pa !== nothing && pa.area_changed && pa.area !== nothing
             pa.area = rewrite_rangelist(pa.area, op, RefContext(ws.name))
@@ -439,16 +439,16 @@ function _rewrite_model_refs!(xf::ODSFile, op::RefOp)
             end
             changed && (s.rows[i] = RowData(rd.row, rd.count, runs))
         end
-        _maybe_compact!(s)                     # the replaced formulas go (experiment 045)
+        _maybe_compact!(s)                     # the replaced formulas go
         ln = ws.localnames
         ln === nothing || (ws.localnames = [_rewrite_name(dn, op) for dn in ln])
     end
     xf.names = [_rewrite_name(dn, op) for dn in xf.names]
-    _rewrite_rule_refs!(xf, op)                        # validations added (phase 6 step 6)
-    _rewrite_db_refs!(xf, op)                          # tables added or changed (phase 6 step 7)
-    _rewrite_cf_refs!(xf, op)                          # conditional formats read or set (phase 7)
-    _rewrite_spark_refs!(xf, op)                       # sparklines read or set (phase 8 step 8)
-    _rewrite_chart_refs!(xf, op)                       # charts added or edited (phase 8)
+    _rewrite_rule_refs!(xf, op)                        # validations added
+    _rewrite_db_refs!(xf, op)                          # tables added or changed
+    _rewrite_cf_refs!(xf, op)                          # conditional formats read or set
+    _rewrite_spark_refs!(xf, op)                       # sparklines read or set
+    _rewrite_chart_refs!(xf, op)                       # charts added or edited
     return
 end
 
@@ -467,15 +467,16 @@ function _base_sheet(base::AbstractString)
     return r === nothing ? nothing : r[1].sheet
 end
 
-# A name's base: rows and columns don't move it (F-044); sheet operations do, unmarked (F-047).
+# A name's base: rows and columns don't move it; sheet operations do, unmarked.
 _rewrite_base(base::AbstractString, op::LineShift) = base
 _rewrite_base(base::AbstractString, op::RefOp) = rewrite_rangelist(base, op, RefContext(""; marked = false))
 
-# Whether a cell's formatting counts for D-052: a style other than Default, covered, or spanning.
+# Whether a cell's formatting counts when an insert would push it off the sheet (LibreOffice
+# refuses that insert): a style other than Default, covered, or spanning.
 # LibreOffice writes explicit Default cells across whole rows, which don't block an insert.
 _formatted_cell(d::CellData) = d.style > 0 || d.flags & F_COVERED != 0 || d.colspan > 1 || d.rowspan > 1
 
-# The first cell that an insert would push off the sheet, or nothing (D-052, F-046). A value or
+# The first cell that an insert would push off the sheet, or nothing. A value or
 # formula pushed off blocks it; formatting only when it would be lost entirely: a run of equal cells
 # that starts before the pushed-off lines is only cut short (row 5 formatted across all columns
 # doesn't block a column insert; a fill on XFD5 alone does).
@@ -541,9 +542,9 @@ end
 # The changes of `shift_lines!`, once its checks are done.
 function _shift_lines_now!(xf::ODSFile, ws::Worksheet, sheets, s::SheetStore, f::SheetFormats, axis::Int, at::Int, n::Int, maxl::Int)
     d1 = at; d2 = at - n - 1
-    # shapes in deleted cells that reach beyond them stay, in the cell now at their place (F-060)
+    # shapes in deleted cells that reach beyond them stay, in the cell now at their place
     rescued = n < 0 ? _rescued_frames(ws, axis, d1, d2) : nothing
-    # validations: inserted cells take those of the line before them (F-068)
+    # validations: inserted cells take those of the line before them
     vcopy = n > 0 && at > 1 ? _line_vals(ws, axis, at - 1) : nothing
     # formulas are rewritten where their cells are now: split the runs at the edges first
     if n < 0
@@ -592,10 +593,10 @@ function _shift_lines_now!(xf::ODSFile, ws::Worksheet, sheets, s::SheetStore, f:
         s.cols = [ColRun(c.col, c.count, c.default, c.visibility == _VISIBLE) for c in f.cols]
     end
     n > 0 && _format_new_lines!(s, f, axis, at, n)
-    _shift_sheet_groups!(f, axis, at, n, maxl)        # groups (phase 5 step 7, F-052)
-    _shift_titles!(f, axis, at, n, maxl)              # print titles (step 10)
-    _shift_notes!(ws, axis, at, n)                    # notes set or removed (phase 6 step 4)
-    _shift_sortclear!(ws, axis, at, n)                # cells a sort filled (phase 6 step 9)
+    _shift_sheet_groups!(f, axis, at, n, maxl)        # groups
+    _shift_titles!(f, axis, at, n, maxl)              # print titles
+    _shift_notes!(ws, axis, at, n)                    # notes set or removed
+    _shift_sortclear!(ws, axis, at, n)                # cells a sort filled
     merged = _shift_merges!(s, f, axis, at, n)
     _shift_arrays!(s, axis, at, n)
     s.stale = true
@@ -609,8 +610,8 @@ function _shift_lines_now!(xf::ODSFile, ws::Worksheet, sheets, s::SheetStore, f:
                         (ws.colmap === nothing ? (ws.colmap = IndexMap(maxl)) : ws.colmap)
         n > 0 ? insert_lines!(m, at, n) : delete_lines!(m, d1, d2)
     end
-    _shift_frames!(ws, axis, at, n, rescued)          # pictures (phase 6 step 5): after the edits moved
-    _shift_valrects!(ws, axis, at, n, vcopy)          # validations (phase 6 step 6): likewise
+    _shift_frames!(ws, axis, at, n, rescued)          # pictures: after the edits moved
+    _shift_valrects!(ws, axis, at, n, vcopy)          # validations: likewise
     isnewfile(xf) || push!(xf.ops, op)
     return
 end

@@ -1,5 +1,5 @@
-# Cell values: parsing the value attributes, the value types (D-016, D-017, F-018 to F-023),
-# text content, and the LibreOffice-written lo-values fixture (experiment 007's cases).
+# Cell values: parsing the value attributes, the value types,
+# text content, and the LibreOffice-written lo-values fixture.
 
 using Dates
 using OpenDocumentSpreadsheets: parse_odf_date, parse_odf_duration, duration_value, _is_intlike, getcell, Cell, EmptyCell, getFormula
@@ -35,7 +35,7 @@ end
     @test parse_odf_duration("13:45") === nothing
     @test parse_odf_duration("P") === nothing
     @test parse_odf_duration("PT5X") === nothing
-    # D-017: Time under 24 hours, else a canonical CompoundPeriod
+    # Time under 24 hours, else a canonical CompoundPeriod
     @test duration_value(ns(13, 45, 30)) === Time(13, 45, 30)
     @test duration_value(ns(36)) == Dates.canonicalize(Day(1) + Hour(12))
     @test duration_value(ns(24)) == Dates.canonicalize(Dates.CompoundPeriod(Day(1)))
@@ -49,19 +49,19 @@ end
     @test !_is_intlike("") && !_is_intlike("-") && !_is_intlike("1.5E+300")
 end
 
-# experiment 007's cases, as LibreOffice re-saved them: label => (value, datatype)
+# the fixture's cases, as LibreOffice re-saved them: label => (value, datatype)
 const LO_VALUES = [
     "float 7 style=nothing" => (Int64(7), :float),
     "float 7 style=N0" => (Int64(7), :float),
-    "float 7 style=N2" => (7.0, :float),              # the format shows decimals (D-016)
+    "float 7 style=N2" => (7.0, :float),              # the format shows decimals
     "float 7.0 style=nothing" => (Int64(7), :float),
     "float 7.5 style=N0" => (7.5, :float),
     "float 0.1 style=nothing" => (0.1, :float),
     "float 1e-20 style=nothing" => (1.0e-20, :float),
     "float 1.5E+300 style=nothing" => (1.5e300, :float),
-    "float 123456789012345678 style=nothing" => (1.23456789012346e17, :float),   # F-018
+    "float 123456789012345678 style=nothing" => (1.23456789012346e17, :float),   # LibreOffice writes 15 digits
     "float -0 style=nothing" => (Int64(0), :float),
-    "float 0.30000000000000004 style=nothing" => (0.3, :float),                  # F-018
+    "float 0.30000000000000004 style=nothing" => (0.3, :float),                  # LibreOffice writes 15 digits
     "float 3.141592653589793 style=nothing" => (3.14159265358979, :float),
     "float -2.5 style=N0" => (-2.5, :float),
     "float 1234567.891 style=N2" => (1234567.891, :float),
@@ -75,7 +75,7 @@ const LO_VALUES = [
     "currency GBP 5.25 C0" => (5.25, :currency),
     "date 2024-03-05 D" => (Date(2024, 3, 5), :date),
     "date 2024-03-05T00:00:00 D" => (Date(2024, 3, 5), :date),
-    "date 2024-03-05T00:00:00 DT" => (DateTime(2024, 3, 5), :date),         # F-019
+    "date 2024-03-05T00:00:00 DT" => (DateTime(2024, 3, 5), :date),         # a date-time at midnight
     "date 2024-03-05T13:45:30 DT" => (DateTime(2024, 3, 5, 13, 45, 30), :date),
     "date 2024-03-05T13:45:30.25 DT" => (DateTime(2024, 3, 5, 13, 45, 30, 250), :date),
     "date 2024-03-05T13:45:30 D" => (DateTime(2024, 3, 5, 13, 45, 30), :date),
@@ -105,9 +105,9 @@ const LO_VALUES = [
     "text line-break" => ("a\nb", :string),
     "text span" => ("aboldc", :string),
     "text link" => ("see here", :string),
-    "text string-value attr" => ("attr wins?", :string),     # F-021
+    "text string-value attr" => ("attr wins?", :string),     # office:string-value wins, as in LibreOffice
     "text empty p" => (missing, :string),
-    "text no p" => (missing, :none),                          # F-022: an empty cell
+    "text no p" => (missing, :none),                          # an empty cell
     "text entities" => ("<a> & \"q\" é", :string),
     "text with style X" => ("0123", :string),
     "no value-type, p" => ("orphan text", :string),
@@ -115,7 +115,7 @@ const LO_VALUES = [
     "text CR in p" => ("a\nb", :string),
     "formula num" => (Int64(2), :float),
     "formula str" => ("abc", :string),
-    "formula empty str" => (missing, :empty),                 # F-022: no value type
+    "formula empty str" => (missing, :empty),                 # no value type
     "formula bool" => (true, :boolean),
     "formula date" => (Date(2024, 3, 5), :date),
     "formula time" => (Time(1, 2, 3), :time),
@@ -190,7 +190,7 @@ open_fods(body; cache = true, kw...) = openods(IOBuffer(fods(body; kw...)); enab
     cell(x) = "<table:table name=\"x\"><table:table-row><table:table-cell office:value-type=\"string\">$x</table:table-cell></table:table-row></table:table>"
     rd(x) = open_fods(replace(cell(x), "name=" => "table:name="))[1]["A1"]
     @test rd("<text:p>a<text:span>b<text:span>c</text:span></text:span>d</text:p>") == "abcd"
-    @test rd("<text:p>a<text:s text:c=\"0\"/>b</text:p>") == "a b"      # LibreOffice: one space (F-092)
+    @test rd("<text:p>a<text:s text:c=\"0\"/>b</text:p>") == "a b"      # LibreOffice: one space
     @test rd("<text:p>x<office:annotation><text:p>note</text:p></office:annotation>y</text:p>") == "xy"
     @test rd("<office:annotation><text:p>note</text:p></office:annotation><text:p>v</text:p>") == "v"
     @test rd("<text:h>head</text:h><text:p>body</text:p>") == "head\nbody"
@@ -200,7 +200,7 @@ open_fods(body; cache = true, kw...) = openods(IOBuffer(fods(body; kw...)); enab
     @test rd("<text:p>one</text:p><text:p/><text:p>three</text:p>") == "one\n\nthree"
 end
 
-@testset "Int or Float by data style (D-016)" begin
+@testset "Int or Float by data style" begin
     styles = """
     <number:number-style style:name="N2"><number:number number:decimal-places="2"/></number:number-style>
     <number:number-style style:name="N0"><number:number number:decimal-places="0"/></number:number-style>
@@ -231,7 +231,7 @@ end
         @test typeof.(ws["A1:J1"]) == [Int64 Float64 Float64 Float64 Int64 Float64 Float64 Float64 Int64 Int64]
         @test ws["A2"] === 3.0                   # the row's default style
         @test ws["A3"] == DateTime(2024, 1, 2)   # a date style showing a time
-        @test getcell(ws, "C1").style == "dec"   # the column's default style (F-009)
+        @test getcell(ws, "C1").style == "dec"   # the column's default style
         @test getcell(ws, "J1").style == "Default"
     end
 end
@@ -254,7 +254,7 @@ end
     @test !isempty(getcell(ws, "H1"))
 end
 
-@testset "counts, spans and spaces from a file (F-092)" begin
+@testset "counts, spans and spaces from a file" begin
     using OpenDocumentSpreadsheets: _file_count, _space_count, _parse_float
     MR, MC = OpenDocumentSpreadsheets.SheetCore.MAX_ROWS, OpenDocumentSpreadsheets.SheetCore.MAX_COLS
     # counts are read as Int64, so a 32-bit build reads 3000000000 as a 64-bit one does

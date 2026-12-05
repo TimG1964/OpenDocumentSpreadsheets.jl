@@ -1,5 +1,5 @@
-# Printing (phase 5 step 10; D-063): page setup, margins, print options, print areas, print titles and
-# headers and footers, with XLSX.jl's API and LibreOffice's forms (experiment 026, F-055).
+# Printing: page setup, margins, print options, print areas, print titles and
+# headers and footers, with XLSX.jl's API and LibreOffice's forms.
 #
 # Adapted from XLSX.jl 0.13.4 (src/sheetsettings.jl `setPageSetup`, `getPageSetup`, `setPageMargins`,
 # `getPageMargins`, `setPrintOptions`, `getPrintOptions`, `setPrintArea`, `getPrintArea`,
@@ -12,12 +12,12 @@
 #
 # A sheet's page style is copied on write (the plan's choice): its first change gives it a page style
 # of its own, `PageStyle_<sheet>` as LibreOffice names the ones its import makes, made from the one it
-# had (or LibreOffice's default), and its table style names it (D-059's derived table styles).
+# had (or LibreOffice's default), and its table style names it (a derived table style).
 
 const PAPER_SIZES = (letter = 1, tabloid = 3, ledger = 4, legal = 5, executive = 7,
                      A3 = 8, A4 = 9, A5 = 11, B4 = 12, B5 = 13)
 
-# Excel's paper numbers and the sizes (cm, portrait) LibreOffice's import gives them (F-055).
+# Excel's paper numbers and the sizes (cm, portrait) LibreOffice's import gives them.
 const _EXCEL_PAPER = Dict(1 => (21.59, 27.94), 3 => (27.94, 43.18), 4 => (43.18, 27.94), 5 => (21.59, 35.56),   # ledger: wide, as the import gives it
                           7 => (18.415, 26.67), 8 => (29.7, 42.0), 9 => (21.001, 29.7), 11 => (14.801, 21.001),
                           12 => (25.7, 36.4), 13 => (18.2, 25.7), 70 => (10.5, 14.801))
@@ -67,7 +67,7 @@ end
 const _STYLE_SECTIONS = ("office:font-face-decls", "office:styles", "office:automatic-styles", "office:master-styles")
 
 # The element `<tag style:name="name" …>` of a document's style sections, as text, or nothing. Read
-# as XML.jl trees (D-101): any quoting, and names with any character.
+# as XML.jl trees: any quoting, and names with any character.
 function _named_element(doc::AbstractString, tag::AbstractString, name::AbstractString)
     isempty(doc) && return nothing
     _, _, kids = _top_elements(doc)
@@ -138,7 +138,7 @@ function _print_state(ws::Worksheet)
             tag == "style:header-style" ? (hprops = pr) : (fprops = pr)
         end
     end
-    # Excel's margins, as LibreOffice's import maps them (F-055): with a header shown, the page's top
+    # Excel's margins, as LibreOffice's import maps them: with a header shown, the page's top
     # margin is the header's distance and the header's height the rest of Excel's top margin
     L = _cm_attr(lprops, "fo:margin-left", _LO_MARGIN_CM); R = _cm_attr(lprops, "fo:margin-right", _LO_MARGIN_CM)
     T = _cm_attr(lprops, "fo:margin-top", _LO_MARGIN_CM); B = _cm_attr(lprops, "fo:margin-bottom", _LO_MARGIN_CM)
@@ -167,7 +167,7 @@ end
 
 _cm_text(x::Real) = _length_text(round(Float64(x); digits = 3))
 
-# LibreOffice's margins from Excel's (F-055).
+# LibreOffice's margins from Excel's.
 function _apply_margins!(p::PrintState)
     L, R, T, B, H, F = p.margins .* _IN
     _put!(p.lprops, "fo:margin-left", _cm_text(L)); _put!(p.lprops, "fo:margin-right", _cm_text(R))
@@ -250,16 +250,16 @@ keywords given change.
 - `orientation`: `:portrait` or `:landscape` (the page's width and height swap)
 - `paperSize`: one of $(join((":$k" for k in keys(PAPER_SIZES)), ", ")), or a paper's number
   (`70` is A6); the page gets that paper's size
-- `scale`: a percentage, 10 to 400
-- `fitToWidth`, `fitToHeight`: the pages to fit the sheet on, across and down (0: as many as
-  needed). `scale` and fitting are alternatives: giving one turns the other off.
+- `scale`: a percentage, 10 to 32767 (LibreOffice prints any of them; its dialog offers 10 to 400)
+- `fitToWidth`, `fitToHeight`: the pages to fit the sheet on, across and down, at most 32767 (0:
+  as many as needed). `scale` and fitting are alternatives: giving one turns the other off.
 
 Also:
 - `paperWidth`, `paperHeight`: any paper size, in `unit`s (`:cm`, the default, `:mm`, `:in` or
   `:pt`), instead of `paperSize`. Without `orientation`, the page is landscape when it is wider
   than high, as LibreOffice's page dialog makes it; with it, the two are swapped to suit.
-- `scaleToPages`: fit the sheet on this many pages in all (`style:scale-to-pages`), a third
-  alternative to `scale` and fitting.
+- `scaleToPages`: fit the sheet on this many pages in all (`style:scale-to-pages`), 1 to 32767,
+  a third alternative to `scale` and fitting.
 
 A sheet gets a page style of its own on its first change (`PageStyle_<sheet>`), made from the one
 it had.
@@ -278,7 +278,7 @@ function setPageSetup(ws::Worksheet; orientation::Union{Nothing,Symbol} = nothin
     fit = fitToWidth !== nothing || fitToHeight !== nothing
     if scaleToPages !== nothing
         (fit || scale !== nothing) && throw(ODSError("Give one of `scale`, `fitToWidth`/`fitToHeight` and `scaleToPages`: LibreOffice uses one of them."))
-        1 <= scaleToPages <= 1000 || throw(ODSError("Invalid `scaleToPages` $scaleToPages. Must be from 1 to 1000."))
+        1 <= scaleToPages <= 32767 || throw(ODSError("Invalid `scaleToPages` $scaleToPages. Must be from 1 to 32767."))
     end
     orientation === nothing || orientation in (:portrait, :landscape) ||
         throw(ODSError("Invalid `orientation` `:$orientation`. Must be `:portrait` or `:landscape`."))
@@ -291,8 +291,10 @@ function setPageSetup(ws::Worksheet; orientation::Union{Nothing,Symbol} = nothin
     end
     if scale !== nothing
         fit && throw(ODSError("Give `scale` or `fitToWidth`/`fitToHeight`, not both: LibreOffice uses one or the other."))
-        10 <= scale <= 400 || throw(ODSError("Invalid `scale` $scale. Must be from 10 to 400 (percent)."))
+        # LibreOffice keeps 1 to 32767 % (it clamps larger ones), but prints anything under 10 % at 10 %
+        10 <= scale <= 32767 || throw(ODSError("Invalid `scale` $scale. Must be from 10 to 32767 (percent)."))
     end
+    # LibreOffice keeps 0 to 32767 pages, and clamps larger counts
     for (k, v) in (("fitToWidth", fitToWidth), ("fitToHeight", fitToHeight))
         v === nothing || 0 <= v <= 32767 || throw(ODSError("Invalid `$k` $v. Must be from 0 (as many pages as needed) to 32767."))
     end
@@ -417,7 +419,7 @@ getPageMargins(ws::Worksheet) = NamedTuple{keys(_PAGE_MARGINS)}(Tuple(round.(_pr
 # Print options
 #
 
-# XLSX.jl's, then LibreOffice's own (D-076): the `style:print` tokens Excel has no option for.
+# XLSX.jl's, then LibreOffice's own: the `style:print` tokens Excel has no option for.
 const _LO_PRINT_TOKENS = (comments = "annotations", formulas = "formulas", zeroValues = "zero-values",
                           charts = "charts", drawings = "drawings", objects = "objects")
 const _PRINT_OPTIONS = (:gridLines, :headings, :horizontalCentered, :verticalCentered, keys(_LO_PRINT_TOKENS)...)
@@ -551,7 +553,7 @@ end
 _area_changed(ws::Worksheet) = ws.print !== nothing && ws.print.area_changed
 
 #
-# Print titles: the table's header rows and columns (F-055), rebuilt as the groups are (groups.jl)
+# Print titles: the table's header rows and columns, rebuilt as the groups are (groups.jl)
 #
 
 """
@@ -603,7 +605,7 @@ function deletePrintTitles(ws::Worksheet)
 end
 
 #
-# Headers and footers: Excel's codes ↔ ODF's fields and text styles (F-055)
+# Headers and footers: Excel's codes ↔ ODF's fields and text styles
 #
 
 const _HEADER_FOOTER_PARTS = (header = "style:header", footer = "style:footer", evenHeader = "style:header-left",
@@ -611,7 +613,6 @@ const _HEADER_FOOTER_PARTS = (header = "style:header", footer = "style:footer", 
 const _HEADER_FOOTER_FLAGS = (differentOddEven = false, differentFirst = false, scaleWithDoc = true, alignWithMargins = true)
 const _HEADER_FOOTER_SECTIONS = (left = 'L', center = 'C', right = 'R')
 const _HEADER_FOOTER_FIELDS = (page = "&P", pages = "&N", date = "&D", time = "&T", file = "&F", path = "&Z", sheet = "&A")
-const _HEADER_FOOTER_MAX = 255
 
 """
     headerFooterField(field::Symbol) -> String
@@ -645,7 +646,7 @@ function headerFooterFont(; name::Union{Nothing,AbstractString} = nothing, bold:
         print(io, "&\"", something(name, "-"), ',', style, '"')
     end
     if size !== nothing
-        1 <= size <= 1000 || throw(ODSError("Invalid font `size` $size. Must be from 1 to 1000."))   # LibreOffice's range (F-101)
+        1 <= size <= 1000 || throw(ODSError("Invalid font `size` $size. Must be from 1 to 1000."))   # LibreOffice's range
         print(io, '&', size)
     end
     if under !== nothing
@@ -776,7 +777,7 @@ function _section_xml(xf::ODSFile, text::AbstractString)
             while e <= lastindex(text) && isdigit(text[e])
                 e = nextind(text, e)
             end
-            # LibreOffice takes 1 to 1000 pt and ignores any other size, keeping the size so far (experiment 046)
+            # LibreOffice takes 1 to 1000 pt and ignores any other size, keeping the size so far
             sz = tryparse(Int, SubString(text, j, prevind(text, e)))
             sz !== nothing && 1 <= sz <= 1000 && (font.size = sz)
             k = e
@@ -871,7 +872,7 @@ function _text_style_font(xf::ODSFile, doc::AbstractString, name::AbstractString
     f.bold = _get(a, "fo:font-weight", "normal") in ("bold", "700", "800", "900")
     f.italic = _get(a, "fo:font-style", "normal") == "italic"
     sz = _get(a, "fo:font-size")
-    # a size code is 1 to 1000 (F-101); a size outside that has none, and the run keeps the size so far, as
+    # a size code is 1 to 1000; a size outside that has none, and the run keeps the size so far, as
     # `setHeaderFooter` reads such a code
     p = sz === nothing ? nothing : _length_pt(sz)
     if p !== nothing && 0 < p < 1001                         # bounded first: `round(Int, …)` of a huge size throws
@@ -1072,10 +1073,8 @@ function setHeaderFooter(ws::Worksheet; kw...)
 end
 
 _header_footer_text(v, k::Symbol) = throw(ODSError("`$k` must be a string, or a `NamedTuple` of `left`, `center` and `right` sections. Found `$(repr(v))`."))
-function _header_footer_text(v::AbstractString, k::Symbol)
-    length(v) <= _HEADER_FOOTER_MAX ||
-        throw(ODSError("`$k` is $(length(v)) characters long. At most $_HEADER_FOOTER_MAX are allowed, codes included (Excel's limit)."))
-    _check_xml_text(v)
+function _header_footer_text(v::AbstractString, ::Symbol)
+    _check_xml_text(v)                     # any length: LibreOffice keeps headers of any length
     return String(v)
 end
 function _header_footer_text(v::NamedTuple, k::Symbol)

@@ -1,13 +1,13 @@
-# Conditional formats (phase 7, D-081): reading LibreOffice's rules, clearing them, the patched save,
+# Conditional formats: reading LibreOffice's rules, clearing them, the patched save,
 # and rules through structural edits. The expectations are LibreOffice's API reading the same files
-# (experiment 038's oracle, `test/data/conditional/*.tsv`) and LibreOffice reading ours.
+# (`test/data/conditional/*.tsv`) and LibreOffice reading ours.
 using Test
 using OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: ODSError, getConditionalFormats, deleteConditionalFormats
 
 _cfd(f) = joinpath(@__DIR__, "..", "data", "conditional", f)
 
-# The oracle's operator numbers (F-073) as XLSX.jl's types.
+# The oracle's operator numbers as XLSX.jl's types.
 function _cf_oracle_type(kind, fields)
     kind == "date" && return "timePeriod"
     kind == "colorscale" && return "colorScale"
@@ -100,7 +100,7 @@ end
         r = readods(writeods(joinpath(dir, "cleared.ods"), xf))
         @test _cf_ours(r["CF"]) == _cf_ours(ws)
         el = _cf_elements(r)
-        @test el["Other"] == "<calcext:conditional-formats/>"   # emptied, not removed (F-075)
+        @test el["Other"] == "<calcext:conditional-formats/>"   # emptied, not removed
         orig = readods(_cfd("lo-cf-import.ods"))
         a = replace(orig.content, r"<calcext:conditional-formats>.*?</calcext:conditional-formats>"s => "")
         b = replace(r.content, r"<calcext:conditional-formats(?:/>|>.*?</calcext:conditional-formats>)"s => "")
@@ -114,7 +114,7 @@ end
         @test !occursin("calcext:conditional-formats", readods(writeods(joinpath(dir, "n.ods"), n)).content)
     end
 
-    @testset "Rules follow inserts, deletes and copies as in LibreOffice (experiment 038 part B)" begin
+    @testset "Rules follow inserts, deletes and copies as in LibreOffice" begin
         base = _cfd("lo-cf-ops-base.ods")
         ops = Dict(
             "ins-row5" => ws -> insertRows(ws, 5), "ins-row11" => ws -> insertRows(ws, 11),
@@ -136,7 +136,7 @@ end
                 @test _cf_ours(readods(writeods(joinpath(dir, "$name-$read_first.ods"), xf))["S"]) == expect
             end
         end
-        # the conditions as LibreOffice rewrote them (experiment 038's out/lo/ops-del-row1.fods)
+        # the conditions as LibreOffice rewrote them (after deleting row 1)
         xf = openods(base; mode = "rw"); deleteRows(xf["S"], 1)
         el = _cf_elements(readods(writeods(joinpath(dir, "d1.ods"), xf)))["S"]
         @test occursin("<calcext:conditional-format calcext:target-range-address=\"S.C1:S.C9\"><calcext:condition calcext:apply-style-name=\"Good\" calcext:value=\"formula-is([#REF!]&gt;[#REF!])\" calcext:base-cell-address=\"S.C1\"/></calcext:conditional-format>", el)

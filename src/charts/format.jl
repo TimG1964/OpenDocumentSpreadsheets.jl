@@ -1,5 +1,5 @@
-# Reading a chart's formatting (phase 8 step 4): XLSX.jl's getters, filled from the chart's ODF
-# styles (F-082). LibreOffice keeps every part's formatting in its own automatic style; its cascade is
+# Reading a chart's formatting: XLSX.jl's getters, filled from the chart's ODF
+# styles. LibreOffice keeps every part's formatting in its own automatic style; its cascade is
 # a point's style, then its series'.
 
 #
@@ -37,7 +37,7 @@ function _fill(d::Dict{String,String})
 end
 
 # Line caps as XLSX.jl names them and as ODF writes them (the setter also takes `:round` and `:square`),
-# and back: the getters' table is the setters' turned round, not kept apart (code review, Phase 3).
+# and back: the getters' table is the setters' turned round, not kept apart.
 const _CAPS_ODF = Dict(:rnd => "round", :sq => "square", :flat => "butt")
 const _CAP_ALIASES = Dict(:round => :rnd, :square => :sq)
 const _CAPS = Dict(v => string(k) for (k, v) in _CAPS_ODF)
@@ -634,7 +634,7 @@ _stock_marker(c::AbstractChart, tag::String) = (doc = _doc(c); pa = _plot_area(d
 getUpBarShapeProps(c::AbstractChart, ::ChartUpDownBars) = _stock_marker(c, "chart:stock-gain-marker")
 getDownBarShapeProps(c::AbstractChart, ::ChartUpDownBars) = _stock_marker(c, "chart:stock-loss-marker")
 
-# A group's gap width and overlap are kept on its y axis's style (F-082).
+# A group's gap width and overlap are kept on its y axis's style.
 _group_axis_style(doc::_ChartDoc, g::ChartGroup) =
     (n = _axis_node(doc, 3 in g.axids ? 4 : 2); n === nothing ? Dict{String,String}() : _style(doc, n))
 

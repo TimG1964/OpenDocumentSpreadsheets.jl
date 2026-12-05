@@ -1,7 +1,7 @@
 # OpenFormula: a tokenizer for the formulas ODF stores (`table:formula="of:=SUM([.A1:.B2];1)"`)
-# and a renderer to LibreOffice's UI notation (`=SUM(A1:B2,1)`), for `getFormula` (D-018).
+# and a renderer to LibreOffice's UI notation (`=SUM(A1:B2,1)`), for `getFormula`.
 #
-# The rules come from LibreOffice 26.8.3 itself (experiment 008, F-024, F-025):
+# The rules come from LibreOffice 26.8.3 itself:
 #   - references lose their brackets and a leading "." (this sheet): [.A1] → A1,
 #     [Plain.A1:'My sheet'.B2] → Plain.A1:'My sheet'.B2, [.A:.A] → A:A
 #   - function arguments ";" → ","; in inline arrays ";" → "," and "|" → ";"
@@ -10,7 +10,7 @@
 #     LEGACY., with a few renames; LET parameters lose "_xlpm."; names LibreOffice does not
 #     know are stored in lower case and shown as they are
 #   - everything else (strings, numbers, error literals, operators, spaces) is kept
-# The tokens keep the source text exactly, so that phase 5 can shift references with them.
+# The tokens keep the source text exactly, so that structural edits can shift references with them.
 
 @enum FormulaTokenKind::UInt8 begin
     FT_REF        # a bracketed reference: [.A1], ['My sheet'.$A$1:.B2], ['url'#$S.A1]
@@ -162,7 +162,7 @@ function tokenize_formula(s::AbstractString)
     return toks
 end
 
-# Stored (ODFF) function names whose UI name is not the name minus its prefix (F-025).
+# Stored (ODFF) function names whose UI name is not the name minus its prefix.
 const _ODFF_UI_RENAMES = Dict(
     "COM.MICROSOFT.CEILING" => "CEILING.XCL",
     "COM.MICROSOFT.FLOOR" => "FLOOR.XCL",
@@ -177,7 +177,7 @@ const _ODFF_PREFIXES = ("COM.MICROSOFT.", "ORG.OPENOFFICE.", "ORG.LIBREOFFICE.",
     ui_function_name(name) -> String
 
 The name LibreOffice shows for a stored (ODFF) function name: from LibreOffice's own map
-(experiment 010), else by dropping a known prefix.
+, else by dropping a known prefix.
 """
 function ui_function_name(name::AbstractString)
     any(islowercase, name) && return String(name)     # unknown to LibreOffice: as stored
@@ -277,7 +277,7 @@ function _formula_of(t, ref, raw::Bool)
     return _formula_at(ws, row_number(r), column_number(r), raw)
 end
 
-# The formula of cell (r, c), in braces if it is one of an array formula's cells (F-095).
+# The formula of cell (r, c), in braces if it is one of an array formula's cells.
 function _formula_at(ws::Worksheet, r::Int, c::Int, raw::Bool)
     s = is_cache_enabled(ws) || ws.entry === nothing ? _cached_store(ws) : _store_for(ws, 1:r)
     a = isempty(s.arrays) ? nothing : _array_at(s.arrays, r, c)

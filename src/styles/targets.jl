@@ -1,11 +1,11 @@
-# What a formatting setter applies to (phase 4): XLSX.jl's address forms, resolved to blocks
+# What a formatting setter applies to: XLSX.jl's address forms, resolved to blocks
 # of cells, whole columns or whole rows on one or more sheets.
 #
 # The forms are XLSX.jl 0.13.4's (src/cellformat-helpers.jl, `_percell_address_methods`):
 # a cell, a range, a column range, a row range, a list of ranges, a defined name, a
 # sheet-qualified reference (on a sheet or on the file), `CellRef`/`CellRange`, and
 # `(rows, cols)` with integers, ranges, vectors or `:`. Unlike XLSX.jl's, nothing is clipped
-# to the used area, and empty cells are formatted (D-033): `"A:C"`, `(ws, :, 2)` and
+# to the used area, and empty cells are formatted: `"A:C"`, `(ws, :, 2)` and
 # `(ws, :)` are whole columns, `"3:5"` and `(ws, 3, :)` whole rows.
 
 """

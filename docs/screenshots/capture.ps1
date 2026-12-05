@@ -1,6 +1,6 @@
 # Opens a file in LibreOffice's GUI with a throwaway profile, sizes its window, waits until it has drawn,
-# and saves the window, or a part of it, as a PNG. Physical pixels (the process is DPI aware). Made in
-# experiment 041; see README.md here.
+# and saves the window, or a part of it, as a PNG. Physical pixels (the process is DPI aware). See
+# README.md here.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File capture.ps1 -File x.ods -Out x.png -LoProfile dir
 #       [-Width 2400 -Height 1300] [-Cells CxR [-Bar]] [-Tabs] [-Crop "x,y,w,h"] [-Keys "%{DOWN}"] [-Keep]

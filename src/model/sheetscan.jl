@@ -1,5 +1,5 @@
 #=
-The byte scanner (D-047): a sheet's rows read straight from the bytes of its
+The byte scanner: a sheet's rows read straight from the bytes of its
 `table:table` element, for the `SheetReader` (the cache, uncached reads, `eachrow`).
 
 Read with an `XML.Cursor`, most of a sheet's time goes on XML.jl's general tokenizer: a
@@ -20,7 +20,7 @@ It is a second parser, kept narrow so that it never decides what unusual XML mea
     cursor walk skips them. End tags aren't matched against start tags, as XML.jl's lazy
     reader doesn't match them.
   - Attribute values are taken as written, or through `XML.unescape` when they hold a
-    reference, which is what XML.jl reports for them (F-042). A wanted cell attribute
+    reference, which is what XML.jl reports for them. A wanted cell attribute
     with a tab or line end (which XML.jl normalizes) sends the cell to XML.jl.
   - The fast path takes a cell whose paragraphs (`text:p`, `text:h`) hold only text,
     unescaped as above. Any other paragraph content (`text:s`, spans, links, comments,
@@ -203,7 +203,7 @@ end
 # not `nothing`, so that the result is never boxed.
 const _NEEDS_XML = SubString(String(UInt8[0x00]), 1, 1)
 
-# An attribute value as XML.jl reports it (F-042), or `_NEEDS_XML` when XML.jl would
+# An attribute value as XML.jl reports it, or `_NEEDS_XML` when XML.jl would
 # normalize its white space (a tab or line end).
 @inline function _sattr(s::String, range::UnitRange{Int})
     isempty(range) && return SubString(s, first(range), last(range))
@@ -325,7 +325,7 @@ function _scan_column!(r::SheetReader, s::String)
     count = 1; ds = Int32(-1); visible = true
     for (an, av) in r.attrs
         if _seq(s, an, "table:number-columns-repeated")
-            count = _file_count(_sattr_or_throw_value(s, av), 1, 1, SheetCore.MAX_COLS)     # 0 or less: one (F-092)
+            count = _file_count(_sattr_or_throw_value(s, av), 1, 1, SheetCore.MAX_COLS)     # 0 or less: one
         elseif _seq(s, an, "table:default-cell-style-name")
             ds = style_id(r.styles, _sattr_or_throw_value(s, av))
         elseif _seq(s, an, "table:visibility")

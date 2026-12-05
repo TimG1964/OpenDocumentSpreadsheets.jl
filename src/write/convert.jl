@@ -1,8 +1,8 @@
-# Saving a file that was read in the other container form (D-117, experiment 044): a zipped package
+# Saving a file that was read in the other container form: a zipped package
 # (.ods/.ots) as one flat document (.fods), and a flat document as a package. The patched save is made
-# in the file's own form, as for any save (D-023), and its output is then converted. Unedited XML is
+# in the file's own form, as for any save, and its output is then converted. Unedited XML is
 # copied as it is, in slices of the source text, with these changes, as LibreOffice's conversion makes
-# them (F-096 to F-100):
+# them:
 #   - the parts' root children become the flat document's, in LibreOffice's order, and back. Automatic
 #     styles go to styles.xml when office:styles or office:master-styles refer to them, and to content.xml
 #     when the body does; styles referred to from both go to both. A name in both parts is renamed in
@@ -12,7 +12,7 @@
 #   - pictures, replacement pictures and OLE objects are `office:binary-data`, and back as parts
 #   - Basic libraries are `office:scripts`, and back as `Basic/`
 #   - a relative href keeps pointing at the same file from a document in the same folder: a package's
-#     hrefs are relative to the package (`../report.pdf`), a flat file's to its folder (F-065)
+#     hrefs are relative to the package (`../report.pdf`), a flat file's to its folder
 # What a flat file has no place for is dropped, as LibreOffice drops it; when that is the user's (a
 # dialog, a toolbar, a signature, a part from another program) a warning names it (the user's ruling).
 
@@ -190,7 +190,7 @@ function _write_merged(io::IO, docs::Vector{Pair{Symbol,String}}, rootattrs::Abs
         elseif tag == "office:automatic-styles"
             (ca === nothing && sa === nothing) && continue
             print(io, "<office:automatic-styles>")
-            # content.xml's, then styles.xml's, as LibreOffice's flat files have them (F-096)
+            # content.xml's, then styles.xml's, as LibreOffice's flat files have them
             foreach(((_, x),) -> out(x), cstyles)
             foreach(((t, x),) -> out(renamed_def(t, x)), sstyles)
             print(io, "</office:automatic-styles>")
@@ -336,7 +336,7 @@ function _basic_flat(p::_Pkg)
 end
 
 # What LibreOffice's flat file has no place for, without a warning: the package's own files, the
-# thumbnail and what LibreOffice regenerates (F-099).
+# thumbnail and what LibreOffice regenerates.
 _silently_dropped(name::AbstractString) =
     endswith(name, "/") || name in ("mimetype", "META-INF/manifest.xml", "manifest.rdf", "layout-cache") ||
     startswith(name, "Thumbnails/") || startswith(name, "Pictures/") || startswith(name, "ObjectReplacements/")
@@ -362,7 +362,7 @@ function _write_flat_from_parts(io::IO, parts, mediatype::AbstractString, versio
     scripts = _basic_flat(p)
     attrs = " office:version=\"" * _escape_attr(version) * "\" office:mimetype=\"" * _escape_attr(mediatype) * "\""
     _write_merged(io, docs, attrs; scripts, hrefs = (o, x) -> _flat_hrefs(o, x, p, objdirs))
-    # an object's settings (a formula's) are LibreOffice's to regenerate (F-097)
+    # an object's settings (a formula's) are LibreOffice's to regenerate
     lost = String[]
     for (name, data, _) in parts
         (name in p.used || data === nothing || _silently_dropped(name)) && continue
@@ -412,7 +412,7 @@ const _PIC_EXT = Dict("image/png" => ".png", "image/jpeg" => ".jpg", "image/gif"
 
 _decode_b64(s::AbstractString) = base64decode(filter(c -> !isspace(c), s))
 
-# A picture's part name: LibreOffice's pattern for the pictures `addImage` takes (F-060), else a name
+# A picture's part name: LibreOffice's pattern for the pictures `addImage` takes, else a name
 # from its bytes; the same bytes, the same name.
 function _flat_picture_name(b::Vector{UInt8}, mime)
     try

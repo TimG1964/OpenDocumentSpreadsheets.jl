@@ -1,5 +1,5 @@
-# Protection (phase 5 step 9; D-062): sheets, the file's structure and cells, with XLSX.jl's API and
-# LibreOffice's forms (experiment 025, F-054).
+# Protection: sheets, the file's structure and cells, with XLSX.jl's API and
+# LibreOffice's forms.
 #
 # Adapted from XLSX.jl 0.13.4 (src/sheetsettings.jl `protectSheet`, `unprotectSheet`,
 # `isSheetProtected`, `getSheetProtection`, `protectWorkbook`, `unprotectWorkbook`,
@@ -14,7 +14,7 @@
 
 const _SHA1_URI = "http://www.w3.org/2000/09/xmldsig#sha1"
 
-# LibreOffice's key for a password (F-054): SHA-1 of its UTF-16LE bytes, in Base64.
+# LibreOffice's key for a password: SHA-1 of its UTF-16LE bytes, in Base64.
 function _protection_key(password::AbstractString)
     _check_xml_text(password)
     u = transcode(UInt16, String(password))
@@ -26,7 +26,7 @@ function _protection_key(password::AbstractString)
     return base64encode(sha1(bytes))
 end
 
-# XLSX.jl's permissions and LibreOffice's attributes for them (F-054); `nothing`: LibreOffice has no
+# XLSX.jl's permissions and LibreOffice's attributes for them; `nothing`: LibreOffice has no
 # such permission (its xlsx import drops them).
 const _SHEET_PERMISSIONS = (
     selectLockedCells = (true, "loext:select-protected-cells"),
@@ -277,7 +277,7 @@ _wb_protection_attrs_xml(xf::ODSFile) =
 # Cells
 #
 
-# style:cell-protect (F-054): `none`, `protected`, `formula-hidden`, `protected formula-hidden`,
+# style:cell-protect: `none`, `protected`, `formula-hidden`, `protected formula-hidden`,
 # and `hidden-and-protected` (LibreOffice's "hide all"). Without it a cell is protected.
 _cell_protect_flags(v::Union{Nothing,AbstractString}) =
     v === nothing ? (true, false) :
@@ -298,7 +298,7 @@ function _protection_transform(st::StyleIndex, caller::Symbol; locked::Union{Not
             cur = getprop(cs.cell, "style:cell-protect")
             l, h = _cell_protect_flags(cur)
             all = something(hideAll, cur == "hidden-and-protected")
-            # LibreOffice's "hide all" stands for the cell's whole protection (D-076)
+            # LibreOffice's "hide all" stands for the cell's whole protection
             push!(changes, "style:cell-protect" => all ? "hidden-and-protected" : _cell_protect_value(something(locked, l), something(hidden, h)))
         end
         hidePrint === nothing || push!(changes, "style:print-content" => hidePrint ? "false" : "true")

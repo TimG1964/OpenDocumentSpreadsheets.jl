@@ -1,6 +1,6 @@
-# References as ODF stores them, and the operations that rewrite them (phase 5: D-050, D-053, D-054).
+# References as ODF stores them, and the operations that rewrite them.
 #
-# Two grammars hold references (F-044):
+# Two grammars hold references:
 #   - formulas: bracketed references, `of:=SUM([.A3:.A8];[$Other.B2])`, also in named expressions,
 #     validation conditions and conditional-format conditions
 #   - range lists: unbracketed areas separated by spaces, `$Data.$A$5:.$A$8 Data.A1:Data.F12`, in named
@@ -10,7 +10,7 @@
 # columns), or `#REF!`. Ends that an operation doesn't change are written back as they were, so text
 # without changes comes back as the same string.
 #
-# The operations follow LibreOffice (experiments 021 and 022; F-043 to F-047):
+# The operations follow LibreOffice:
 #   LineShift    rows or columns inserted or deleted on a sheet
 #   SheetRename  a sheet renamed
 #   SheetDelete  a sheet deleted
@@ -143,7 +143,7 @@ end
 _sheet_text(e::RefEnd, name::AbstractString) = (e.sheet_abs ? "\$" : "") * SheetCore.quoteit(name)
 _with_sheet(e::RefEnd, name::AbstractString) = _with(e; sheet = String(name), sheet_text = _sheet_text(e, name))
 
-# Sheet names match without regard to case, as LibreOffice's do: the one rule of model/workbook.jl (F-093).
+# Sheet names match without regard to case, as LibreOffice's do: the one rule of model/workbook.jl.
 _same_sheet(a::AbstractString, b::AbstractString) = _same_sheetname(a, b)
 _same_sheet(::Nothing, ::AbstractString) = false
 _sheet_index(order::Vector{String}, name::AbstractString) = findfirst(s -> _same_sheet(s, name), order)
@@ -239,7 +239,7 @@ end
 
 Where the text being rewritten lives:
 - `sheet`: the sheet that unqualified references (`[.A1]`) mean
-- `row`, `col`: the formula's cell, or 0 (the end-of-sheet quirk of F-043 moves relative parts with it)
+- `row`, `col`: the formula's cell, or 0 (LibreOffice's end-of-sheet quirk moves relative parts with it)
 - `names`: the text is a name's: its relative coordinates are offsets from the base, and are not
   shifted
 - `marked`: a reference that loses its sheet or cells becomes `#REF!`. When false (chart series,
@@ -279,7 +279,7 @@ function _shift(op::LineShift, ends::Vector{RefEnd}, ctx::RefContext)
     any(e -> e.err, ends) && return nothing
     s1, s2 = _ref_sheets(ends, ctx)
     ax = op.axis
-    if !_same_sheet(s1, s2)                          # 3-D: only a delete across it matters (F-043)
+    if !_same_sheet(s1, s2)                          # 3-D: only a delete across it matters
         op.n > 0 && return nothing
         i1 = _sheet_index(op.order, s1); i2 = _sheet_index(op.order, s2); io = _sheet_index(op.order, op.sheet)
         (i1 === nothing || i2 === nothing || io === nothing) && return nothing
@@ -328,7 +328,7 @@ function _shift(op::LineShift, ends::Vector{RefEnd}, ctx::RefContext)
     else
         cnt = -op.n; d1 = op.at; d2 = op.at + cnt - 1
         if hi == MAX && d1 > lo
-            # F-043's quirk: LibreOffice leaves this reference un-updated, so its relative parts move
+            # LibreOffice's end-of-sheet quirk: it leaves this reference un-updated, so its relative parts move
             # only as the formula's cell moves, and its absolute parts stay
             cell = ax == 1 ? ctx.row : ctx.col
             m = (cell > d2 && _same_sheet(ctx.sheet, op.sheet)) ? -cnt : 0
@@ -351,7 +351,7 @@ end
 
 _set(e::RefEnd, axis::Int, v::Int) = axis == 1 ? _with(e; row = v) : _with(e; col = v)
 
-# A formula moved `d` rows as if copied, as LibreOffice's sort moves the formulas it sorts (F-072): its
+# A formula moved `d` rows as if copied, as LibreOffice's sort moves the formulas it sorts: its
 # relative rows move with it, its absolute ones stay; a row moved off the sheet is #REF!. Not logged
 # with the structural operations: nothing else changes.
 struct RowMove <: RefOp
@@ -414,7 +414,7 @@ function _apply(op::SheetDelete, ends::Vector{RefEnd}, ctx::RefContext)
     d1 = _same_sheet(s1, op.name); d2 = _same_sheet(s2, op.name)
     (d1 || d2) || return nothing
     if !ctx.marked
-        # F-047: the sheet before the deleted one, or the new first sheet
+        # as LibreOffice: the sheet before the deleted one, or the new first sheet
         i = _sheet_index(op.order, op.name)
         i === nothing && return nothing
         length(op.order) < 2 && return _REFERR
@@ -423,7 +423,7 @@ function _apply(op::SheetDelete, ends::Vector{RefEnd}, ctx::RefContext)
         return all(((x, y),) -> x === y, zip(new, ends)) ? nothing : new
     end
     _same_sheet(s1, s2) && return _REFERR
-    # 3-D: the deleted end moves one sheet inward (F-047)
+    # 3-D: the deleted end moves one sheet inward
     i1 = _sheet_index(op.order, s1); i2 = _sheet_index(op.order, s2)
     (i1 === nothing || i2 === nothing) && return _REFERR
     step = i1 < i2 ? 1 : -1

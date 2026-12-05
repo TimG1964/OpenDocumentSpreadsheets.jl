@@ -10,7 +10,7 @@
 #   - dropped: the `==` methods for XLSX formula types, and
 #     `NonContiguousRange(::Worksheet, ...)` (both need XLSX types)
 #   - docstring examples say `SheetCore.` instead of `XLSX.`
-#   - D-015: the sheet-qualified types take a style parameter, `ExcelStyle` (XLSX.jl's
+#   - the sheet-qualified types take a style parameter, `ExcelStyle` (XLSX.jl's
 #     `Sheet1!A1`, parsed and printed as before) or `ODFStyle` (LibreOffice's `Sheet1.A1`).
 #     `string` uses `_sheet_prefix`/`_list_separator` for the style. The Excel parsers are
 #     now the `{ExcelStyle}` constructors, and `nCR` takes the style first. There are no
@@ -130,12 +130,12 @@ struct RowRange <: ContiguousCellRange
 end
 
 #
-# Reference styles (D-015). A sheet-qualified reference carries the style of the package
+# Reference styles. A sheet-qualified reference carries the style of the package
 # that made it, so that each package's users only ever see their own notation, even with
 # both packages loaded in one session:
 #   ExcelStyle: Sheet1!A1, 'My sheet'!A1:B2, lists joined by ","   (XLSX.jl)
 #   ODFStyle:   Sheet1.A1, 'My sheet'.A1:B2, lists joined by "~"   (OpenDocumentSpreadsheets, as LibreOffice
-#               shows references: experiment 006, F-017)
+#               shows references)
 # Each back end binds the names to its own style, e.g. in OpenDocumentSpreadsheets
 #   const SheetCellRef = SheetCore.SheetCellRef{SheetCore.ODFStyle}
 # There are deliberately no style-less constructors: the core always knows which style.
@@ -742,7 +742,7 @@ end
 #
 
 # The sheet prefix and the list separator of each style. LibreOffice quotes the same sheet
-# names Excel does (experiment 006, F-017), so both use `quoteit`.
+# names Excel does, so both use `quoteit`.
 _sheet_prefix(::Type{ExcelStyle}, sheet::AbstractString) = string(quoteit(sheet), "!")
 _sheet_prefix(::Type{ODFStyle}, sheet::AbstractString) = string(quoteit(sheet), ".")
 _list_separator(::Type{ExcelStyle}) = ","
@@ -1139,10 +1139,10 @@ function _compress(cells::AbstractVector{CellRef})::Vector{NCArea}
 end
 
 #
-# ODFStyle parsing (D-015), new in SheetCore. LibreOffice's notation as experiment 006
-# found it (F-017): `Sheet1.A1`, `'My sheet'.A1:B2`, `'It''s'.A1`, `$'S'.$A$1`,
+# ODFStyle parsing, new in SheetCore. LibreOffice's notation, as LibreOffice
+# writes it: `Sheet1.A1`, `'My sheet'.A1:B2`, `'It''s'.A1`, `$'S'.$A$1`,
 # `'S'.A1:'S'.B2`, `'S'.A:C`, `'S'.2:4`, and lists joined by `~`. Also accepted: lists
-# joined by `,`, and Excel's `!` in place of `.` (D-014).
+# joined by `,`, and Excel's `!` in place of `.`.
 #
 
 # Split `s` at the characters in `seps` that are outside single-quoted sheet names.

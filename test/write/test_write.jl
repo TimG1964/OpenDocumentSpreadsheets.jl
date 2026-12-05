@@ -1,5 +1,5 @@
-# The write path (phase 2): new files, editing, saving by patching (D-023), writetable,
-# streaming, setFormula (D-025), and LibreOffice opening what we write.
+# The write path: new files, editing, saving by patching, writetable,
+# streaming, setFormula, and LibreOffice opening what we write.
 
 using Dates
 import Tables
@@ -36,7 +36,7 @@ end
     @test encode_value(missing, Int32(0), P) === nothing && encode_value(nothing, Int32(0), P) === nothing
     @test (encode_value(7, Int32(0), P).flags & F_INTLIKE) != 0
     @test (encode_value(7.0, Int32(0), P).flags & F_INTLIKE) == 0
-    # ODF has no NaN or Inf: written as text, as XLSX.jl does (D-043)
+    # ODF has no NaN or Inf: written as text, as XLSX.jl does
     for (x, s) in ((NaN, "NaN"), (Inf, "Inf"), (-Inf, "-Inf"), (Inf32, "Inf"), (big(-Inf), "-Inf"))
         d = encode_value(x, Int32(0), P)
         @test d.kind === CK_STRING && OpenDocumentSpreadsheets._text_of(P, d) == s
@@ -52,7 +52,7 @@ const VALUES = Any[42, -7, 0, 123456789012, 7.0, 0.30000000000000004, 1.0e-20, -
                    Date(2024, 3, 5), Date(1899, 12, 30), Date(100, 1, 1), DateTime(2024, 3, 5, 13, 45, 30),
                    DateTime(2024, 3, 5, 13, 45, 30, 250), DateTime(2024, 3, 5), Time(13, 45, 30), Time(0, 0, 0, 500),
                    Dates.Hour(36), Dates.Minute(-90), Dates.canonicalize(Day(2) + Hour(3) + Second(1)), missing]
-# what each value reads back as (D-016, D-017, D-026)
+# what each value reads back as
 readback(v) = ismissing(v) ? missing : v isa Bool ? v : v isa Integer ? Int64(v) : v isa Rational ? Float64(v) : v isa AbstractFloat ? Float64(v) :
               v == "" ? missing : v isa Dates.Period ? OpenDocumentSpreadsheets.duration_value(OpenDocumentSpreadsheets._duration_ns(v)) :
               v isa Dates.CompoundPeriod ? OpenDocumentSpreadsheets.duration_value(OpenDocumentSpreadsheets._duration_ns(v)) : v
@@ -70,7 +70,7 @@ readback(v) = ismissing(v) ? missing : v isa Bool ? v : v isa Integer ? Int64(v)
     for (i, v) in enumerate(VALUES)
         @test isequal(got[i, 1], readback(v)) && typeof(got[i, 1]) == typeof(readback(v))
     end
-    # types survive on the cells, with OpenDocumentSpreadsheets's ISO styles (D-024)
+    # types survive on the cells, with OpenDocumentSpreadsheets's ISO styles
     @test getcell(r[1], 21, 1).style == "odsf-date" && getcell(r[1], 24, 1).style == "odsf-datetime"
     @test getcell(r[1], 27, 1).style == "odsf-time" && getcell(r[1], 12, 1).style == "odsf-boolean"
     @test getcell(r[1], 1, 1).style == "Default"
@@ -164,7 +164,7 @@ end
     @test_throws ODSError ro[:, 1] = 1
 end
 
-@testset "styles kept or chosen (D-027)" begin
+@testset "styles kept or chosen" begin
     xf = openods(joinpath(DATA, "lo-values.ods"); mode = "rw")
     ws = xf["V"]
     r = findfirst(==("date 2024-03-05 D"), vec(ws["A1:A78"]))
@@ -186,7 +186,7 @@ end
 # the text of one part of a zipped file
 part(path, name) = String(OpenDocumentSpreadsheets.read_bytes(OpenDocumentSpreadsheets.open_container(path), name))
 
-@testset "saving a read file patches it (D-023)" begin
+@testset "saving a read file patches it" begin
     src = joinpath(DATA, "lo-tables.ods")
     # with no edits, every part comes back byte for byte
     p = tmp("same.ods")
@@ -273,7 +273,7 @@ end
     xf["S02-identical"]["C1"] = "mid"
     saveods(xf)
     @test readods(pf)["S02-identical"]["A1:E1"] == Any[7 7 "mid" 7 7]
-    zf = writeods(tmp("x.ods"), openods(pf; mode = "rw"))                    # flat → zipped (D-117)
+    zf = writeods(tmp("x.ods"), openods(pf; mode = "rw"))                    # flat → zipped
     @test readods(zf).container.format === :ods && readods(zf)["S02-identical"]["A1:E1"] == Any[7 7 "mid" 7 7]
     # as a template
     pt = writeods(tmp("t.ots"), openods(joinpath(DATA, "lo-tables.ods"); mode = "rw"))
@@ -297,7 +297,7 @@ end
     @test readods(writeods(tmp("v13.ods"), newods(); version = "1.3")).version == "1.3"
 end
 
-@testset "setFormula and the UI notation (D-025)" begin
+@testset "setFormula and the UI notation" begin
     @test ui_to_openformula("=SUM(A1:B2,'My sheet'.C3)") == "of:=SUM([.A1:.B2];['My sheet'.C3])"
     @test ui_to_openformula("=IFS(A1>0,\"pos\",TRUE(),\"neg\")") == "of:=COM.MICROSOFT.IFS([.A1]>0;\"pos\";TRUE();\"neg\")"
     @test ui_to_openformula("=sum(\$A\$1:A\$3)") == "of:=SUM([.\$A\$1:.A\$3])"
@@ -309,7 +309,7 @@ end
     @test ui_to_openformula("='file:///x.ods'#\$Sheet1.A1") == "of:=['file:///x.ods'#\$Sheet1.A1]"
     @test ui_to_openformula("=#N/A") == "of:=#N/A"
     @test_throws ODSError ui_to_openformula("SUM(1)")
-    # LibreOffice's own pairs (experiments 008/010): the UI text converts to what it stored,
+    # LibreOffice's own pairs: the UI text converts to what it stored,
     # except names LibreOffice did not know as stored (it kept them lower case) and #REF!
     for f in ("lo-syntax.tsv", "lo-names.tsv", "lo-names2.tsv")
         for row in read_tsv(joinpath(DATA, "formula", f))
@@ -391,7 +391,7 @@ end
     @test readods(IOBuffer(take!(buf)))[1]["B1"] == 2
 end
 
-@testset "content.xml written into the zip as it is made (D-048)" begin
+@testset "content.xml written into the zip as it is made" begin
     C = OpenDocumentSpreadsheets._ChunkedIO
     # the chunked writer: small writes gathered, large ones straight through, all in order
     dest = IOBuffer()
@@ -469,8 +469,8 @@ end
     end
 end
 
-# Text an XML file can't hold (F-090): every setter that takes user text refuses it, with nothing
-# changed, rather than writing a file LibreOffice can't load (code review, Phase 1 item 1).
+# Text an XML file can't hold: every setter that takes user text refuses it, with nothing
+# changed, rather than writing a file LibreOffice can't load.
 @testset "user text an XML file can't hold" begin
     OC = OpenDocumentSpreadsheets.Charts
     pic = joinpath(DATA, "images", "red.png")
@@ -509,7 +509,7 @@ end
     @test addComment(xf[1], "A1", "tab\there\nnew line, Ünïcödé 宋体").text == "tab\there\nnew line, Ünïcödé 宋体"
 end
 
-@testset "the patched save's splices (code review, Phase 2 item 2)" begin
+@testset "the patched save's splices" begin
     O = OpenDocumentSpreadsheets
     # overlapping splices would write both texts: refused
     @test O._apply_splices("abcdefgh", Tuple{Int,Int,Any}[(2, 3, "X"), (7, 6, "Y")]) == "aXdefYgh"
@@ -517,7 +517,7 @@ end
     err = try O._apply_splices("abcdefgh", Tuple{Int,Int,Any}[(2, 5, "X"), (4, 6, "Y")]); nothing catch e; e end
     @test err isa ODSError && occursin("Internal error", err.msg)
     @test_throws ODSError O._apply_splices("abcdefgh", Tuple{Int,Int,Any}[(2, 5, "X"), (4, 3, "Y")])   # an insert inside it
-    # a setter on a sheet marks it, so the save writes it again (D-100)
+    # a setter on a sheet marks it, so the save writes it again
     p = joinpath(mktempdir(), "t.ods")
     let xf = newods("S"); xf[1]["A1"] = 1; xf[1]["B2"] = "x"; addsheet!(xf, "T"); writeods(p, xf) end
     xf = openods(p; mode = "rw")
@@ -530,7 +530,7 @@ end
     @test zr(take!(io)) == zr(read(p))
 end
 
-@testset "the cell-level functions' file forms (API consistency R6)" begin
+@testset "the cell-level functions' file forms" begin
     O = OpenDocumentSpreadsheets
     xf = newods("Data"); addsheet!(xf, "Other")
     for r in 1:4; xf["Other"][r, 1] = r; end
@@ -554,7 +554,7 @@ end
     @test err isa ODSError && occursin("with its sheet", err.msg)
 end
 
-@testset "sheet names: one check for every way of naming a sheet (code review Phase 4)" begin
+@testset "sheet names: one check for every way of naming a sheet" begin
     # the streaming writer refuses what `addsheet!` and `renamesheet!` refuse: an apostrophe at
     # either end too, which it used to let through
     for bad in ("'quoted", "end'", "a[1]", "a:b")         # (an empty name is given one: `Sheet2`)

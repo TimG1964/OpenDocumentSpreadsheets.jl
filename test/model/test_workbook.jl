@@ -24,7 +24,7 @@ const TABLES = joinpath(DATA, "lo-tables.ods")
     @test openods(TABLES; mode = "R") isa ODSFile
     @test readods(joinpath(DATA, "lo-tables.fods"))["Names"]["B1"] == 10
     @test readods(joinpath(DATA, "lo-scenarios.ots"))["S01-gaps"]["A1"] == 1
-    # writing modes (phase 2; D-019 superseded): "rw" reads the file, "w" starts a new one
+    # writing modes: "rw" reads the file, "w" starts a new one
     @test openods(TABLES; mode = "rw").writable && sheetcount(openods(TABLES; mode = "rw")) == 6
     @test sheetnames(openods(TABLES; mode = "w")) == ["Sheet1"]
     @test !readods(TABLES).writable
@@ -136,7 +136,7 @@ end
     @test iserror(ws, "A1:E1") == [false false true false true]
     @test geterror(ws, 1, 3) == "#DIV/0!" && geterror(xf, "Formulas.C1") == "#DIV/0!"
     @test iserror(ws, "A1,C1") == [fill(false, 1, 1), fill(true, 1, 1)]
-    # formulas in LibreOffice's notation (D-018), or as stored
+    # formulas in LibreOffice's notation, or as stored
     @test getFormula(ws, "A1") == "=SUM(Table.D4:D10)"
     @test getFormula(ws, "B1") == "='My sheet'.A1*2"
     @test getFormula(ws, "E1") == "=myrange"
@@ -153,7 +153,7 @@ end
     xf = openods(TABLES; enable_cache = cache)
     @test isequal(xf["myrange"], xf["Table.B2:F6"])
     @test xf["onecell"] == 10 && xf["ONECELL"] == 10
-    @test isequal(xf["listnm"], [Any[10;;], Any[40;;]])     # several areas (F-026)
+    @test isequal(xf["listnm"], [Any[10;;], Any[40;;]])     # several areas
     @test xf["answer"] == 42 && xf["greeting"] == "hi"
     @test xf["Names"]["onecell"] == 10                        # a workbook name, from a sheet
     @test isequal(xf["Names"]["localr"], Any[10 20; 30 40])   # a sheet-local name
@@ -210,7 +210,7 @@ end
         xf = readods(joinpath(DATA, f))
         @test get_dimension(xf["S01-gaps"]) == SheetCore.CellRange("A1:E10")
         @test isequal(xf["S02-identical"][:], Any[7 7 7 7 7; "x" 1 missing missing missing; "x" 1 missing missing missing; "x" 1 missing missing missing])
-        # whole-column and whole-row styles and styled empty cells add no content (F-007, F-009)
+        # whole-column and whole-row styles and styled empty cells add no content
         for s in ("S03c-col-style-allrows", "S04-row-style", "S05-styled-empty")
             @test get_dimension(xf[s]) == SheetCore.CellRange("A1:A1")
             @test length(collect(eachrow(xf[s]))) == 1
@@ -219,7 +219,7 @@ end
         @test xf["S11-far"]["A1000000"] == 1000000 && get_dimension(xf["S11-far"]) == SheetCore.CellRange("A1:A1000000")
         @test isequal(xf["S10-formula"][:], Any[2 6 missing])
         @test geterror(xf["S10-formula"], "C1") == "#DIV/0!"
-        # F-011: LibreOffice gave both date cells a date-time format, so both read as DateTime
+        # LibreOffice gave both date cells a date-time format, so both read as DateTime
         @test xf["S12-types"]["A1"] isa DateTime && xf["S12-types"]["B1"] == DateTime(2026, 11, 18, 13, 45)
         @test xf["S09-merge"]["A1"] == 9 && getcell(xf["S09-merge"], "A1").colspan == 2
     end
@@ -252,13 +252,13 @@ end
     @test readdata(TABLES, "onecell") == 10
 end
 
-@testset "smaller fixes (code review, Phase 1 item 10)" begin
+@testset "smaller fixes" begin
     O = OpenDocumentSpreadsheets
     # a missing name: an ODSError, not a MethodError on `nothing`
     xf = newods()
     @test_throws ODSError O.get_defined_name_value(xf, "nope")
     @test_throws ODSError O.get_defined_name_value(xf[1], "nope")
-    # sheet names match as LibreOffice's do (F-093): `Ab` is `AB`, `Straße` is not `STRASSE`
+    # sheet names match as LibreOffice's do: `Ab` is `AB`, `Straße` is not `STRASSE`
     ws = open_fods("""<table:table table:name="Straße"><table:table-row><table:table-cell office:value-type="float" office:value="1"/></table:table-row></table:table>
                       <table:table table:name="STRASSE"><table:table-row><table:table-cell office:value-type="float" office:value="2"/></table:table-row></table:table>""")
     @test ws["straße"].name == "Straße" && ws["strasse"].name == "STRASSE" && ws["STRASSE"].name == "STRASSE"
@@ -274,7 +274,7 @@ end
     @test string.(sort(O.CellRange.(["A10:B11", "A2:B3", "A2:A3"]))) == ["A2:A3", "A2:B3", "A10:B11"]
 end
 
-@testset "a repeat count of 0 or less, saved after an edit (code review, Phase 1 item 10)" begin
+@testset "a repeat count of 0 or less, saved after an edit" begin
     body = """<table:table table:name="S"><table:table-column table:number-columns-repeated="0"/>
       <table:table-column table:number-columns-repeated="-3"/><table:table-column table:number-columns-repeated="2"/>
       <table:table-row table:number-rows-repeated="0"><table:table-cell office:value-type="float" office:value="1"/>
@@ -282,7 +282,7 @@ end
       <table:table-row><table:table-cell office:value-type="float" office:value="4"/></table:table-row></table:table>"""
     xf = openods(IOBuffer(fods(body)); mode = "rw")
     ws = xf[1]
-    @test ws["A1"] == 1 && ws["B1"] == 2 && ws["C1"] == 3 && ws["A2"] == 4          # each such count is one (F-092)
+    @test ws["A1"] == 1 && ws["B1"] == 2 && ws["C1"] == 3 && ws["A2"] == 4          # each such count is one
     ws["D2"] = 5
     # the walker counted those columns as 0 and -3: column B's width was lost, then put on D
     OpenDocumentSpreadsheets.setColumnWidth(ws, :, 2; width = 30)

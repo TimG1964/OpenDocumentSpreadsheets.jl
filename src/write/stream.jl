@@ -34,9 +34,9 @@ mutable struct StreamSheet
     styles::StyleIndex
     row::Int               # the last row written
     isopen::Bool
-    display::Bool          # display text in typed cells (D-029)
+    display::Bool          # display text in typed cells
     colstyles::Dict{Int,Int32}   # the style of each formatted column's cells (`column_formats`)
-    pool::TextPool         # scratch: the text of the cell being written (experiment 045)
+    pool::TextPool         # scratch: the text of the cell being written
 end
 
 """
@@ -50,17 +50,17 @@ mutable struct StreamWriter
     names::Vector{String}
     current::Union{Nothing,StreamSheet}
     display::Bool
-    named::IOBuffer                  # named cell styles for styles.xml, written last (column formats; D-042)
+    named::IOBuffer                  # named cell styles for styles.xml, written last (column formats)
     widths::Dict{String,String}      # column-width text → its automatic column style
     formats::Dict{String,Int32}      # format code → its named cell style
     version::String
     started::Bool                    # content.xml's styles and the body's start are written
-    tables::Vector{Tuple{String,StreamSheet,Int}}   # tables (phase 6 step 7): name, sheet, columns
+    tables::Vector{Tuple{String,StreamSheet,Int}}   # tables: name, sheet, columns
 end
 
 # A column style for a width (in characters), declared in content.xml's automatic styles:
 # only before the first sheet starts them (LibreOffice takes column widths from automatic
-# styles only, D-042).
+# styles only).
 function _declare_width!(s::StreamWriter, width::Real)
     w = _length_text(_width_cm(width, :chars))
     haskey(s.widths, w) && return s.widths[w]
@@ -201,7 +201,7 @@ function addsheet!(s::StreamWriter, name::AbstractString = ""; columns = nothing
     _start_content!(s)
     io = s.buf.io
     print(io, "<table:table table:name=\""); _escape_attr(io, name); print(io, "\">")
-    # the width is not known in advance; a wide column definition costs nothing (F-028)
+    # the width is not known in advance; a wide column definition costs nothing
     _stream_columns!(io, s, widths)
     sh = StreamSheet(String(name), s.buf, s.styles, 0, true, s.display, Dict{Int,Int32}(), TextPool(; dedup = false))
     s.current = sh
@@ -276,7 +276,7 @@ function writerow!(sh::StreamSheet, row::Union{Tuple,NamedTuple,AbstractVector})
 end
 
 # A function barrier: specialised on the value's type, the cell is encoded and written
-# without boxing its stored form (phase 3).
+# without boxing its stored form.
 function _stream_cell!(io::IOBuffer, sh::StreamSheet, v, colstyle::Int32 = Int32(0))
     # a column's format, when it fits the value; else as without one (no derived styles can be
     # added once the sheet has begun)

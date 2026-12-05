@@ -3,8 +3,7 @@
 #
 # Signatures and keywords follow XLSX.jl 0.13.4 (src/table.jl `eachtablerow`, `gettable`;
 # src/read.jl `readtable`, `readto`), MIT License, Copyright (c) 2018-2026 Felipe Noronha
-# Tavares and other contributors. `table_name` reads a table: LibreOffice's database range
-# (phase 6 step 7, D-077).
+# Tavares and other contributors. `table_name` reads a table: LibreOffice's database range.
 
 const TABLE_READ_KEYWORDS_DOC = """
 Use `first_row` to give the first row of the table (its header, if `header=true`). Without

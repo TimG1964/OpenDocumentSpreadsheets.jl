@@ -1,5 +1,5 @@
-# Document properties (phase 5 step 11; D-064): XLSX.jl's API, stored in meta.xml (a flat file's
-# office:meta) as LibreOffice's xlsx import stores XLSX.jl's (experiment 027, F-056).
+# Document properties: XLSX.jl's API, stored in meta.xml (a flat file's
+# office:meta) as LibreOffice's xlsx import stores XLSX.jl's.
 #
 # Adapted from XLSX.jl 0.13.4 (src/docprops.jl `setDocumentProperties`, `getDocumentProperties`,
 # `setCustomProperty`, `getCustomProperty`, `getCustomProperties`, `deleteCustomProperty`, the
@@ -10,9 +10,9 @@
 #
 # The file's office:meta children are kept as they are (tag => XML, in order); a change replaces,
 # removes or adds children, and the element is written again. OpenDocumentSpreadsheets never updates the modification
-# date or the generator of a file it saves (D-023, as XLSX.jl).
+# date or the generator of a file it saves (as XLSX.jl).
 
-# LibreOffice's order (experiment 027's import); the generator, statistics and others come after these,
+# LibreOffice's order (as its import writes them); the generator, statistics and others come after these,
 # the user-defined properties last, by name.
 const _META_ORDER = ["dc:title", "dc:subject", "meta:initial-creator", "meta:keyword", "dc:description",
                      "dc:creator", "meta:creation-date", "dc:date"]
@@ -24,7 +24,6 @@ const _DOC_PROPERTIES = (title = "dc:title", subject = "dc:subject", creator = "
                          category = "user:OOXMLCorePropertyCategory", contentStatus = "user:OOXMLCorePropertyContentStatus",
                          created = "meta:creation-date", modified = "dc:date", company = "user:Company", manager = "user:Manager")
 const _MAPPED_USER = ("OOXMLCorePropertyCategory", "OOXMLCorePropertyContentStatus", "Company", "Manager")
-const _CUSTOM_NAME_MAX = 255
 const _META_RE = r"<office:meta\b[^>]*?(?:/>|>.*?</office:meta>)"s
 
 # The file's office:meta, read on first use.
@@ -191,7 +190,7 @@ function getDocumentProperties(xf::ODSFile)
     return NamedTuple{ks}(map(value, ks))
 end
 
-# A custom property's ODF type and text (F-056: numbers are floats, dates and date-times dates).
+# A custom property's ODF type and text (numbers are floats, dates and date-times dates).
 _custom_odf(v::AbstractString) = ("string", String(v))
 _custom_odf(v::Bool) = ("boolean", v ? "true" : "false")
 _custom_odf(v::Integer) = ("float", string(v))
@@ -224,8 +223,7 @@ category, content status, company and manager are set with [`setDocumentProperti
 """
 function setCustomProperty(xf::ODSFile, name::AbstractString, value)
     _require_writable(xf, "set a custom property")
-    1 <= length(name) <= _CUSTOM_NAME_MAX ||
-        throw(ODSError("A custom property's name must be 1 to $_CUSTOM_NAME_MAX characters long. Found `$(repr(name))`."))
+    isempty(name) && throw(ODSError("A custom property needs a name."))   # of any length, as LibreOffice keeps them
     any(n -> lowercase(n) == lowercase(name), _MAPPED_USER) &&
         throw(ODSError("`$name` holds a document property in LibreOffice's model: give it to `setDocumentProperties`."))
     _check_xml_text(name)

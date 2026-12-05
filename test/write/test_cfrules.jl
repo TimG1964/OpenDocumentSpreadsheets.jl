@@ -1,5 +1,5 @@
-# setConditionalFormat and setColoredDataBars (phase 7, D-081). The expectations are LibreOffice's
-# import of the same rules written by XLSX.jl dev (experiment 038's 178 cases, `build.jl`, ported here
+# setConditionalFormat and setColoredDataBars. The expectations are LibreOffice's
+# import of the same rules written by XLSX.jl dev (178 cases, ported here
 # call for call), and LibreOffice reading ours. Where the import loses what LibreOffice can store, or
 # what it can't store is an error here, the case is checked on its own (`_CF_DIFFERENT`).
 using Test, Dates
@@ -214,17 +214,17 @@ function _cf_entries_of(r)
     return out
 end
 
-# The cases whose rules differ from the import's (D-081, F-074), by target: what ours holds instead.
+# The cases whose rules differ from the import's, by target: what ours holds instead.
 const _CF_DIFFERENT = Set(["CF.B2:CF.K2", "CF.B4:CF.K4",                        # greaterEqual, lessEqual: dropped by the import
                            "CF.B12:CF.K12", "CF.B14:CF.K14",                    # a formula, a text value: refused by XLSX.jl
                            "CF.B24:CF.K24", "CF.B25:CF.K25", "CF.B26:CF.K26", "CF.B27:CF.K27", "CF.B28:CF.K28", "CF.B29:CF.K29",  # standard deviations
                            "CF.B36:CF.K36",                                     # a reference kept
-                           "CF.B78:CF.K78",                                     # stopIfTrue (D-084)
+                           "CF.B78:CF.K78",                                     # stopIfTrue
                            "CF.B99:CF.K99", "CF.B100:CF.K100", "CF.B101:CF.K101", "CF.B102:CF.K102",   # borders; sameNegBorders; border colours; direction
                            "CF.B111:CF.K111",                                   # a reference with `num`
                            "CF.B142:CF.K142",                                   # 4TrafficLights
-                           "CF.B155:CF.K155", "CF.B156:CF.K156", "CF.B157:CF.K157",   # reverse (D-084); showVal
-                           "CF.B159:CF.K159", "CF.B161:CF.K161",               # custom icons (F-077, D-084)
+                           "CF.B155:CF.K155", "CF.B156:CF.K156", "CF.B157:CF.K157",   # reverse; showVal
+                           "CF.B159:CF.K159", "CF.B161:CF.K161",               # custom icons
                            "CF.O1:CF.O162", "CF.O1:CF.O1048576",               # a whole column
                            "Other.A2:Other.A6"])                                # another sheet's cell as a value: refused by XLSX.jl
 _cf_is_band(t) = occursin(r"^CF\.[B-K]11[34]:CF\.[B-K]11[34]$", t)     # setColoredDataBars' bands: sameNegFill
@@ -246,7 +246,7 @@ _cf_is_band(t) = occursin(r"^CF\.[B-K]11[34]:CF\.[B-K]11[34]$", t)     # setColo
         @test length(getConditionalFormats(ours["CF"])) == length(getConditionalFormats(xf["CF"]))
     end
 
-    @testset "where LibreOffice's own form is written instead of the import's (D-081)" begin
+    @testset "where LibreOffice's own form is written instead of the import's" begin
         v(t) = [e[2]["value"] for e in a[("CF", t)] if haskey(e[2], "value")]
         @test v("CF.B2:CF.K2") == [">=4"] && v("CF.B4:CF.K4") == ["<=4"]
         @test v("CF.B12:CF.K12") == [">SUM([.\$M\$1:.\$M\$2])/2"]     # a formula (XLSX.jl refuses it)
@@ -255,7 +255,7 @@ _cf_is_band(t) = occursin(r"^CF\.[B-K]11[34]:CF\.[B-K]11[34]$", t)     # setColo
         @test v("CF.B36:CF.K36") == ["contains-text([.\$M\$3])"]
         @test a[("CF", "CF.B111:CF.K111")][2] == ("formatting-entry", Dict("value" => "=[.\$M\$1]", "type" => "formula"))
         @test a[("CF", "CF.B142:CF.K142")][1][2]["icon-set-type"] == "4TrafficLights"
-        @test a[("CF", "CF.B156:CF.K156")][1][2]["show-value"] == "true"          # read inverted (F-075)
+        @test a[("CF", "CF.B156:CF.K156")][1][2]["show-value"] == "true"          # read inverted
         @test !any(e -> haskey(e[2], "show-value") && e[1] == "formatting-entry", a[("CF", "CF.B156:CF.K156")])
         @test haskey(a, ("CF", "CF.O1:CF.O1048576"))
         @test [e[2]["value"] for e in a[("Other", "Other.A2:Other.A6")] if haskey(e[2], "value")][1] == ">[\$CF.\$M\$1]"
@@ -333,7 +333,7 @@ _cf_is_band(t) = occursin(r"^CF\.[B-K]11[34]:CF\.[B-K]11[34]$", t)     # setColo
         setConditionalFormat(ws, "C1:C5", :top10)
         cf = getConditionalFormats(ws)
         @test [(string(p.first), p.second.priority) for p in cf][2:3] == [("C1:C5", 2), ("C1:C5", 3)]
-        # LibreOffice's options (D-076): any named style, LibreOffice's periods and icon sets, bar lengths
+        # LibreOffice's options: any named style, LibreOffice's periods and icon sets, bar lengths
         setConditionalFormat(ws, "H1:H5", :timePeriod; operator = "nextYear", style = "Good")
         setConditionalFormat(ws, "I1:I5", :iconSet; iconset = "3ColorSmilies")
         setConditionalFormat(ws, "J1:J5", :dataBar; minLength = 0, maxLength = 100)
@@ -348,7 +348,7 @@ _cf_is_band(t) = occursin(r"^CF\.[B-K]11[34]:CF\.[B-K]11[34]$", t)     # setColo
         @test !haskey(e[("S", "S.J1:S.J5")][1][2], "min-length") && e[("S", "S.J1:S.J5")][1][2]["max-length"] == "100"
         @test occursin("\"bold\"", e[("S", "S.K1:S.K5")][1][2]["apply-style-name"])
         @test occursin("14pt", e[("S", "S.L1:S.L5")][1][2]["apply-style-name"]) && occursin("Liberation Serif", e[("S", "S.L1:S.L5")][1][2]["apply-style-name"])
-        @test occursin("calcext:apply-style-name=\"My Rule\"", r.content)          # by display name (F-075)
+        @test occursin("calcext:apply-style-name=\"My Rule\"", r.content)          # by display name
         @test _ODS.getCellStyle(r["S"], "K1") == "Default"                              # cells keep their own style
     end
 
@@ -376,7 +376,7 @@ _cf_is_band(t) = occursin(r"^CF\.[B-K]11[34]:CF\.[B-K]11[34]$", t)     # setColo
             else
             ln = _cf_entries_of(readods(joinpath(d, "lo", "new.fods")))
             lf = _cf_entries_of(readods(joinpath(d, "lo", "newflat.fods")))
-            # what LibreOffice's reader or writer changes (F-075): `show-value` moved
+            # what LibreOffice's reader or writer changes: `show-value` moved
             quirky = Set(["CF.B156:CF.K156"])
             for (key, es) in a
                 key[2] in quirky && continue

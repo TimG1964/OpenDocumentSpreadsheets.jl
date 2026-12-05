@@ -1,14 +1,14 @@
-# The patched save of a sheet whose rows or columns were inserted or deleted (phase 5, D-049).
+# The patched save of a sheet whose rows or columns were inserted or deleted.
 #
 # The original table is walked as `_walk!` walks it, but each original row and column element is
 # placed through the sheet's index maps (`ws.rowmap`, `ws.colmap`):
 #   - lines that were deleted are left out (repeat counts shortened)
 #   - lines inserted since are written from the model where they now fall; at a row or column
-#     container's first line (header rows, groups) they go before the container (F-043)
+#     container's first line (header rows, groups) they go before the container
 #   - every original cell is copied verbatim at its new place, with its references replayed through
 #     the operations from its original position (src/write/rewrite.jl)
 #   - edited cells, restyled blocks and merges the operations changed are written from the model, as
-#     in an ordinary patched save (D-023, D-038)
+#     in an ordinary patched save
 
 _pieces(m::Union{Nothing,IndexMap}, o0::Int, n::Int) = m === nothing ? [(o0, n, o0)] : line_pieces(m, o0, o0 + n - 1)
 

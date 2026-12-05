@@ -1,15 +1,15 @@
-# What an edited cell keeps of the original (D-071).
+# What an edited cell keeps of the original.
 #
 # A patched save writes an edited cell from the model, which holds the cell's value, formula
 # and style only. What else the original cell held is kept, as LibreOffice keeps it when a
-# cell's value changes (F-058, F-059, F-060):
+# cell's value changes:
 #   - its validation (`table:content-validation-name`), on every column of the cell
 #   - its annotation, and the other children before its text (`_LEAD_CHILDREN`)
 #   - the shapes anchored in it, and the other children after its text
 #   - its paragraphs as written (links, spans, fields), while the model's text is the original's;
 #     a new text drops them, as LibreOffice drops a cell's URL fields with its old text
 # The cell's attribute order is LibreOffice's: `table:style-name`, the validation, then the
-# rest; its children's order: the annotation, the paragraphs, the shapes (experiment 031 part C).
+# rest; its children's order: the annotation, the paragraphs, the shapes.
 
 # Children that LibreOffice writes before a cell's paragraphs.
 const _LEAD_CHILDREN = ("office:annotation", "table:cell-range-source", "table:detective")
@@ -77,7 +77,7 @@ end
 # Whether an original cell may hold something besides its value (the quick test, on every cell
 # a patched save rewrites; ~40 ns). The start tag ends at the first `>`: LibreOffice and this
 # package write `>` in attribute values as `&gt;` (a raw `>` before the validation's name, from
-# another producer, would lose the validation as before D-071).
+# another producer, would lose the validation).
 function _maybe_extras(celltext::AbstractString)
     e = _next_ascii('>', celltext, 1)
     e === nothing && return false
@@ -152,7 +152,7 @@ _with_validation(frag::String, val::String) = replace(frag, _CELL_START_RX => m 
 
 # One cell written from the model (`frag`), with the original's children: the leading ones, the
 # model's paragraphs (or the original's, when the text is the same: `keep`), the trailing ones.
-# Original text goes through `_emit` (references replayed, phase 5) as the cell's at `row`, `col`.
+# Original text goes through `_emit` (references replayed) as the cell's at `row`, `col`.
 function _emit_with_children(st, frag::String, ex::_CellExtras, keep::Bool; row::Int, col::Int)
     out = st.out
     e = _start_tag_end(frag)
@@ -179,7 +179,7 @@ function _emit_with_children(st, frag::String, ex::_CellExtras, keep::Bool; row:
     return
 end
 
-# The extras of a cell written alone with the edit `e` (D-073, D-074): its note in place of the original's
+# The extras of a cell written alone with the edit `e`: its note in place of the original's
 # annotation (or that removed), its original pictures less those removed, and its frames moved here or
 # added; the original's other extras kept.
 function _with_edit(ex::Union{Nothing,_CellExtras}, e::CellEdit, ws::Worksheet)
@@ -197,7 +197,7 @@ function _with_edit(ex::Union{Nothing,_CellExtras}, e::CellEdit, ws::Worksheet)
                 k += 1
                 e.frames !== nothing && k in e.frames.removed && continue
             elseif e.frames !== nothing && !isempty(e.frames.objremoved) && startswith(s, "<draw:frame")
-                o = _object_hrefs(s)                   # a chart deleted (phase 8)
+                o = _object_hrefs(s)                   # a chart deleted
                 !isempty(o) && o[1] in e.frames.objremoved && continue
             end
             push!(tail, s)
@@ -210,9 +210,9 @@ end
 
 # Whether a sheet's original table (`src[a:b]`) may hold any cell extras at all: an annotation, a
 # shape, a detective mark or a cell range source, a paragraph element other than plain text's, or a
-# validation's name in a cell's start tag. One tight pass over the table where it is written
-# (D-066), cached on the sheet: a table with none skips `_maybe_extras` on every cell it rewrites,
-# whose cost inside the save's cell loop is several times its own (D-071).
+# validation's name in a cell's start tag. One tight pass over the table where it is written,
+# cached on the sheet: a table with none skips `_maybe_extras` on every cell it rewrites,
+# whose cost inside the save's cell loop is several times its own.
 function _table_may_have_extras(src::String, a::Int, b::Int)
     i = a
     while (j = findnext('<', src, i)) !== nothing && j < b

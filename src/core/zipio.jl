@@ -22,7 +22,7 @@ _size_hint(zr::ZipArchives.ZipReader, i::Integer, n::Int) =
     readentry_string(zr::ZipArchives.ZipReader, name::AbstractString) -> String
 
 Decompress the zip entry `name` directly into a `String`, without the intermediate copy
-that `zip_readentry(zr, name, String)` makes (experiment 002: half the allocation and
+that `zip_readentry(zr, name, String)` makes (half the allocation and
 about 40% faster on large parts). The length and CRC-32 are checked against the zip
 directory. Throws `ArgumentError` if the entry is missing or damaged.
 """

@@ -1,9 +1,9 @@
-# settings.xml (or a flat document's office:settings) after sheet operations (phase 5, D-053):
-# the entries keyed by sheet name follow renames, deletes and copies, as LibreOffice keeps them
-# (F-047): each view's per-sheet entries (`Tables`), the sheets' code names
+# settings.xml (or a flat document's office:settings) after sheet operations:
+# the entries keyed by sheet name follow renames, deletes and copies, as LibreOffice keeps them:
+# each view's per-sheet entries (`Tables`), the sheets' code names
 # (`ScriptConfiguration`), and the active sheet (`ActiveTable`). Everything else is kept as it is.
 # The settings are read as XML.jl trees (write/xmlparts.jl): names are compared unescaped, so a
-# sheet LibreOffice writes as `Bob&apos;s` is found (D-101).
+# sheet LibreOffice writes as `Bob&apos;s` is found.
 
 const _SHEET_MAPS = ("Tables", "ScriptConfiguration")
 
@@ -79,14 +79,14 @@ function _settings_copy(s::String, src::String, dst::String)
 end
 
 # Whether settings.xml changes: after sheet operations, a change of a sheet's visibility, or view
-# settings set (phase 5 step 8).
+# settings set.
 _settings_edited(xf::ODSFile) = any(op -> !(op isa LineShift), xf.ops) || xf.tstyles.shown_changed || _views_edited(xf)
 
 """
     patched_settings(ods, s) -> String
 
 The settings `s` (settings.xml, or a flat document's office:settings) after the sheet operations
-in `ods.ops`, in order, and with the active sheet moved off a sheet that was hidden (phase 5 step 6).
+in `ods.ops`, in order, and with the active sheet moved off a sheet that was hidden.
 """
 function patched_settings(xf::ODSFile, s::String)
     s = _settings_ops(xf, s)

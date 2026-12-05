@@ -1,8 +1,8 @@
-# LibreOffice's own options in XLSX.jl's functions (D-076, F-069): validations' case sensitivity and
+# LibreOffice's own options in XLSX.jl's functions: validations' case sensitivity and
 # sorted lists, cell protection's hide all and hide when printing, notes' dates, pictures' alt text
 # and description, any paper size, fitting to a number of pages, and LibreOffice's print options.
-# Fixtures: experiment 034 (test/data/lo-options/lo-options-own.fods, LibreOffice's own forms), and
-# those of experiments 030–032.
+# Fixtures: test/data/lo-options/lo-options-own.fods (LibreOffice's own forms), and those of the
+# links, images and validation tests.
 using Dates
 const O_X = OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: ODSError
@@ -11,7 +11,7 @@ const LOX_PNG = joinpath(@__DIR__, "..", "data", "images", "red.png")
 # A file written to a new temporary path (`.fods` or `.ods`).
 _lox_path(xf, ext = "fods") = writeods(joinpath(mktempdir(), "t." * ext), xf)
 
-@testset "LibreOffice's own forms, read (experiment 034)" begin
+@testset "LibreOffice's own forms, read" begin
     own = readods(LOX)["Ext"]
     @test O_X.getCellProtection(own, "A1") == (locked = true, hidden = true, hideAll = true, hidePrint = false)
     @test O_X.getCellProtection(own, "A2") == (locked = true, hidden = false, hideAll = false, hidePrint = true)
@@ -145,6 +145,9 @@ end
     @test O_X.getPageSetup(ws).scaleToPages === nothing && O_X.getPageSetup(ws).scale == 80
     @test_throws ODSError O_X.setPageSetup(ws; scaleToPages = 2, scale = 50)
     @test_throws ODSError O_X.setPageSetup(ws; scaleToPages = 0)
+    O_X.setPageSetup(ws; scaleToPages = 32767)                             # LibreOffice keeps 1 to 32767
+    @test O_X.getPageSetup(ws).scaleToPages == 32767
+    @test_throws ODSError O_X.setPageSetup(ws; scaleToPages = 32768)
     O_X.setPageSetup(ws; scaleToPages = 4)
     r = readods(_lox_path(xf))["S"]
     @test O_X.getPageSetup(r) == O_X.getPageSetup(ws)

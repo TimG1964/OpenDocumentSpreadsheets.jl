@@ -1,7 +1,7 @@
-# Tables (phase 6 step 7, D-077): LibreOffice's database ranges (F-062, F-070), with XLSX.jl's table
-# API. Fixtures: experiment 033 (test/data/dbranges: LibreOffice's import of XLSX.jl's tables, its own
-# named and anonymous ranges) and experiment 035 (lo-tables-own.fods: a range without a header, and
-# LibreOffice's save of structured references).
+# Tables: LibreOffice's database ranges, with XLSX.jl's table
+# API. Fixtures: test/data/dbranges (LibreOffice's import of XLSX.jl's tables, its own named and
+# anonymous ranges, and lo-tables-own.fods: a range without a header, and LibreOffice's save of
+# structured references).
 using Dates
 import Tables, ZipArchives
 const O_T = OpenDocumentSpreadsheets
@@ -61,7 +61,7 @@ end
     @test O_T.addtable!(ws, "E1:F1"; name = "Hdr", has_header_row = false).columns == ["Column E", "Column F"]   # one row
     ws["H1"] = "h"
     @test O_T.addtable!(ws, "H1"; name = "Alone").ref == O_T.CellRange("H1:H1")                # its header alone
-    # names: LibreOffice's, unique ignoring case, apart from defined names (F-070)
+    # names: LibreOffice's, unique ignoring case, apart from defined names
     @test_throws ODSError O_T.addtable!(ws, "A1:C5"; name = "one")
     @test_throws ODSError O_T.addtable!(ws, "A1:C5"; name = "My Table")
     @test_throws ODSError O_T.addtable!(ws, "A1:C5"; name = "T1")
@@ -107,7 +107,7 @@ end
     O_T.deletetable!(table(ws, "One"))
     @test isempty(tables(xf)) && _dbx(read(_tpath(xf), String)) == ""
     @test_throws KeyError O_T.deletetable!(ws, "One")
-    # the file's: removed with its line, the others kept as they were (D-023)
+    # the file's: removed with its line, the others kept as they were
     p = openods(_dbd("lo-dbranges-xlsx-import.fods"); mode = "rw")
     before = _dbx(p.content)
     O_T.deletetable!(p["Tables"], "Grow")
@@ -140,7 +140,7 @@ end
         @test O_T.gettotals(ws, "Sales").Num.setting === f
         @test O_T.getFormula(ws, "B6") == "=SUBTOTAL($code,\$T.\$B\$2:\$B\$5)"
     end
-    # custom formulas: structured references to the table become ranges, as LibreOffice saves them (F-070)
+    # custom formulas: structured references to the table become ranges, as LibreOffice saves them
     O_T.settotals!(ws, "Sales", "When" => (:custom, "SUBTOTAL(109,Sales[Num])-SUBTOTAL(101,Sales[[#All],[Num]])"))
     @test O_T.getFormula(ws, "C6") == "=SUBTOTAL(109,\$T.\$B\$2:\$B\$5)-SUBTOTAL(101,\$T.\$B\$1:\$B\$6)"
     @test O_T.gettotals(ws, "Sales").When.setting === :custom
@@ -212,7 +212,7 @@ end
     for kind in (:new, :file)
         xf, ws = kind === :new ? _tsheet() : (p = openods(_dbd("lo-tables-own.fods"); mode = "rw"); (p, p["T"]))
         kind === :new && (O_T.addtable!(ws, "A1:C5"; name = "One"); O_T.addtable!(ws, "F1:G3"; name = "NoHdr", has_header_row = false))
-        O_T.insertRows(ws, 6)                              # just after: unchanged (F-070)
+        O_T.insertRows(ws, 6)                              # just after: unchanged
         @test table(ws, "One").ref == O_T.CellRange("A1:C5")
         O_T.insertRows(ws, 3)                              # inside: grows (both)
         @test table(ws, "One").ref == O_T.CellRange("A1:C6") && table(ws, "NoHdr").ref == O_T.CellRange("F1:G4")
@@ -226,7 +226,7 @@ end
         @test [t.name for t in tables(ws)] == ["One"]
         r = readods(_tpath(xf))
         @test [(t.name, t.ref) for t in tables(r)] == [("One", O_T.CellRange("A2:D5"))]
-        # sheets: renamed, copied (`One_2`, F-047), deleted
+        # sheets: renamed, copied (`One_2`), deleted
         O_T.renamesheet!(ws, "Renamed")
         @test table(xf, "One").sheet.name == "Renamed"
         c = O_T.copysheet!(ws, "Copy")

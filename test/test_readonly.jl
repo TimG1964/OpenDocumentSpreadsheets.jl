@@ -1,5 +1,5 @@
-# Every function that changes a file refuses a read-only one, before it changes anything (code
-# review Phase 1 item 8, Phase 6): one call each, on a file opened without mode "rw".
+# Every function that changes a file refuses a read-only one, before it changes anything:
+# one call each, on a file opened without mode "rw".
 
 using OpenDocumentSpreadsheets: ODSError
 
@@ -167,7 +167,7 @@ _mutators(m) = Set(string(n) for n in names(m) if _exported(m, n) && isdefined(m
 
 _readonly_error(e) = e isa ODSError && occursin("read-only", e.msg)
 
-@testset "every change to a read-only file is refused (Phase 6)" begin
+@testset "every change to a read-only file is refused" begin
     # every exported one is called (and some that are only `public`)
     @test setdiff(_mutators(OpenDocumentSpreadsheets), first.(_RO_SHEET_CALLS)) == Set{String}()
     @test setdiff(_mutators(_RO_C), first.(_RO_CHART_CALLS)) == Set{String}()

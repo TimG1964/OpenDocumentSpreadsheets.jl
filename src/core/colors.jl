@@ -1,6 +1,6 @@
 # Colours given by users: a hex value, a Colors.jl colour name, or a Colors.jl `Colorant`,
 # normalised to "AARRGGBB". Each back end writes that in its own form: XLSX as `rgb`
-# attributes, ODF as `#rrggbb` (as in `fo:background-color="#ffff00"`, F-013).
+# attributes, ODF as `#rrggbb` (as in `fo:background-color="#ffff00"`).
 #
 # Adapted from XLSX.jl 0.13.4 (src/xlsx-colors.jl: `get_colorant`, `get_color`),
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors.

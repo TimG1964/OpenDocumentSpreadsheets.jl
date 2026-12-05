@@ -1,8 +1,8 @@
-# Panes and the sheet view (phase 5 step 8; D-061, F-053), against LibreOffice's own settings
-# (experiment 024, test/data/views/): what OpenDocumentSpreadsheets reads of them, what it writes (the items
+# Panes and the sheet view, against LibreOffice's own settings
+# (test/data/views/): what OpenDocumentSpreadsheets reads of them, what it writes (the items
 # LibreOffice's xlsx import writes for the same XLSX.jl calls), and patched saves. That LibreOffice
-# honours what OpenDocumentSpreadsheets writes needs a view, which a conversion has not: experiment 024 part D checks
-# it (`run_verify.sh`, out/verify.tsv, copied as lo-views-verify.tsv). XLSX.jl's panes.jl and
+# honours what OpenDocumentSpreadsheets writes needs a view, which a conversion has not: a macro checked
+# it, and its results are lo-views-verify.tsv. XLSX.jl's panes.jl and
 # sheet-view.jl cases are ported where they apply.
 
 using OpenDocumentSpreadsheets: getSheetView, ODSError, renamesheet!, copysheet!, deletesheet!, insertRows, CellRef
@@ -18,7 +18,7 @@ function view_items(path, sheet)
                 for x in eachmatch(r"<config:config-item config:name=\"([^\"]*)\" config:type=\"[^\"]*\">([^<]*)</config:config-item>", m.captures[1]))
 end
 
-@testset "LibreOffice's views, read (experiment 024)" begin
+@testset "LibreOffice's views, read" begin
     im = readods(joinpath(VIEWS, "lo-views-import.fods"))      # its import of XLSX.jl's file
     @test getSheetView(im["Zoom"]).zoom == 150 && getSheetView(im["Plain"]).zoom == 100
     @test getSheetView(im["Flags"]).showGridLines == false && getSheetView(im["Plain"]).showGridLines
@@ -48,7 +48,7 @@ end
         setSheetView(xf["Flags"]; showGridLines = false)
         setSheetView(xf["Sel"]; selection = "B2:D5", activeCell = "C3", topLeftCell = "C10")
         p = writeods(joinpath(dir, "w.$ext"), xf)
-        # the items, as LibreOffice wrote them for XLSX.jl's file (split positions are pixels: F-053)
+        # the items, as LibreOffice wrote them for XLSX.jl's file (split positions are pixels)
         for (s, keys) in (("Freeze", ["CursorPositionX", "CursorPositionY", "HorizontalSplitMode", "VerticalSplitMode",
                                       "HorizontalSplitPosition", "VerticalSplitPosition", "ActiveSplitRange",
                                       "PositionLeft", "PositionRight", "PositionTop", "PositionBottom"]),
@@ -59,12 +59,12 @@ end
             got = view_items(p, s); want = lo(s)
             @test all(k -> get(got, k, "(none)") == want[k], keys) || (@info "items" s got want; false)
         end
-        # in LibreOffice's order: it reads them in turn (F-053)
+        # in LibreOffice's order: it reads them in turn
         t = endswith(p, ".fods") ? read(p, String) : String(OpenDocumentSpreadsheets.read_xml(OpenDocumentSpreadsheets.open_container(p), :settings))
         e = match(r"<config:config-item-map-entry config:name=\"Freeze\">(.*?)</config:config-item-map-entry>"s, t).captures[1]
         names = [m.captures[1] for m in eachmatch(r"config:name=\"([^\"]*)\"", e)]
         @test issorted(names; by = OpenDocumentSpreadsheets._item_rank)
-        # the namespaces LibreOffice needs to read them (F-053)
+        # the namespaces LibreOffice needs to read them
         root = match(r"<office:document(-settings)?\s[^>]*>", t).match
         @test occursin("xmlns:ooo=\"http://openoffice.org/2004/office\"", root) && occursin("xmlns:config=", root)
         r = readods(p)
@@ -72,7 +72,7 @@ end
         @test getSheetView(r["Sel"]).activeCell == CellRef("C3") && getSheetView(r["Sel"]).topLeftCell == CellRef("C10")
         @test getSheetView(r["Freeze"]).topLeftCell == CellRef("B3")
     end
-    # LibreOffice showed these files as set (experiment 024 part D)
+    # LibreOffice showed these files as set
     ver = Dict((split(l, '\t')[1], split(l, '\t')[2]) => l for l in eachline(joinpath(VIEWS, "lo-views-verify.tsv")))
     @test occursin("frozen=True\tsplitCol=1", ver[("odsf-a.ods", "Freeze")]) && occursin("zoom=150", ver[("odsf-a.fods", "Zoom")])
     @test occursin("firstRow=9\tfirstCol=2\tselection=\$Sel.\$C\$3", ver[("odsf-a.ods", "Sel")])
@@ -114,7 +114,7 @@ end
     @test_throws ODSError freezePanes(s; nrows = -1)
     @test_throws ODSError freezePanes(s, "A1:B2")
     @test_throws ODSError freezePanes(readods(joinpath(VIEWS, "lo-views-import.fods"))[1]; nrows = 1)
-    # the page-break view, headers and zeros are the whole file's (F-053)
+    # the page-break view, headers and zeros are the whole file's
     addsheet!(xf, "T")
     setSheetView(xf["T"]; view = :pageBreakPreview, showZeros = false, showRowColHeaders = false)
     @test getSheetView(s).view === :pageBreakPreview && !getSheetView(s).showZeros && !getSheetView(s).showRowColHeaders
@@ -131,7 +131,7 @@ end
     @test getSheetView(r["S"]).zoom == 80 && getSheetView(r["T"]).view === :normal && getSheetView(r["S"]).rightToLeft
 end
 
-@testset "a patched save changes only the view items set (D-023)" begin
+@testset "a patched save changes only the view items set" begin
     src = joinpath(VIEWS, "lo-views-own.fods")
     orig = read(src, String)
     dir = mktempdir()
@@ -176,7 +176,7 @@ end
     freezePanes(xf["Plain"]; nrows = 2)
     renamesheet!(xf["Plain"], "Plain 2")
     c = copysheet!(xf["Plain 2"], "Copy")
-    insertRows(xf["Plain 2"], 1; count = 3)                   # LibreOffice keeps panes where they are (F-053)
+    insertRows(xf["Plain 2"], 1; count = 3)                   # LibreOffice keeps panes where they are
     deletesheet!(xf, "Break")
     p = writeods(joinpath(dir, "o.fods"), xf)
     @test view_items(p, "Plain 2")["VerticalSplitPosition"] == "2" && view_items(p, "Copy")["VerticalSplitPosition"] == "2"

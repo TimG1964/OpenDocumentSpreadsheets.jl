@@ -1,5 +1,5 @@
-# Sheet operations (phase 5 step 4; D-053, D-054): renaming, deleting, copying and moving sheets,
-# with XLSX.jl's API and LibreOffice's rules (experiment 022, F-047).
+# Sheet operations: renaming, deleting, copying and moving sheets,
+# with XLSX.jl's API and LibreOffice's rules.
 #
 # Renames and deletes rewrite every formula and name of the model at once, and are logged
 # (`xf.ops`) so that a patched save replays them on the text it copies (src/write/rewrite.jl). A
@@ -18,12 +18,12 @@ end
 
 _renumber!(xf::ODSFile) = (foreach(((i, ws),) -> ws.index = i, enumerate(xf.sheets)); xf)
 
-# A sheet name for an existing sheet or a new one: LibreOffice's rules (D-028), and not another
+# A sheet name for an existing sheet or a new one: LibreOffice's rules, and not another
 # sheet's name in any case.
 _check_rename(xf::ODSFile, ws::Union{Nothing,Worksheet}, name::AbstractString) =
     _check_sheetname(name, (s.name for s in _sheets(xf) if s !== ws), "$(xf.source) already has a sheet named `$name`.")
 
-# A sheet name by LibreOffice's rules (D-028), for every way of making or renaming a sheet (the
+# A sheet name by LibreOffice's rules, for every way of making or renaming a sheet (the
 # streaming writer's too): not empty, none of the characters it refuses, no apostrophe at either
 # end, text XML can hold, and none of `taken` in any case (`dup`: the error then).
 function _check_sheetname(name::AbstractString, taken, dup::AbstractString)
@@ -145,7 +145,7 @@ function _table_text_now(ws::Worksheet)
 end
 
 # The global names a sheet's formulas use that refer to the sheet itself (their references, or
-# the sheet of a relative name's base): LibreOffice gives a copy its own (F-047).
+# the sheet of a relative name's base): LibreOffice gives a copy its own.
 function _names_to_localize(xf::ODSFile, ws::Worksheet)
     used = Set{String}()
     s = _cached_store(ws)
@@ -219,8 +219,8 @@ end
 
 # The objects (`./Object 1`) a copy's text embeds get new names, and their parts are copied at
 # save (zipped files; a flat file holds them inline).
-# LibreOffice names a copy's objects `Object N`, the first free numbers (F-083), whatever the
-# originals are called (a chart made through its API is named after the chart: F-079).
+# LibreOffice names a copy's objects `Object N`, the first free numbers, whatever the
+# originals are called (a chart made through its API is named after the chart).
 function _copy_objects!(xf::ODSFile, t::String)
     (xf.container === nothing || xf.container.zip === nothing) && return t
     names = _object_hrefs(t)
@@ -240,7 +240,7 @@ function _copy_objects!(xf::ODSFile, t::String)
         end
         new = "Object $k"
         push!(taken, new)
-        if haskey(xf.chartobjs, old)                   # a chart added or edited here: its text copied (phase 8)
+        if haskey(xf.chartobjs, old)                   # a chart added or edited here: its text copied
             xf.chartobjs[new] = ChartObj(_chart_text_now(xf, old), length(xf.ops), xf.chartobjs[old].styles)
         else
             push!(xf.objcopies, old => new)
@@ -252,14 +252,14 @@ function _copy_objects!(xf::ODSFile, t::String)
 end
 
 # The database ranges on `src` (the file's, through the operations so far, and earlier copies'),
-# copied for its copy `dst`, as LibreOffice copies them (F-047): `DB1` → `DB1_2`.
+# copied for its copy `dst`, as LibreOffice copies them: `DB1` → `DB1_2`.
 function _copy_database_ranges!(xf::ODSFile, src::String, dst::String, op::SheetCopy)
     current = String[]
     if !isnewfile(xf)
         s = xf.content
         rw = isempty(xf.ops) ? nothing : RefRewriter(xf.ops, s)
         for (k, (_, x)) in enumerate(_file_dbranges(xf))
-            k in xf.dbedits.removed && continue           # removed or replaced (phase 6 step 7)
+            k in xf.dbedits.removed && continue           # removed or replaced
             if rw !== nothing
                 io = IOBuffer(); rewrite_xml(io, RefRewriter(xf.ops, x), x, 1, ncodeunits(x)); x = String(take!(io))
             end
@@ -341,16 +341,16 @@ function _copysheet_now!(xf::ODSFile, ws::Worksheet, sheets, name::String)
         # a sheet made by OpenDocumentSpreadsheets: its model is copied
         new = Worksheet(xf, name, n, nothing, ws.visible, deepcopy(_cached_store(ws)), nothing, ReentrantLock())
         new.formats = deepcopy(ws.formats)
-        new.props = deepcopy(ws.props)                 # visibility and tab colour (phase 5 step 6)
-        new.protection = deepcopy(ws.protection)       # protection (phase 5 step 9)
-        new.print = deepcopy(ws.print)                 # page style and print area (phase 5 step 10)
-        new.notes = deepcopy(ws.notes)                 # notes (phase 6 step 4; a file sheet's copy has them in its text)
-        new.frames = deepcopy(ws.frames)               # pictures (phase 6 step 5; likewise)
-        new.pagecharts = deepcopy(ws.pagecharts)       # a chart sheet's chart (phase 8 step 7)
-        _copy_chart_frames!(xf, new)                   # charts: each gets its own object (phase 8)
-        new.valrects = deepcopy(ws.valrects)           # validations (phase 6 step 6; likewise)
-        _copy_cfs!(new, ws, op)                        # conditional formats (phase 7; likewise)
-        _copy_sparks!(new, ws, op)                     # sparklines (phase 8 step 8; likewise)
+        new.props = deepcopy(ws.props)                 # visibility and tab colour
+        new.protection = deepcopy(ws.protection)       # protection
+        new.print = deepcopy(ws.print)                 # page style and print area
+        new.notes = deepcopy(ws.notes)                 # notes (a file sheet's copy has them in its text)
+        new.frames = deepcopy(ws.frames)               # pictures (likewise)
+        new.pagecharts = deepcopy(ws.pagecharts)       # a chart sheet's chart
+        _copy_chart_frames!(xf, new)                   # charts: each gets its own object
+        new.valrects = deepcopy(ws.valrects)           # validations (likewise)
+        _copy_cfs!(new, ws, op)                        # conditional formats (likewise)
+        _copy_sparks!(new, ws, op)                     # sparklines (likewise)
         for rd in new.store.rows, (j, r) in enumerate(rd.runs)
             has_formula(r.data) || continue
             d = r.data
@@ -401,12 +401,12 @@ function _copysheet_now!(xf::ODSFile, ws::Worksheet, sheets, name::String)
         new.copied = true
     end
     push!(xf.sheets, new)
-    haskey(xf.views.sheets, ws) && (xf.views.sheets[new] = copy(xf.views.sheets[ws]))   # its view (phase 5 step 8)
+    haskey(xf.views.sheets, ws) && (xf.views.sheets[new] = copy(xf.views.sheets[ws]))   # its view
     if !isnewfile(xf)
         _copy_database_ranges!(xf, ws.name, name, op)
         push!(xf.ops, op)                          # orders the settings; its text rewriting is done
         new.opstart = length(xf.ops)
     end
-    _copy_model_dbranges!(xf, ws, new)             # tables added or changed (phase 6 step 7)
+    _copy_model_dbranges!(xf, ws, new)             # tables added or changed
     return new
 end

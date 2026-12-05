@@ -1,26 +1,26 @@
-# Annotations (notes) and threaded comments (phase 6 step 4, D-073): XLSX.jl's `addComment`,
+# Annotations (notes) and threaded comments: XLSX.jl's `addComment`,
 # `deleteComment`, `getComment`, `getComments`, and its threaded comments (`addThreadedComment`,
 # `addThreadedReply`, `setThreadedCommentResolved`, `deleteThreadedComment`, `getThreadedComment`,
-# `getThreadedComments`), on LibreOffice's `office:annotation` (F-059):
+# `getThreadedComments`), on LibreOffice's `office:annotation`:
 #   - a note is the cell's first child: `dc:creator`, `dc:date`, a `text:p` per line, `office:display`
 #     when shown, and `svg:width`/`svg:height` (LibreOffice sizes a note's width from its text and
-#     takes the height as a minimum, experiment 030 part E)
+#     takes the height as a minimum)
 #   - a thread is a `loext:threaded-comment` (with `loext:reply`s) inside the note, before the
 #     paragraphs, which hold the note Excel keeps for it: LibreOffice drops a thread without them
 #     (part E). Its people are the workbook's `loext:persons`, after the tables.
 # Notes set or removed live in `Worksheet.notes` until saved; the file's are read on first use
-# (`Worksheet.filenotes`, D-069). The API follows XLSX.jl 0.13.4 (src/comments.jl,
+# (`Worksheet.filenotes`). The API follows XLSX.jl 0.13.4 (src/comments.jl,
 # src/threadedcomments.jl), MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other
 # contributors: names, keywords, checks and return shapes, and the text of a thread's note.
 
-# XLSX.jl's fields, then the note's date, which LibreOffice shows with it (D-076).
+# XLSX.jl's fields, then the note's date, which LibreOffice shows with it.
 const CommentInfo = NamedTuple{(:sheet, :ref, :author, :text, :date),Tuple{String,String,String,String,Union{Nothing,Dates.DateTime}}}
 const ThreadedReply = NamedTuple{(:author, :text, :date),Tuple{String,String,Union{Nothing,Dates.DateTime}}}
 const ThreadedCommentInfo = NamedTuple{(:sheet, :ref, :author, :text, :date, :resolved, :replies),
     Tuple{String,String,String,String,Union{Nothing,Dates.DateTime},Bool,Vector{ThreadedReply}}}
 
 # The text Excel puts in a thread's note (XLSX.jl's `_THREAD_NOTE_HEADER`), which LibreOffice's
-# import keeps (F-059).
+# import keeps.
 const _THREAD_NOTE_HEADER = "[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; " *
     "however, any edits to it will get removed if the file is opened in a newer version of Excel. " *
     "Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n"
@@ -94,8 +94,8 @@ function _note_xml(n::NoteData)
 end
 
 #
-# Cell edits, by cell (what the writers need): a note set or removed (D-073), frames added, removed or
-# moved (D-074)
+# Cell edits, by cell (what the writers need): a note set or removed, frames added, removed or
+# moved
 #
 
 const _NO_CELL_EDITS = Pair{Int,CellEdit}[]
@@ -158,7 +158,7 @@ _edit_tail(ws::Worksheet, e::CellEdit) = e.frames === nothing ? "" : _frames_xml
 function _write_noted_cells(io::IO, styles::StyleIndex, pool::TextPool, vals, emps, x::Int, y::Int, rowdefault::Bool, coldefault, nc, vs, ws::Worksheet;
                             display::Bool = true, row::Int = 0, arrays::Vector{CellRange} = _NO_ARRAYS)
     gap(o) = n -> write_cell(o, nothing, styles; repeat = n)
-    pts = Int[x, y + 1]                        # cells with edits alone; validation segments (D-075)
+    pts = Int[x, y + 1]                        # cells with edits alone; validation segments
     for (c, _) in nc
         push!(pts, c, c + 1)
     end
@@ -438,7 +438,7 @@ function _note_cell(ref, what::AbstractString)
 end
 
 # Sets cell (r, c)'s note (or removes it: nothing). The cell is made to exist in the model (a
-# formatted empty cell, D-038) so that every writer writes it, and marked edited.
+# formatted empty cell) so that every writer writes it, and marked edited.
 function _set_note!(ws::Worksheet, r::Int, c::Int, nd::Union{Nothing,NoteData})
     notes = ws.notes === nothing ? (ws.notes = Dict{Tuple{Int,Int},Union{Nothing,NoteData}}()) : ws.notes
     notes[(r, c)] = nd

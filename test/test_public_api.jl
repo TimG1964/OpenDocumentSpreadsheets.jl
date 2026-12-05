@@ -14,13 +14,13 @@ const DOCUMENTED_NOT_MARKED = (
     # its README but marks nothing `public`; Parsers.jl 3 marks it public:
     (pkgversion(OpenDocumentSpreadsheets.Parsers) < v"3" ? (:tryparse,) : ())...,
     # XML.jl 0.4 documents `XML.write` and its `pretty` keyword in its README (*Writing*) but doesn't
-    # mark it public. Its public writer, `show`, indents, which changes LibreOffice's text (F-094, D-102):
+    # mark it public. Its public writer, `show`, indents, which changes LibreOffice's text:
     :write,
 )
 # Imported only to be re-exported (declared `public` in OpenDocumentSpreadsheets on Julia 1.11+; on 1.10
 # nothing marks them as used):
 const REEXPORTED = (
-    # the chart names XLSX.jl also binds at its top level (phase 8)
+    # the chart names XLSX.jl also binds at its top level
     :AbstractChart, :Chart, :ChartEx, :ChartRef, :ChartSeries, :getChart, :getChartData, :getChartRanges, :getChartSchema,
     :getChartType, :getCharts, :SchemeColor, :addSparklines, :getSparklines, :deleteSparklines)
 
@@ -51,9 +51,9 @@ end
     end
 end
 
-@testset "XLSX.jl's names kept as aliases (Phase 5)" begin
+@testset "XLSX.jl's names kept as aliases" begin
     O = OpenDocumentSpreadsheets
-    # D-104 (R2): one removal verb
+    # one removal verb
     for (old, new) in (:removeAutoFilter => :deleteAutoFilter, :removeHeaderFooter => :deleteHeaderFooter,
                        :removeMergedCells => :deleteMergedCells, :removePanes => :deletePanes,
                        :removePrintArea => :deletePrintArea, :removePrintTitles => :deletePrintTitles,

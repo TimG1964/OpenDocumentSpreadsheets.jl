@@ -1,12 +1,12 @@
-# Merged cells (phase 4): `mergeCells`, `deleteMergedCells`, `getMergedCells`,
+# Merged cells: `mergeCells`, `deleteMergedCells`, `getMergedCells`,
 # `isMergedCell`, `getMergedBaseCell`.
 #
 # The API follows XLSX.jl 0.13.4 (src/cellformats/mergedcells.jl), MIT License, Copyright
 # (c) 2018-2026 Felipe Noronha Tavares and other contributors. In ODF a merge is its anchor
 # cell's `table:number-columns-spanned`/`-rows-spanned` and a `table:covered-table-cell` for
-# every other cell (F-014). The store keeps the list of merges (`SheetStore.merges`, read
+# every other cell. The store keeps the list of merges (`SheetStore.merges`, read
 # with the cells); the spans live on the anchor's cell data, and the covered state on the
-# cells' data or, for empty cells, in the sheet's formats (D-038).
+# cells' data or, for empty cells, in the sheet's formats.
 
 # Sets the data of each cell of a block that the store holds no value for, through
 # `g(old::Union{Nothing,CellData}) -> Union{Nothing,CellData}` (formatted empty cells).
@@ -92,7 +92,7 @@ function mergeCells(x::Union{Worksheet,ODSFile}, ref...)
         for m in s.merges
             _overlaps(rng, m) && throw(ODSError("Merged range `$rng` cannot overlap the merged range `$m`."))
         end
-        for a in s.arrays                                 # LibreOffice merges an array formula only whole (F-095)
+        for a in s.arrays                                 # LibreOffice merges an array formula only whole
             (_overlaps(rng, a) && !_covers(rows, cols, a)) &&
                 throw(ODSError("Cannot merge `$rng`: it holds part of the array formula in `$a`, and LibreOffice merges " *
                                "an array formula's cells only all together."))

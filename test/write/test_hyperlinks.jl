@@ -1,5 +1,5 @@
-# Hyperlinks (phase 6 step 3, D-072): LibreOffice's URL fields and cell links (F-058), with XLSX.jl's
-# API. Fixtures: experiment 030 (test/data/links).
+# Hyperlinks: LibreOffice's URL fields and cell links, with XLSX.jl's
+# API. Fixtures: test/data/links.
 import ZipArchives
 const O_H = OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: ODSError
@@ -34,7 +34,7 @@ end
     @test O_H.getHyperlink(ws, "B1").url == "https://example.org/a"
     @test O_H.getHyperlink(ws, "B2").display == "Shown"
     @test O_H.getHyperlink(ws, "B5") == _hl("Links", "B5", "https://example.org/e", nothing, nothing)    # a number: a cell link
-    @test O_H.getHyperlink(ws, "B7").url == "../report.pdf"                     # a flat file: from the document's folder (F-065)
+    @test O_H.getHyperlink(ws, "B7").url == "../report.pdf"                     # a flat file: from the document's folder
     @test O_H.getHyperlink(ws, "B8").location == "Other.B2"
     @test O_H.getHyperlink(ws, "B9").location == "'My Sheet'!C3"                                 # kept as the import wrote it
     @test O_H.getHyperlink(ws, "B10").location == "MyName"
@@ -57,7 +57,7 @@ end
     @test ws["A1"] === missing
     for (args, ref) in (((1, 1), "A1"), (("B2",), "B2"), ((CellRef("E7"),), "E7"))
         info = addHyperlink(ws, args...; url = "https://julialang.org")
-        @test info == _hl("Data", ref, "https://julialang.org/", nothing, "https://julialang.org")       # normalized as LibreOffice does (F-065)
+        @test info == _hl("Data", ref, "https://julialang.org/", nothing, "https://julialang.org")       # normalized as LibreOffice does
         @test O_H.getHyperlink(ws, args...) == info
         @test ws[ref] == "https://julialang.org"                                         # the empty cell's text
     end
@@ -137,10 +137,10 @@ end
     @test r["B1"] == "Whole" && r["B31"] == 12 && r["B14"] == 7 && r["A2"] == "partial"
     t = read(out, String)
     src = read(HL_OWN, String)
-    # untouched cells as they were (D-023): two fields in one cell, the target frame
+    # untouched cells as they were: two fields in one cell, the target frame
     @test occursin("<text:a xlink:href=\"https://example.org/frame\" xlink:type=\"simple\" office:target-frame-name=\"_blank\">Framed</text:a>", t)
     @test count("<text:a ", t) == count("<text:a ", src) - 1 + 2                             # B1 gone, A2 and C8 new
-    @test occursin("On seven", t)                                                         # B14's note kept (D-071)
+    @test occursin("On seven", t)                                                         # B14's note kept
 end
 
 @testset "links follow inserted and deleted rows and columns" begin
@@ -167,7 +167,7 @@ end
         addHyperlink(ws, "D1:E2"; url = "https://example.org/range", display = "Range")
         a = writeods(joinpath(dir, "new.ods"), xf)
         b = writeods(joinpath(dir, "own.fods"), _edit_links_file())
-        # the new file converted beside itself, so that its relative link stays as it is (F-065)
+        # the new file converted beside itself, so that its relative link stays as it is
         lo_convert(a, "fods"; outdir = dir, profile = profile)
         lo_convert(b, "fods"; outdir = joinpath(dir, "lo"), profile = profile)
         @test _links(readods(joinpath(dir, "new.fods"))["Data"]) == _links(xf["Data"])

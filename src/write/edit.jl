@@ -4,7 +4,7 @@
 # `newxlsx` in src/read.jl; `addsheet!` in src/sheetops.jl), MIT License, Copyright (c)
 # 2018-2026 Felipe Noronha Tavares and other contributors. Values go into the run-length
 # store (`store_set!`), and edits to sheets read from a file are recorded so that saving
-# can patch the file (D-023).
+# can patch the file.
 
 function _require_writable(xf::ODSFile, what::AbstractString)
     xf.writable || throw(ODSError("Can't $what: the file is read-only. Open it with `openods(…; mode=\"rw\")`, or start one with `newods()`."))
@@ -13,7 +13,7 @@ function _require_writable(xf::ODSFile, what::AbstractString)
 end
 function _require_writable(ws::Worksheet, what::AbstractString)
     _require_writable(get_odsfile(ws), what)
-    ws.touched = true            # its patched save writes it again (D-100)
+    ws.touched = true            # its patched save writes it again
     return nothing
 end
 
@@ -24,7 +24,7 @@ _require_whole(xf::ODSFile, what::AbstractString) = xf.broken === nothing ||
 
 # Runs the changing part of a structural edit (`what`, as "`insertRows`"): one that fails part-way
 # leaves the model half-changed, so the file is marked and refuses edits and saves from then on.
-# Its checks run before, so a refused call changes nothing. (Phase 2 of the code review: a snapshot
+# Its checks run before, so a refused call changes nothing. (A snapshot
 # of everything an edit touches, to restore, would cost a copy of most of the model.)
 function _all_or_nothing(f::Function, xf::ODSFile, what::AbstractString)
     try
@@ -131,7 +131,7 @@ function _set_cell!(ws::Worksheet, row::Int, col::Int, v)
 end
 
 #
-# Array formulas (F-095)
+# Array formulas
 #
 
 _covers(rows, cols, a::CellRange) = all(in(rows), row_number(a.start):row_number(a.stop)) &&
@@ -295,14 +295,14 @@ function setdata!(ws::Worksheet, ref::AbstractString, value)
     end
     typed = _tryparse_sheet_ref(ref)
     typed === nothing || return setdata!(ws, typed, value)
-    # a defined name, the sheet's or the file's, that refers to cells (phase 5); a name can't read
+    # a defined name, the sheet's or the file's, that refers to cells; a name can't read
     # as a reference, so references are tried first: they need no names read
     dn = something(_find_name(_local_names(ws), ref), _find_name(_wb_names(get_odsfile(ws)), ref), Some(nothing))
     dn === nothing && throw(ODSError("`$ref` is not a cell or cell range to write to."))
     v, _, isformula = _name_value(dn)
     (isformula || !is_defined_name_value_a_reference(v)) &&
         throw(ODSError("The defined name `$ref` is not a cell or cell range to write to."))
-    # the cells the name refers to, on the sheet its reference names (Q-031)
+    # the cells the name refers to, on the sheet its reference names
     return setdata!(getsheet(get_odsfile(ws), v.sheet), v, value)
 end
 setdata!(ws::Worksheet, ref::AbstractString, value::AbstractVector, dim::Integer) =

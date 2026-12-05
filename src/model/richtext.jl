@@ -1,6 +1,6 @@
-# Rich text (D-088): XLSX.jl's `RichTextRun` and `RichTextString`, a cell's text in runs each with its
+# Rich text: XLSX.jl's `RichTextRun` and `RichTextString`, a cell's text in runs each with its
 # own font attributes. In ODF a run is a `text:span` with an automatic text style; a line break starts a
-# new paragraph (experiment 040, F-087).
+# new paragraph.
 # The types follow XLSX.jl 0.13.4 (src/types.jl, src/sst.jl), MIT License, Copyright (c) 2018-2026 Felipe
 # Noronha Tavares and other contributors: names, fields, attributes, checks and messages.
 
@@ -40,7 +40,7 @@ struct RichTextRun
         v === nothing || v in ("superscript", "subscript", "baseline") ||
             throw(ODSError("Invalid vertAlign: \"$v\". Must be \"superscript\", \"subscript\" or \"baseline\"."))
         s = get(atts, :size, nothing)
-        s === nothing || (s isa Real && 1 <= s <= 10000) || throw(ODSError("Invalid size value: $s. Must be between 1 and 10000."))   # LibreOffice's range (F-102)
+        s === nothing || (s isa Real && 1 <= s <= 10000) || throw(ODSError("Invalid size value: $s. Must be between 1 and 10000."))   # LibreOffice's range
         return new(String(text), atts)
     end
 end

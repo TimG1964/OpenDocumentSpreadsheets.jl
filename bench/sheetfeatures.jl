@@ -1,10 +1,10 @@
-# Sheet features (phase 5): inserting and deleting rows and columns, then saving, in OpenDocumentSpreadsheets and
+# Sheet features: inserting and deleting rows and columns, then saving, in OpenDocumentSpreadsheets and
 # XLSX.jl, on XLSX.jl's benchmark fixtures (bench/fixtures: run make_fixtures.sh first).
 #
 #   julia --project=<env with XLSX and OpenDocumentSpreadsheets> bench/sheetfeatures.jl [results.tsv]
 #
 # Cases: 10 rows inserted at row 2, rows 2–11 deleted, a column inserted and deleted at B, and
-# the sheet renamed (phase 5 step 4).
+# the sheet renamed.
 #
 # Each case times opening the fixture with mode "rw", the operation, and a save to an IOBuffer (as
 # run.jl's edit_one_cell does). The median of 3 runs (after a warm-up) is kept, with its allocation. Ratio =

@@ -1,4 +1,4 @@
-# Array formulas (D-112, F-095): LibreOffice's own, read with both readers; `setFormula(…; array=true)`
+# Array formulas: LibreOffice's own, read with both readers; `setFormula(…; array=true)`
 # written and saved whole and patched; what LibreOffice refuses (writing, merging, inserting and deleting
 # through part of one), and what moves; checked by LibreOffice where it is installed.
 
@@ -118,7 +118,7 @@ end
     _, sh = sheet()
     deleteColumns(sh, "C:D")
     @test isempty(areas(sh))
-    # an array one line deep moves when a line is inserted at it (experiment 043 part I)
+    # an array one line deep moves when a line is inserted at it
     xf = newods("S"); sh = xf["S"]
     setFormula(sh, "C2:D2"; val = "=1", array = true)
     setFormula(sh, "F5:F7"; val = "=1", array = true)
@@ -146,7 +146,7 @@ end
     # moved by row inserts, and gone with deleted rows, in the patched file
     xf = openods(p; mode = "rw")
     sh = xf["Data"]
-    @test_throws ODSError insertRows(sh, 1)         # the arrays start on row 1 (refused, as in experiment 043)
+    @test_throws ODSError insertRows(sh, 1)         # the arrays start on row 1 (refused, as LibreOffice refuses it)
     insertRows(sh, 8; count = 2)
     deleteColumns(sh, "L:N")                        # the one-cell array L1 and two plain formulas
     out = writeods(atmp("q.fods"), xf)

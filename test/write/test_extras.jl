@@ -1,4 +1,4 @@
-# What an edited cell keeps of the original (D-071): its annotation, anchored shapes and validation,
+# What an edited cell keeps of the original: its annotation, anchored shapes and validation,
 # and its paragraphs as written while its text is the same. LibreOffice's fixtures from experiments
 # 030–032 (test/data/links, images, validation).
 import XML
@@ -105,7 +105,7 @@ end
 function _check_links(cells; lo::Bool = false)
     c = cells["B14"]
     @test _note(c) == "On seven"
-    @test _kidtags(c) == ["office:annotation", "text:p"]           # LibreOffice's order (F-059)
+    @test _kidtags(c) == ["office:annotation", "text:p"]           # LibreOffice's order
     @test _alltext(_kids(c)[2]) == "8"
     c = cells["B16"]
     @test _note(c) == "Both" && isempty(_hrefs(c))                 # the field went with the old text
@@ -126,7 +126,7 @@ function _check_links(cells; lo::Bool = false)
     lo || @test get(_attrs(_kids(cells["B12"])[1]), "office:display", "") == "true"
 end
 
-@testset "an edited cell keeps its note, validation and links (D-071)" begin
+@testset "an edited cell keeps its note, validation and links" begin
     dir = mktempdir()
     out = writeods(joinpath(dir, "links.fods"), _edit_links(openods(LINKS_OWN; mode = "rw")))
     text = read(out, String)

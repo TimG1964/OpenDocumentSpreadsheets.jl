@@ -1,4 +1,4 @@
-# Charts (code review, Phase 3; D-102): making a chart, setting and reading its format, and saving.
+# Charts: making a chart, setting and reading its format, and saving.
 #
 #   julia --project=bench bench/charts.jl [results.tsv]
 #

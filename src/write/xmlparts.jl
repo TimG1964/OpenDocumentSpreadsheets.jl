@@ -1,6 +1,6 @@
 # Small parts of a document (settings, page styles, header and footer regions) read as XML.jl trees
 # rather than matched as text, so any quoting, attribute order, white space or entity is read as
-# LibreOffice reads it, and a name may hold any character (Phase 2 of the code review, D-101). Their edits
+# LibreOffice reads it, and a name may hold any character. Their edits
 # are splices of the original text at the elements' spans: everything else stays byte for byte.
 
 """

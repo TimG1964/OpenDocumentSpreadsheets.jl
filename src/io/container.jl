@@ -1,5 +1,5 @@
 # The ODF package ("container"): a zip package (.ods, .ots) or a flat XML document (.fods).
-# Reading only. Writing is in writer.jl. See records D-005, D-006 and D-007.
+# Reading only. Writing is in writer.jl.
 
 const MEDIATYPE_ODS = "application/vnd.oasis.opendocument.spreadsheet"
 const MEDIATYPE_OTS = "application/vnd.oasis.opendocument.spreadsheet-template"
@@ -114,9 +114,9 @@ function _flat_root(xml::String)
     throw(ArgumentError("empty XML document"))
 end
 
-# A flat document's prefixes are made the usual ones (D-067). The media type is the root's
+# A flat document's prefixes are made the usual ones. The media type is the root's
 # `office:mimetype` as written, whatever its prefixes: LibreOffice's type detection keys on
-# that name, and opens a file without it as plain XML, not as a spreadsheet (F-057).
+# that name, and opens a file without it as plain XML, not as a spreadsheet.
 function _open_flat(xml::String)
     _, mt = _flat_root(xml)
     xml = _ns_canonical(xml)

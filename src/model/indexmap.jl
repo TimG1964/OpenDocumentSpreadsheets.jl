@@ -1,5 +1,5 @@
 # Where a sheet's original rows (or columns) are now, after rows or columns were inserted or
-# deleted (phase 5, D-049). A patched save walks the original XML and finds each original line's
+# deleted. A patched save walks the original XML and finds each original line's
 # place through this map; lines inserted since have no original, and come from the model.
 
 """

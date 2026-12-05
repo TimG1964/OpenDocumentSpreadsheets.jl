@@ -1,6 +1,6 @@
 # Number formats: parse Excel-style format codes and render a value as the text a cell
 # shows. The ODS back end converts ODF number styles (number:number-style and friends)
-# to and from these codes (phase 4), so both formats share this one engine.
+# to and from these codes, so both formats share this one engine.
 #
 # Adapted from XLSX.jl 0.13.4 (src/cellformats/displaytext.jl lines 1-676, and
 # `is_valid_format` from src/cellformat-helpers.jl),
@@ -12,8 +12,7 @@
 #     calendar without Excel's 1900 leap-year bug, in which negative values are dates
 #     before the epoch. With `epoch = nothing` (the default) the behaviour is XLSX.jl's.
 #   - the cell/workbook glue (`_format_code`, `_cell_text`, `getText`) is left out.
-#   - phase 4: `_display_text(…; libreoffice=true)` renders as LibreOffice does (F-030,
-#     F-036): its General (`_general_lo`), figure-space padding, no point without decimals,
+#   - `_display_text(…; libreoffice=true)` renders as LibreOffice does: its General (`_general_lo`), figure-space padding, no point without decimals,
 #     `%%` scaling once, the 2-digit `e`, lower-case A/P, truncated and non-carrying seconds,
 #     signed elapsed times, and Julian dates before 1582-10-15.
 #
@@ -216,7 +215,7 @@ function _display_text(v, code::AbstractString; date1904::Bool=false,
         return _render_tokens(textsec.tokens, s, for_width; lo = libreoffice)
     end
     x = Float64(v)
-    # no format has digits for these (they threw); shown as the text a file stores them as (D-043)
+    # no format has digits for these (they threw); shown as the text a file stores them as
     isfinite(x) || return string(x)
     sec, auto_minus = _number_section(sections, textsec, x)
     isnothing(sec) && return libreoffice ? _general_lo(x) : _general(x)
@@ -352,7 +351,7 @@ function _general(x::Float64)::String
     return neg ? "-" * s : s
 end
 
-# LibreOffice's General ("Standard", F-030; fitted to experiment 012's 85 cases): whole
+# LibreOffice's General ("Standard", fitted to 85 cases LibreOffice showed): whole
 # numbers below 2^53 in full; others with up to 15 significant digits, in scientific
 # notation from 1E+15, below 1E-9, or when more than 20 decimals would be needed. The
 # exponent has at least three digits when positive, two when negative.
@@ -438,7 +437,7 @@ end
 # scientific notation.
 function _write_decimal!(io::IO, toks::Vector{_FmtToken}, stop::Int, v::Float64, minus::Bool, for_width::Bool; lo::Bool=false)
     p = _number_parts(toks, stop)
-    # LibreOffice scales by 100 once however many `%` there are (F-030)
+    # LibreOffice scales by 100 once however many `%` there are
     v *= 100.0^(lo ? min(p.npercent, 1) : p.npercent) / 1000.0^p.scale
     fracph = isnothing(p.ipoint) ? Int[] : [k for k in p.ipoint+1:stop if toks[k].kind == :digit]
     i, f = _round_fixed(v, length(fracph))
@@ -447,7 +446,7 @@ function _write_decimal!(io::IO, toks::Vector{_FmtToken}, stop::Int, v::Float64,
     intph = [k for k in 1:p.intend if toks[k].kind == :digit]
     slots = _int_slots(toks, intph, intdigits, p.thousands, for_width; lo)
     fracout = _frac_slots(toks, fracph, f, for_width; lo)
-    # LibreOffice leaves out the point when no decimal is shown (`0.##` of 1 is `1`, F-030)
+    # LibreOffice leaves out the point when no decimal is shown (`0.##` of 1 is `1`)
     nopoint = lo && !isempty(fracph) && all(k -> isempty(fracout[k]), fracph)
     for k in 1:stop
         kind = p.kinds[k]
@@ -500,7 +499,7 @@ function _int_slots(toks, intph::Vector{Int}, digits::String, thousands::Bool, f
     return slots
 end
 
-# (LibreOffice pads `?` with U+2007 FIGURE SPACE, F-030)
+# (LibreOffice pads `?` with U+2007 FIGURE SPACE)
 _pad(placeholder::AbstractString, for_width::Bool, lo::Bool=false) =
     placeholder == "0" ? "0" : placeholder == "?" ? (for_width ? "0" : lo ? "\u2007" : " ") : ""
 
@@ -696,7 +695,7 @@ function _render_date(toks::Vector{_FmtToken}, x::Float64, date1904::Bool, for_w
     nfrac = min(maximum((parse(Int, t.text) for t in toks if t.kind == :fracsec); init=0), lo ? 9 : 3)
     per = Int64(10)^nfrac
     units = if lo
-        # LibreOffice (F-030, F-091): the seconds of the day are first rounded to as many
+        # LibreOffice: the seconds of the day are first rounded to as many
         # decimals as the day number leaves of 10 significant digits (2 to 9). The fraction
         # then rounds half up, as a double, to the digits shown. With an elapsed field it
         # carries into the seconds; without one the whole seconds are truncated and it

@@ -1,4 +1,4 @@
-# The file forms of the cell-level functions (code review, Phase 5, R6; D-107): every function that takes
+# The file forms of the cell-level functions: every function that takes
 # a sheet and a cell or range also takes the file and a sheet-qualified reference (`"Sheet1.A1"`,
 # `"Sheet1!A1:B2"`), as the formatting functions do.
 

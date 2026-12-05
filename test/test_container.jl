@@ -42,7 +42,7 @@ function first_cells(entry)
     out
 end
 
-@testset "writer: zip layout (D-005)" begin
+@testset "writer: zip layout" begin
     parts = [PackagePart("content.xml", content_xml(["A" => "x"]))]
     b = package_bytes(parts)
     le16(i) = Int(b[i+1]) | Int(b[i+2]) << 8
@@ -77,7 +77,7 @@ end
     @test PackagePart("content.xml", "x").compress == true
 end
 
-@testset "writer: destinations (F-016)" begin
+@testset "writer: destinations" begin
     parts = [PackagePart("content.xml", content_xml(["A" => "x"])),
              PackagePart("Pictures/p.png", UInt8[0x89, 0x50, 0x4e, 0x47])]
     mktempdir() do dir
@@ -148,7 +148,7 @@ end
 
 @testset "reader: tolerance and errors" begin
     xml = content_xml(["A" => "x"])
-    # no mimetype entry, but a manifest root entry (LibreOffice opens these, F-002)
+    # no mimetype entry, but a manifest root entry (LibreOffice opens these)
     buf = IOBuffer()
     ZipArchives.ZipWriter(buf) do w
         ZipArchives.zip_writefile(w, "content.xml", codeunits(xml))
@@ -199,7 +199,7 @@ end
     end
 end
 
-# LibreOffice as the oracle (Q-005): `SOFFICE`, from runtests.jl.
+# LibreOffice as the oracle: `SOFFICE`, from runtests.jl.
 
 @testset "LibreOffice opens what we write" begin
     if lo_ok(; what = "the oracle round trip")
@@ -221,8 +221,8 @@ end
 
 # A file another program wrote: ODF 1.2, content.xml and the manifest only (no styles, meta or
 # settings). An edit keeps its version, and the manifest says the same, since LibreOffice refuses
-# a package whose two versions differ (F-067). It said 1.4 before D-094.
-@testset "an edited ODF 1.2 file from another program (D-094)" begin
+# a package whose two versions differ.
+@testset "an edited ODF 1.2 file from another program" begin
     content = """<?xml version="1.0" encoding="UTF-8"?>
     <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.2"><office:body><office:spreadsheet><table:table table:name="Data"><table:table-row><table:table-cell office:value-type="string"><text:p>Name</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>Qty</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell office:value-type="string"><text:p>apples</text:p></table:table-cell><table:table-cell table:formula="of:=1+2" office:value-type="float" office:value="3"><text:p>3</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>"""
     manifest = """<?xml version="1.0" encoding="UTF-8"?>
@@ -269,7 +269,7 @@ end
 
 # Parts are made as they are written, so a failure part-way used to leave the target truncated:
 # saving back to the file that was read lost it. The file is now written beside the target and
-# moved into place when finished (code review, Phase 1 item 3).
+# moved into place when finished.
 @testset "a failed save leaves the file as it was" begin
     dir = mktempdir()
     boom = io -> (write(io, "<office:document-content"); error("boom"))

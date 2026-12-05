@@ -1,7 +1,7 @@
 # Cell values: what a cell holds as the reader stores it (`CellData`), how the stored form
 # becomes a Julia value, and the public `Cell` / `EmptyCell` types.
 #
-# Value types (D-016, D-017, F-018 to F-023):
+# Value types:
 #   float, percentage, currency → Int64 if the stored text is a whole number and the cell's
 #                                 data style shows no decimals, else Float64
 #   date                        → DateTime if the value has a time part or the data style
@@ -28,8 +28,8 @@ end
 
 const F_INTLIKE = 0x01     # the stored number text is a whole number that fits an Int64
 const F_COVERED = 0x02     # a table:covered-table-cell
-const F_RICH = 0x04        # a string cell written from markup: `bits` indexes `StyleIndex.rich` (a hyperlink, D-072)
-const F_PLAIN = 0x08       # a string cell whose original paragraphs are not kept on save (a link removed, D-072)
+const F_RICH = 0x04        # a string cell written from markup: `bits` indexes `StyleIndex.rich` (a hyperlink)
+const F_PLAIN = 0x08       # a string cell whose original paragraphs are not kept on save (a link removed)
 
 """
     CellData
@@ -37,8 +37,7 @@ const F_PLAIN = 0x08       # a string cell whose original paragraphs are not kep
 A cell as the reader stores it: its kind, flags, effective style id (`StyleIndex`), the
 value bits (a Float64, day, millisecond or nanosecond count, or a Bool, by kind), the text
 of a string or error (or the currency code of a currency cell) and the raw formula, as
-indices into the sheet's `TextPool` (0: none), and the spans of a merge anchor. A bits type
-(experiment 045).
+indices into the sheet's `TextPool` (0: none), and the spans of a merge anchor. A bits type.
 """
 struct CellData
     kind::CellKind
@@ -52,7 +51,7 @@ struct CellData
 end
 
 # Whether a stored cell is content: it holds a value or a formula. Anything else (empty,
-# styled-only, an empty covered cell) is not stored by the reader (D-008).
+# styled-only, an empty covered cell) is not stored by the reader.
 @inline has_content(d::CellData) = d.kind !== CK_EMPTY || d.formula != NO_TEXT
 @inline has_formula(d::CellData) = d.formula != NO_TEXT
 @inline _text_of(p::TextPool, d::CellData) = pooltext(p, d.text)
@@ -81,12 +80,12 @@ function _is_intlike(s::AbstractString)
 end
 
 # `office:value` is parsed millions of times per sheet, so Parsers.jl rather than Base's
-# `tryparse(Float64, …)`, which goes through C `strtod` (half the read time in phase 3;
-# D-030, as XLSX.jl does). Parsers.jl 3 gives Base's correctly rounded result.
+# `tryparse(Float64, …)`, which goes through C `strtod` (half the read time once;
+# XLSX.jl uses Parsers.jl too). Parsers.jl 3 gives Base's correctly rounded result.
 # Parsers.jl 2 (allowed, for environments capped at it) differs from Base on overflow,
 # underflow and some unusual forms, so its non-finite and zero results are checked with
-# Base. Text that is not a number reads as 0.0, as LibreOffice re-saves it (F-018), and so
-# do `INF`, `-inf` and `NaN`, which LibreOffice reads as 0 (F-092).
+# Base. Text that is not a number reads as 0.0, as LibreOffice re-saves it, and so
+# do `INF`, `-inf` and `NaN`, which LibreOffice reads as 0.
 const _PARSERS_V2 = pkgversion(Parsers) < v"3"
 
 function _parse_float(s::AbstractString)
@@ -129,8 +128,8 @@ function _file_count(v::AbstractString, default::Integer, lo::Integer, hi::Integ
 end
 
 # The spaces a `text:s` stands for, from its `text:c` (`nothing`: none given). As in
-# LibreOffice (F-092), a count that isn't a number from 1 to 2^31 - 1 is one space. Past
-# 2^24 the count is cut (D-097), so a 30-byte element can't ask for gigabytes.
+# LibreOffice, a count that isn't a number from 1 to 2^31 - 1 is one space. Past
+# 2^24 the count is cut, so a 30-byte element can't ask for gigabytes.
 const _MAX_SPACES = 1 << 24
 function _space_count(v::Union{Nothing,AbstractString})::Int
     v === nothing && return 1

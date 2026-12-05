@@ -1,6 +1,6 @@
-# Pictures (phase 6 step 5, D-074): LibreOffice's frames (F-060), with XLSX.jl's API. Fixtures:
-# experiment 031 (test/data/images; red.png, blue.png and dot.gif made by its images.jl, photo.jpg
-# XLSX.jl's test/data/track_start.jpg).
+# Pictures: LibreOffice's frames, with XLSX.jl's API. Fixtures:
+# test/data/images (red.png, blue.png and dot.gif made for them, photo.jpg XLSX.jl's
+# test/data/track_start.jpg).
 import ZipArchives
 const O_I = OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: ODSError
@@ -81,7 +81,7 @@ end
     @test count(n -> startswith(n, "Pictures/"), ZipArchives.zip_names(zr)) == 4    # red.png was already there: used again
 end
 
-@testset "deletes: LibreOffice's rules (its own result, experiment 031)" begin
+@testset "deletes: LibreOffice's rules (its own result)" begin
     lo = readods(_im("lo-images-own-shifted.ods"))["Own"]
     for ext in ("ods", "fods")
         xf = openods(_im("lo-images-own.$ext"); mode = "rw"); ws = xf["Own"]

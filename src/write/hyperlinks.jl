@@ -1,5 +1,5 @@
-# Hyperlinks (phase 6 step 3, D-072): XLSX.jl's `addHyperlink`, `deleteHyperlink`, `getHyperlink`
-# and `getHyperlinks`, on LibreOffice's two kinds of link (F-058):
+# Hyperlinks: XLSX.jl's `addHyperlink`, `deleteHyperlink`, `getHyperlink`
+# and `getHyperlinks`, on LibreOffice's two kinds of link:
 #   - a URL field in the cell's text: `<text:a xlink:href=… xlink:type="simple">`. A text cell (or an
 #     empty one, given its display text) gets one around its whole text, as LibreOffice's import
 #     of an xlsx link does. In the model the cell is a string with `F_RICH`, whose `bits` index
@@ -30,7 +30,7 @@ _absolute_url(u::AbstractString) = occursin(r"^[A-Za-z][A-Za-z0-9+.\-]+:", u) ||
 # A link to a file relative to the document: not absolute, not a place in the workbook.
 _relative_url(h::AbstractString) = !startswith(h, '#') && !_absolute_url(h)
 
-# A URL as LibreOffice keeps it once loaded (F-065): the scheme in lower case; for http, https and
+# A URL as LibreOffice keeps it once loaded: the scheme in lower case; for http, https and
 # ftp, `/` after a host with no path, and spaces as `%20`.
 function _normalize_url(u::String)
     m = match(r"^([A-Za-z][A-Za-z0-9+.\-]+):(.*)$"s, u)
@@ -58,7 +58,7 @@ function _location_ref(loc::AbstractString)
 end
 
 # Whether the hrefs of a workbook's links are in a flat file's form: relative to the document's
-# folder (else a zipped package's: relative to the package, `../` for the document's folder; F-065).
+# folder (else a zipped package's: relative to the package, `../` for the document's folder).
 _links_flat(xf::ODSFile) = xf.container !== nothing ? xf.container.format === :fods : xf.styles.linkflat[1]
 
 function _link_href(xf::ODSFile, url, location)
@@ -81,7 +81,7 @@ _link_info(ws::Worksheet, r::Int, c::Int, href::AbstractString, display) =
      _info_row(HyperlinkInfo, (ws.name, string(SheetCore.encode_column_number(c), r), t[1], t[2], display, nothing)))
 
 # A new document's relative hrefs in a flat file's form or a zipped package's, for the file being
-# written (F-065). Its links are all OpenDocumentSpreadsheets's: its URL fields and added styles.
+# written. Its links are all OpenDocumentSpreadsheets's: its URL fields and added styles.
 function _set_link_base!(st::StyleIndex, flat::Bool)
     st.linkflat[1] == flat && return
     conv(h) = isempty(h) || !_relative_url(h) ? h : flat ? (startswith(h, "../") ? String(SubString(h, 4)) : h) : "../" * h
@@ -172,7 +172,7 @@ _field_cell(d::Union{Nothing,CellData}) = d === nothing || (d.kind === CK_EMPTY 
                                            (d.kind === CK_STRING && !has_formula(d))
 
 #
-# The URL fields the file holds (read on first use, D-069)
+# The URL fields the file holds (read on first use)
 #
 
 # The URL fields of an original cell's paragraphs, and its text (as the reader reads it).
@@ -323,7 +323,7 @@ function _cell_paras(src::String, cell::XML.LazyNode)
 end
 
 # The run of original fields at current cell (r, c), or nothing (a cell a sort filled from another
-# has none of its original's, F-072).
+# has none of its original's).
 function _file_link_at(ws::Worksheet, r::Int, c::Int)
     (ws.entry === nothing || _sort_cleared(ws, r, c)) && return nothing
     o = _original_line(ws.rowmap, r)
@@ -336,7 +336,7 @@ function _file_link_at(ws::Worksheet, r::Int, c::Int)
 end
 
 # Whether the file's fields of a cell are still its own: they are kept on save while the cell's
-# text is the same (D-071) and they were not removed (`F_PLAIN`).
+# text is the same and they were not removed (`F_PLAIN`).
 _fields_kept(d::Union{Nothing,CellData}, run::FileLinkRun, pool::TextPool) =
     d !== nothing && d.kind === CK_STRING && !has_formula(d) && (d.flags & (F_RICH | F_PLAIN)) == 0 && _text_of(pool, d) == run.text
 
@@ -351,7 +351,7 @@ function _cell_links(ws::Worksheet, r::Int, c::Int)
     d = cell_data(s, r, c)
     if d !== nothing && (d.flags & F_RICH) != 0
         href, text = st.richinfo[d.bits]
-        isempty(href) || push!(out, _link_info(ws, r, c, href, text))        # rich text: no link (D-088)
+        isempty(href) || push!(out, _link_info(ws, r, c, href, text))        # rich text: no link
     else
         run = _file_link_at(ws, r, c)
         if run !== nothing && _fields_kept(d, run, s.pool)
@@ -430,7 +430,7 @@ function addHyperlink(ws::Worksheet, ref::Union{AbstractString,CellRef,CellRange
     _check_xml_text(target); _check_xml_text(display)
     isempty(target) && throw(ODSError("A hyperlink's `$(url === nothing ? "location" : "url")` cannot be empty."))
     tooltip === nothing ||
-        throw(ODSError("LibreOffice has no hyperlink tooltips (F-058): leave out `tooltip`."))
+        throw(ODSError("LibreOffice has no hyperlink tooltips: leave out `tooltip`."))
     rows, cols = _link_block(ref)
     href = _link_href(get_odsfile(ws), url, location)     # checks the target before any link goes
     _delete_links!(ws, rows, cols)

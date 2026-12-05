@@ -1,7 +1,7 @@
 # Ported from XLSX.jl 0.13.4 test/test_files/cells/references.jl (MIT License, Copyright (c)
 # 2018-2026 Felipe Noronha Tavares and other contributors). See records/provenance.md.
 # Renamed: XLSX → SheetCore, XLSXError → SheetCoreError, EXCEL_MAX_* → MAX_*.
-# D-015: the sheet-qualified constructors take the style explicitly (`SheetCellRef{SheetCore.ExcelStyle}(…)`, `nCR(SheetCore.ExcelStyle, …)`).
+# Also: the sheet-qualified constructors take the style explicitly (`SheetCellRef{SheetCore.ExcelStyle}(…)`, `nCR(SheetCore.ExcelStyle, …)`).
 # Left out (1 line): `relative_cell_position(EmptyCell(...), rng)`, which needs XLSX.jl's cell types.
 
 @testset "cell names" begin

@@ -1,6 +1,6 @@
-# Creating charts (phase 8 step 5, D-085, D-086): XLSX.jl's addChart, addSeries, makeCombo and deleteChart
-# in LibreOffice's own look, checked against LibreOffice's own charts of each kind (experiment 039 part
-# A) and by LibreOffice reading what is written. Uses `_ch`, `chart_frames`, `OC` from the files before.
+# Creating charts: XLSX.jl's addChart, addSeries, makeCombo and deleteChart
+# in LibreOffice's own look, checked against LibreOffice's own charts of each kind
+# (test/data/charts) and by LibreOffice reading what is written. Uses `_ch`, `chart_frames`, `OC` from the files before.
 
 function _chart_data_sheet()
     xf = newods("Data")
@@ -52,10 +52,10 @@ const _KIND_TAGS = Dict(:column => [:barChart], :bar => [:barChart], :stackedCol
         _add_kind_series!(c, kind)
         charts[kind] = c
         @test (kind, getChartTypes(c)) == (kind, _KIND_TAGS[kind])
-        @test (kind, getChartKind(c)) == (kind, kind)                              # Q-030, D-095
+        @test (kind, getChartKind(c)) == (kind, kind)                           
         @test OC.getChartTitle(c) == "Kind $kind"
     end
-    # LibreOffice's own look (F-082): colours, symbols and lines as its templates make them
+    # LibreOffice's own look: colours, symbols and lines as its templates make them
     own = readods(_ch("lo-charts-own.ods"))
     for (kind, tpl) in ((:column, "tpl_Column"), (:line, "tpl_Line"), (:lineMarkers, "tpl_LineSymbol"), (:pie, "tpl_Pie"),
                         (:bubble, "tpl_Bubble"), (:bar, "tpl_Bar"), (:stackedColumn, "tpl_StackedColumn"), (:doughnut, "tpl_Donut"),
@@ -108,8 +108,8 @@ const _KIND_TAGS = Dict(:column => [:barChart], :bar => [:barChart], :stackedCol
     end
 end
 
-@testset "getChartKind: any chart's kind, as addChart names it (Q-030, D-095)" begin
-    # LibreOffice's own charts, one per chart type template (experiment 039 part A)
+@testset "getChartKind: any chart's kind, as addChart names it" begin
+    # LibreOffice's own charts, one per chart type template
     own = readods(_ch("lo-charts-own.ods"))
     for (tpl, kind) in ("tpl_Column" => :column, "tpl_Bar" => :bar, "tpl_StackedColumn" => :stackedColumn,
                         "tpl_PercentStackedColumn" => :percentStackedColumn, "tpl_Line" => :line,
@@ -127,7 +127,7 @@ end
                         "opt_secondary_y" => :column, "tpl_Waterfall" => :unknown)
         @test (tpl, getChartKind(getChart(own, tpl))) == (tpl, kind)
     end
-    # LibreOffice's import of XLSX.jl's 22 kinds (experiment 039 part B): Object 1 to 22, in C_KINDS order
+    # LibreOffice's import of XLSX.jl's 22 kinds: Object 1 to 22, in C_KINDS order
     imp = readods(_ch("lo-charts-import.ods"))
     @test [getChartKind(getChart(imp, "Object $i")) for i in 1:22] == collect(OC.C_KINDS)
     # stock charts, before and after their series; 3-D; histograms
@@ -158,7 +158,7 @@ end
     @test OC.getSeriesMarker(c, 1).symbol === :diamond && OC.getSeriesMarker(c, 2).symbol === :bowTie
     @test OC.getSeriesFill(c, 1).value.fgcolor.rgb == "FF0000"
     f = OC.getSeriesFill(c, 2).value.fgcolor
-    @test f.kind === :srgb && f.rgb == "0369A3"          # a new document's theme, resolved: LibreOffice keeps no theme reference (experiment 039 B2)
+    @test f.kind === :srgb && f.rgb == "0369A3"          # a new document's theme, resolved: LibreOffice keeps no theme reference
     @test OC.getAxisTitle(c, :x) == "Month" && OC.getAxisTitle(c, :y) == "£m"
     @test OC.getAxisTitleText(c, :y).body.rotation == 90
     s = addChart(ws, :scatter; anchor = "H20:O36")
@@ -167,7 +167,7 @@ end
     @test OC.getSeriesMarker(s, 1).symbol === :none && OC.getSeriesLine(s, 1).value.width ≈ 2.27
     @test getChartSeries(s)[2].name == "Literal" && getChartSeries(s)[2].name_ref === nothing
     @test OC.getSeriesLine(s, 2).value.fill.kind === :none                       # markers only
-    # XLSX.jl's refusals, and LibreOffice's (D-086)
+    # XLSX.jl's refusals, and LibreOffice's
     E = OpenDocumentSpreadsheets.ODSError
     col = addChart(ws, :column; anchor = "H40:O56")
     @test_throws E addSeries(col, "B2:B7"; smooth = true)
@@ -194,7 +194,7 @@ end
     @test_throws E addChart(ws, :waterfall; anchor = "H2:O16")
     @test_throws E addChart(ws, :column; anchor = "H2:O16", title = true)
     @test_throws E addChart(ws, :column; anchor = "H2:O16", deep = true)
-    # LibreOffice's own (D-076): a subtitle, 3-D
+    # LibreOffice's own: a subtitle, 3-D
     t = addChart(ws, :column; anchor = "Q2:X16", title = "Main", subtitle = "Sub", threeD = true, deep = true)
     _add_kind_series!(t, :column)
     @test getChartTypes(t) == [:bar3DChart] && 5 in [a.axid for a in OC.getChartAxes(t)]
@@ -252,7 +252,7 @@ end
     @test [string(r.values) for r in getChartRanges(c)] == ["Data.B2:B9", "Data.C2:C9"]
     @test (getChart(xf, c.name).from, getChart(xf, c.name).to) == ("H2", "O18")    # the insert is below its anchor: it grows
     deleteColumns(ws, 2)
-    @test [string(r.values) for r in getChartRanges(c)] == ["Data.B2:B9", "Data.B2:B9"]   # wholly deleted: kept (F-043)
+    @test [string(r.values) for r in getChartRanges(c)] == ["Data.B2:B9", "Data.B2:B9"]   # wholly deleted: kept
     other = addsheet!(xf, "Other")
     oc = addChart(other, :line; anchor = "B2:H16")
     addSeries(oc, "Data!B2:B9"; categories = "Data!A2:A9")
@@ -263,7 +263,7 @@ end
     @test length(cc) == 1 && cc[1].name != c.name && string(getChartRanges(cc[1])[1].values) == "'My Data'.B2:B9"
     deleteRows(xf["Copy"], 1:30)                 # the copy's chart goes with its cells
     @test isempty(getCharts(xf["Copy"]))
-    deletesheet!(xf["My Data"])                  # the data's sheet: re-pointed to the sheet before (F-047)
+    deletesheet!(xf["My Data"])                  # the data's sheet: re-pointed to the sheet before
     @test length(getCharts(xf)) == 1
     mktempdir() do dir
         p = joinpath(dir, "ops.ods")

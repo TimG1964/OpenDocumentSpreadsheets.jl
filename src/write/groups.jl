@@ -1,5 +1,4 @@
-# Grouping rows and columns (phase 5 step 7; D-060), with XLSX.jl's API and LibreOffice's rules
-# (experiment 023 part B, F-052).
+# Grouping rows and columns, with XLSX.jl's API and LibreOffice's rules.
 #
 # Adapted from XLSX.jl 0.13.4 (src/cellformats/rowscols.jl `groupRows`, `groupColumns`,
 # `ungroupRows`, `ungroupColumns`, `getRowOutlineLevel`, `getColumnOutlineLevel`), MIT License,
@@ -12,12 +11,12 @@
 # (`_regroup`): the old `table:table-row-group`/`-column-group` tags are dropped, and new ones
 # are put around the lines, splitting repeated rows or columns where a group starts or ends.
 
-const _MAX_OUTLINE_DEPTH = 7          # LibreOffice's (F-052)
+const _MAX_OUTLINE_DEPTH = 7          # LibreOffice's
 
 _holds(g::LineGroup, a::Int, b::Int) = g.first <= a && b <= g.last
 _meets(g::LineGroup, a::Int, b::Int) = g.first <= b && a <= g.last
 
-# LibreOffice's grouping of a:b (F-052): inside the deepest group that holds it, and around the
+# LibreOffice's grouping of a:b: inside the deepest group that holds it, and around the
 # groups it holds, which go one level deeper. A range that crosses a group, or that would make a
 # group deeper than 7, is refused (LibreOffice ignores it).
 function _group!(groups::Vector{LineGroup}, a::Int, b::Int, display::Bool, what)
@@ -34,7 +33,7 @@ function _group!(groups::Vector{LineGroup}, a::Int, b::Int, display::Bool, what)
     return
 end
 
-# LibreOffice's ungrouping of a:b (F-052): the groups at the deepest level a:b meets are removed,
+# LibreOffice's ungrouping of a:b: the groups at the deepest level a:b meets are removed,
 # and the groups they held move up a level. Nothing happens where a:b meets no group.
 function _ungroup!(groups::Vector{LineGroup}, a::Int, b::Int)
     touched = [g for g in groups if _meets(g, a, b)]
@@ -54,7 +53,7 @@ end
 _depth_at(groups::Vector{LineGroup}, x::Int) = count(g -> g.first <= x <= g.last, groups)
 
 # Groups through an insert (`n > 0` lines at `at`) or a delete (lines at:at-n-1), as LibreOffice
-# moves them (F-052): a group starting at or after an insert moves; one that the insert falls
+# moves them: a group starting at or after an insert moves; one that the insert falls
 # inside, or just after, grows. A delete shrinks the groups it cuts and removes those it holds.
 function _shift_groups(groups::Vector{LineGroup}, at::Int, n::Int, maxl::Int)
     out = LineGroup[]
@@ -98,7 +97,7 @@ function _shift_sheet_groups!(f::SheetFormats, axis::Int, at::Int, n::Int, maxl:
     return
 end
 
-# Print titles through an insert or delete: as a group (phase 5 step 10).
+# Print titles through an insert or delete: as a group.
 function _shift_titles!(f::SheetFormats, axis::Int, at::Int, n::Int, maxl::Int)
     tr = axis == 1 ? f.title_rows : f.title_cols
     tr === nothing && return
@@ -226,8 +225,8 @@ function _with_groups(write::Function, out::IO, f::SheetFormats)
 end
 
 const _GROUP_TAGS = ("table:table-row-group", "table:table-column-group")
-# Containers the rebuilt groups replace too: the print titles' (rebuilt from the sheet's titles, phase 5
-# step 10) and plain `table:table-rows`/`-columns`.
+# Containers the rebuilt groups replace too: the print titles' (rebuilt from the sheet's titles)
+# and plain `table:table-rows`/`-columns`.
 const _OTHER_CONTAINERS = ("table:table-header-rows", "table:table-rows", "table:table-header-columns", "table:table-columns")
 const _TITLE_DEPTH = 1000                     # the print titles, as the innermost group
 _title_tag(k::Int) = k == 1 ? "table:table-header-rows" : "table:table-header-columns"

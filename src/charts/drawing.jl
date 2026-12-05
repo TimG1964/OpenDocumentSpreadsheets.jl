@@ -1,4 +1,4 @@
-# The formatting value types, with XLSX.jl's DrawingML names and fields (D-085), filled from a chart's
+# The formatting value types, with XLSX.jl's DrawingML names and fields, filled from a chart's
 # ODF styles: `style:graphic-properties` (fill and stroke), `style:text-properties` and
 # `style:chart-properties`. A field ODF has no value for is `nothing`; `raw` is `nothing` (the values
 # come from styles, not from one element).

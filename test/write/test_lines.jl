@@ -1,5 +1,5 @@
-# Inserting and deleting rows and columns (phase 5 step 3; D-050 to D-052): the model, the patched
-# save, and LibreOffice's results (experiment 021, test/data/shift/). Uses `load_oracle`, `cellpos`,
+# Inserting and deleting rows and columns: the model, the patched
+# save, and LibreOffice's results (test/data/shift/). Uses `load_oracle`, `cellpos`,
 # `lineop` and `cf_meaning` from test/oracle_refs.jl.
 
 using OpenDocumentSpreadsheets: IndexMap, insert_lines!, delete_lines!, current_line, line_pieces, getFormula, _sheets,
@@ -76,7 +76,7 @@ end
     @test_throws ODSError insertRows(r[1], 1)
 end
 
-@testset "insert into a full sheet (D-052)" begin
+@testset "insert into a full sheet" begin
     xf = newods(); ws = xf[1]
     ws["A1048575"] = 1
     @test_throws ODSError insertRows(ws, 1; count = 2)
@@ -89,12 +89,12 @@ end
     setFill(ws, "XFD5"; pattern = "solid", fgColor = "FFFF0000")    # a fill alone: lost entirely
     @test_throws ODSError insertColumns(ws, "A")
     xf = newods(); ws = xf[1]
-    setFont(ws, "5:5"; bold = true)                      # a whole row: only cut short (F-046)
+    setFont(ws, "5:5"; bold = true)                      # a whole row: only cut short
     insertColumns(ws, "A")
     @test haskey(getFont(ws, "XFD5").font, "b")
 end
 
-# The references of a saved document, keyed as experiment 021 keys them (formulas by their N("key")
+# The references of a saved document, keyed as the shift fixtures key them (formulas by their N("key")
 # marker, with the cell they are in; other elements by name or order), in every content part.
 function saved_refs(path; keysheet::Bool = false)
     c = open_container(path)
@@ -168,12 +168,12 @@ end
 
 # What LibreOffice does that OpenDocumentSpreadsheets doesn't (yet): it drops validations no cell uses any more
 # (they stay, unused, in OpenDocumentSpreadsheets' file), and it moves shapes anchored in a deleted cell to the
-# next cell (phase 6: OpenDocumentSpreadsheets deletes them with their cell).
+# next cell (OpenDocumentSpreadsheets deletes them with their cell).
 _known_gap(k) = startswith(k, "table:content-validation") || startswith(k, "draw:rect")
 
 const SHIFT_OPS = [String(split(l, '\t')[1]) for l in eachline(joinpath(SHIFT, "lo-shift-ops.tsv"))]
 
-@testset "the model after LibreOffice's operations (experiment 021)" begin
+@testset "the model after LibreOffice's operations" begin
     o = load_oracle(joinpath(SHIFT, "lo-shift-refs.tsv"))
     fails = String[]
     n = 0
@@ -211,7 +211,7 @@ const SHIFT_OPS = [String(split(l, '\t')[1]) for l in eachline(joinpath(SHIFT, "
     @test n > 1500
 end
 
-@testset "patched saves after LibreOffice's operations (experiment 021)" begin
+@testset "patched saves after LibreOffice's operations" begin
     o = load_oracle(joinpath(SHIFT, "lo-shift-refs.tsv"))
     dir = mktempdir()
     fails = String[]
@@ -233,7 +233,7 @@ end
             (_known_gap(k) || startswith(k, "calcext:condition[") || haskey(want, (k, a))) && continue
             push!(fails, "$name $k $a: only in OpenDocumentSpreadsheets' file")
         end
-        # the conditional format, by meaning (LibreOffice re-bases it on every save, F-044)
+        # the conditional format, by meaning (LibreOffice re-bases it on every save)
         tk = ("calcext:conditional-format[#1]", "calcext:target-range-address")
         if haskey(want, tk)
             ck = "calcext:condition[#1]"
@@ -251,7 +251,7 @@ end
     @test n > 3000
 end
 
-@testset "a patched save keeps what the operation doesn't touch (D-023)" begin
+@testset "a patched save keeps what the operation doesn't touch" begin
     src = read(joinpath(SHIFT, "lo-shift-before.fods"), String)
     table(s, name) = (r = findfirst("<table:table table:name=\"$name\"", s); e = findnext("</table:table>", s, last(r)); s[first(r):last(e)])
     dir = mktempdir()
@@ -312,7 +312,7 @@ end
             want = o[name]
             for ((k, a), v) in want
                 (startswith(k, "formula:") && a in ("table:formula", "@cell")) || continue
-                # LibreOffice writes a #REF! it reads back bare (F-024), one it makes bracketed (F-043)
+                # LibreOffice writes a #REF! it reads back bare, one it makes bracketed
                 @test replace(get(got, (k, a), "(none)"), "[#REF!]" => "#REF!") == replace(v, "[#REF!]" => "#REF!")
             end
         end

@@ -1,8 +1,8 @@
-# The full cell styles of a document (phase 4): built lazily from the XML the StyleIndex was
+# The full cell styles of a document: built lazily from the XML the StyleIndex was
 # read from, extended with deduplicated new styles, and written back as automatic styles.
 #
 # Plain reads and writes never build the StyleSheet: only formatting, and writing a value
-# whose format does not fit a cell with more than a number format (D-037), do.
+# whose format does not fit a cell with more than a number format, do.
 
 """
     stylesheet(styles::StyleIndex) -> StyleSheet
@@ -337,7 +337,7 @@ the added cell, column and row styles the sheets refer to are written, with the 
 styles those need: styles left behind by successive setters are dropped.
 """
 function added_styles_xml(styles::StyleIndex, used::Union{Nothing,UsedStyles} = nothing)
-    typed = typed_styles_xml(styles) * text_styles_xml(styles)        # with rich text's text styles (D-088)
+    typed = typed_styles_xml(styles) * text_styles_xml(styles)        # with rich text's text styles
     sh = styles.sheet[1]
     (sh === nothing || (isempty(sh.added) && isempty(sh.added_data) && all(ls -> isempty(ls.added), sh.lines))) && return typed
     cells = used === nothing ? sh.added : filter(id -> id in used.ids, sh.added)
@@ -349,7 +349,7 @@ function added_styles_xml(styles::StyleIndex, used::Union{Nothing,UsedStyles} = 
         _write_props(io, ls.family == "table-column" ? "style:table-column-properties" : "style:table-row-properties", ls.props[name])
         print(io, "</style:style>")
     end
-    named = _named_data_styles(sh)          # these go to office:styles, with the named styles (D-045)
+    named = _named_data_styles(sh)          # these go to office:styles, with the named styles
     keep = used === nothing ? nothing : _data_closure(sh, (sh.cells[id + 1].datastyle for id in cells))
     for name in sh.added_data
         (name in named || (keep !== nothing && !(name in keep))) || print(io, sh.datastyles[name])

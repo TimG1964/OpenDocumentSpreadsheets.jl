@@ -72,8 +72,20 @@ clearConditionalFormats
   [`getArrayFormulas`](@ref) lists the ranges.
 - **Durations:** a time cell of 24 hours or more, or a negative one, reads as a
   `Dates.CompoundPeriod`, not a `Time`.
-- **Cells:** a [`Cell`](@ref) holds its decoded value, its value type as a symbol, its
-  style's name and its formula text, rather than XLSX.jl's internal indices.
+- **Cells:** a [`Cell`](@ref) holds its decoded value, its ODF value type as a symbol, its style's
+  name, its stored formula (`of:=…`; [`getFormula`](@ref) gives LibreOffice's notation), and its
+  currency, error text and merge spans. XLSX.jl's `Cell` holds internal indices instead. A sheet
+  stores its cells compactly, much as XLSX.jl does, and `getcell` decodes them.
+- **Limits** are LibreOffice's, not Excel's:
+  - font sizes from 1 to 10000 pt, and header font codes from 1 to 1000
+  - text rotated by any angle, and indents of up to 114 levels
+  - columns up to 115.596 cm wide (536.44 characters; `autofitColumns`' `max_width` up to that)
+    and rows up to 3276.73 pt high
+  - a print `scale` from 10 to 32767 %, and `scaleToPages` up to 32767
+  - headers, footers, custom property names, hyperlinks and validation lists and messages of any
+    length
+  - chart lines and markers far wider than Excel allows, gap widths up to 600 %, and sparklines
+    of any line width
 - **Error codes** are the text LibreOffice shows, including its own `Err:NNN`.
 - **Saving an edited file** keeps everything not edited, rather than rewriting the file.
 - **`display_text=false`** (no XLSX.jl counterpart) writes smaller files; see

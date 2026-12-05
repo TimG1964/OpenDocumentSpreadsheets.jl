@@ -1,4 +1,4 @@
-# The text pool (experiment 045): cells as bits values, each sheet's text held once.
+# The text pool: cells as bits values, each sheet's text held once.
 using Test, OpenDocumentSpreadsheets, Dates
 using OpenDocumentSpreadsheets: TextPool, intern!, pooltext, NO_TEXT, CellRun, CellData, _cached_store, cell_data,
     _compact_pool!, _text_of, _formula_of, has_formula

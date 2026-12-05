@@ -1,5 +1,5 @@
-# Document properties (phase 5 step 11; D-064, F-056): against LibreOffice's import of XLSX.jl's
-# properties and its own file (experiment 027, test/data/docprops/), in saved files and through
+# Document properties: against LibreOffice's import of XLSX.jl's
+# properties and its own file (test/data/docprops/), in saved files and through
 # LibreOffice. Part B of the experiment showed LibreOffice reading every property of a patched and a
 # new file (lo-props.tsv's `odsf` rows). XLSX.jl's docprops cases are ported where they apply.
 
@@ -13,7 +13,7 @@ _meta_of(s::AbstractString) = match(r"<office:meta>.*</office:meta>"s, s).match
 _meta_kids(s) = [m.match for m in eachmatch(r"<(?:dc|meta):[a-z-]+(?:\s[^>]*)?(?:/>|>[^<]*</[^>]+>)", _meta_of(s))]
 _no_lo_only(k) = filter(x -> !occursin(r"^<meta:(generator|document-statistic)|meta:name=\"AppVersion\"", x), k)
 
-# build.jl's calls in experiment 027
+# the calls that made the fixture
 function _all_props!(xf)
     setDocumentProperties(xf; title = "The title", subject = "The subject", creator = "The creator",
         keywords = "kw1; kw2, kw3", description = "The description", lastModifiedBy = "The modifier",
@@ -33,7 +33,7 @@ const DOCP_EXPECTED = (title = "The title", subject = "The subject", creator = "
 const DOCP_CUSTOM = ["Big" => 5_000_000_000, "Day" => DateTime(2026, 3, 4), "Int" => 42, "Real" => 2.5, "Text" => "hello",
                      "When" => DateTime(2026, 3, 4, 5, 6, 7), "Yes" => true]
 
-@testset "LibreOffice's properties, read (experiment 027)" begin
+@testset "LibreOffice's properties, read" begin
     im = readods(DOCP_IMPORT)
     @test getDocumentProperties(im) == DOCP_EXPECTED
     @test getCustomProperties(im) == vcat(["AppVersion" => "16.0300"], DOCP_CUSTOM)   # the import's AppVersion is kept
@@ -51,7 +51,7 @@ const DOCP_CUSTOM = ["Big" => 5_000_000_000, "Day" => DateTime(2026, 3, 4), "Int
     @test q.title === nothing && q.company === nothing
 end
 
-@testset "properties written as LibreOffice's import writes them (experiment 027)" begin
+@testset "properties written as LibreOffice's import writes them" begin
     lo = _no_lo_only(_meta_kids(read(DOCP_IMPORT, String)))
     # a new file: the import's elements, in its order
     nf = _all_props!(newods())
@@ -72,7 +72,7 @@ end
     kept = filter(x -> !occursin(r"^<meta:(editing|generator|document-statistic)", x), k)
     @test sort(kept) == sort(lo)                     # the file's own order kept: its description before its keywords
     @test findfirst(startswith("<dc:description"), kept) < findfirst(startswith("<meta:keyword"), kept)
-    # everything else in the file is as it was (D-023)
+    # everything else in the file is as it was
     orig = read(DOCP_OWN, String)
     @test replace(s, _meta_of(s) => "") == replace(orig, _meta_of(orig) => "")
 end
@@ -153,7 +153,8 @@ end
     @test_throws ODSError setDocumentProperties(xf; created = "2024-01-01")
     @test_throws ODSError setDocumentProperties(xf; title = "bad\x01")
     @test_throws ODSError setCustomProperty(xf, "", 1)
-    @test_throws ODSError setCustomProperty(xf, "n"^256, 1)
+    setCustomProperty(xf, "m"^1000, 1)                          # any length, as LibreOffice keeps it
+    @test getCustomProperty(xf, "m"^1000) == 1 && deleteCustomProperty(xf, "m"^1000)
     @test_throws ODSError setCustomProperty(xf, "x", NaN)
     @test_throws ODSError setCustomProperty(xf, "x", [1, 2])
     @test_throws ODSError setCustomProperty(xf, "company", "C")          # setDocumentProperties' own
@@ -179,5 +180,16 @@ end
             @test all(getfield(p, k) == getfield(DOCP_EXPECTED, k) for k in keys(p) if k ∉ (:lastModifiedBy, :modified))
             @test getCustomProperties(lo) == DOCP_CUSTOM
         end
+    end
+end
+
+@testset "LibreOffice keeps long custom property names" begin
+    if lo_ok(LO_FIXTURE_MAJOR; what = "the long property name oracle")
+        dir = mktempdir()
+        xf = newods()
+        setCustomProperty(xf, "k"^1000, "long")
+        p = writeods(joinpath(dir, "names.ods"), xf)
+        lo_convert(p, "fods"; outdir = joinpath(dir, "lo"), profile = lo_profile_url(joinpath(dir, "profile")))
+        @test getCustomProperty(readods(joinpath(dir, "lo", "names.fods")), "k"^1000) == "long"
     end
 end

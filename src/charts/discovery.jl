@@ -1,8 +1,8 @@
-# Finding a workbook's charts as they are now, and reading their objects (phase 8 step 3). A chart is a
-# frame holding a `draw:object` (F-079): in a zipped file the object is a directory of parts
+# Finding a workbook's charts as they are now, and reading their objects. A chart is a
+# frame holding a `draw:object`: in a zipped file the object is a directory of parts
 # (`Object 1/content.xml`), in a flat file it is inline. The frames are the sheets' file frames (their
 # own or a copy's text, with their cells mapped through the operations since) and the frames a delete
-# or a sort moved (phase 6). An object's references are replayed through the structural operations, as
+# or a sort moved. An object's references are replayed through the structural operations, as
 # a patched save replays them.
 
 # One chart frame: its sheet, its object's name, where it is, its XML now, and its frame's draw:name.
@@ -17,7 +17,7 @@ end
 
 _cellname(r::Int, c::Int) = string(SheetCore.encode_column_number(c), r)
 # An attribute of the start tag at the beginning of `x`, unescaped, in any quoting, found without
-# reading the others. (A Regex built on each call was most of the time a getter took, D-102.)
+# reading the others. (A Regex built on each call was most of the time a getter took.)
 function _attr(x::AbstractString, name::AbstractString)
     tag = SubString(x, 1, _start_tag_end(x))
     i = 1
@@ -64,7 +64,7 @@ function _chart_frames(xf::ODSFile; positions::Bool = true)
                 r = _current_line(ws.rowmap, ff.row); c = _current_line(ws.colmap, ff.col)
                 (r == 0 || c == 0 || _sort_cleared(ws, r, c)) && continue
                 er, ec = _frame_end(ws, ff.xml, r, c, true)
-                # a chart deleted (phase 8 step 5)
+                # a chart deleted
                 fe = ws.frames === nothing ? nothing : get(ws.frames, (r, c), nothing)
                 fe !== nothing && something(_href_object(ff.xml), "") in fe.objremoved && continue
             end
@@ -83,7 +83,7 @@ function _chart_frames(xf::ODSFile; positions::Bool = true)
                 end
             end
         end
-        # charts added here (phase 8 step 5): their frames are the cells', their objects named
+        # charts added here: their frames are the cells', their objects named
         added = _ChartFrame[]
         if ws.frames !== nothing
             for ((r, c), fe) in sort!(collect(ws.frames); by = first), img in fe.added
@@ -91,7 +91,7 @@ function _chart_frames(xf::ODSFile; positions::Bool = true)
                 push!(added, _ChartFrame(ws, img.object, _cellname(r, c), _cellname(img.torow, img.tocol), "", ""))
             end
         end
-        # a chart sheet's chart (phase 8 step 7): on the page, from A1 to the cell its size reaches
+        # a chart sheet's chart: on the page, from A1 to the cell its size reaches
         if ws.pagecharts !== nothing
             for img in ws.pagecharts
                 er, ec = _page_end_cell(ws, img.width, img.height)
@@ -100,7 +100,7 @@ function _chart_frames(xf::ODSFile; positions::Bool = true)
         end
         for (_, _, f) in found
             k += 1
-            # a flat file's own chart deleted (phase 8 step 9): skipped, the others keep their names
+            # a flat file's own chart deleted: skipped, the others keep their names
             flat && (o = get(xf.chartobjs, "Object $k", nothing); o !== nothing && !isempty(o.flatorig) && isempty(o.text)) && continue
             push!(out, flat ? _ChartFrame(f.ws, "Object $k", f.from, f.to, f.xml, f.framename) : f)
         end
@@ -173,7 +173,7 @@ function _chart_doc(text::AbstractString)
                 for (k, v) in something(XML.attributes(p), Dict{String,String}())
                     d[k] = v
                 end
-                # a theme colour (`loext:fill-complex-color loext:theme-type="accent1"`, F-082)
+                # a theme colour (`loext:fill-complex-color loext:theme-type="accent1"`)
                 for cc in _elements(p)
                     t = _get(cc, "loext:theme-type")
                     t === nothing || (d["@" * XML.tag(cc)] = t)
@@ -190,7 +190,7 @@ end
 _style(doc::_ChartDoc, n) = (s = _get(n, "chart:style-name"); s === nothing ? Dict{String,String}() : get(doc.styles, s, Dict{String,String}()))
 
 # The document of a frame's chart as its getters read it, parsed once for each version of its object
-# and each count of structural operations (D-102: each getter parsed it again, and read a file's part
+# and each count of structural operations (each getter parsed it again, and read a file's part
 # again). A chart is changed only through its `ChartObj` (`_editable`), which counts its versions.
 function _cached_doc(f::_ChartFrame)
     xf = get_odsfile(f.ws)
@@ -203,7 +203,7 @@ function _cached_doc(f::_ChartFrame)
     return doc
 end
 
-# The handle of a chart frame: a ChartEx for a histogram (F-080), else a Chart.
+# The handle of a chart frame: a ChartEx for a histogram, else a Chart.
 function _handle(f::_ChartFrame, doc::Union{Nothing,_ChartDoc} = nothing)
     xf = get_odsfile(f.ws)
     doc === nothing && (doc = try _cached_doc(f) catch e; _content_error(e) || rethrow(); nothing end)

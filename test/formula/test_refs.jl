@@ -1,6 +1,6 @@
-# References as ODF stores them, and the operations that rewrite them (src/formula/refs.jl; D-050,
-# D-053, D-054), checked against LibreOffice: experiment 021 (row and column inserts and deletes,
-# test/data/shift/lo-shift-*.tsv) and experiment 022 (sheet operations, lo-sheetops-*.tsv). Every
+# References as ODF stores them, and the operations that rewrite them (src/formula/refs.jl), checked
+# against LibreOffice: row and column inserts and deletes (test/data/shift/lo-shift-*.tsv) and
+# sheet operations (lo-sheetops-*.tsv). Every
 # reference LibreOffice stored before an operation is rewritten here and compared with what it
 # stored after. The oracle helpers (`load_oracle`, `lineop`, `cf_meaning`…) are in test/oracle_refs.jl.
 
@@ -21,7 +21,7 @@ using OpenDocumentSpreadsheets: parse_ref, parse_ref_end, render_ref, rewrite_fo
     @test length(parse_ref("\$Data.A5:\$Z.A5")) == 2
     @test parse_ref("A1:B2:C3") === nothing
 
-    # every reference LibreOffice wrote, in experiment 008's formulas and in the oracles, comes back as written
+    # every reference LibreOffice wrote, in the formula fixtures and in the oracles, comes back as written
     n = 0
     for row in read_tsv(joinpath(DATA, "formula", "lo-syntax.tsv")), t in tokenize_formula(row[2])
         t.kind === FT_REF || continue
@@ -47,7 +47,7 @@ end
     s = "of:=SUM([.A3:.A8])+N(\"x\")"
     @test rewrite_formula(s, LineShift("Data", 1, 20, 1, ORDER), ctx) === s      # unchanged: the same string
     @test rewrite_formula(s, ins, ctx) == "of:=SUM([.A3:.A10])+N(\"x\")"
-    @test rewrite_formula("of:=[.\$A\$5]", ins, ctx) == "of:=[.\$A\$7]"            # \$ marks don't matter (F-043)
+    @test rewrite_formula("of:=[.\$A\$5]", ins, ctx) == "of:=[.\$A\$7]"            # \$ marks don't matter
     @test rewrite_formula("of:=[.A1048575]", ins, ctx) == "of:=[#REF!]"            # pushed off the sheet
     @test rewrite_formula("of:=SUM([.A5:.A1048576])", ins, ctx) == "of:=SUM([.A7:.A1048576])"
     @test rewrite_formula("of:=SUM([.A:.A])", ins, ctx) == "of:=SUM([.A:.A])"
@@ -61,7 +61,7 @@ end
     @test rewrite_address("Data.D5", del, RefContext("Data"; marked = false)) == "Data.D5"   # unmarked: a deleted end cell keeps its address
     @test rewrite_address("Data.D5", del, ctx) === nothing
     @test rewrite_rangelist(".A5", ins, RefContext("Data"; names = true)) == ".A5"          # a relative name: an offset
-    # the end-of-sheet quirk (F-043): a delete inside a range ending at the last row
+    # the end-of-sheet quirk: a delete inside a range ending at the last row
     q = LineShift("Data", 1, 11, -1, ORDER)
     @test rewrite_formula("[.A10:.A1048576]", q, RefContext("Data"; row = 40, col = 10)) == "[.A9:.A1048575]"
     @test rewrite_formula("[.A10:.A1048576]", q, RefContext("Data"; row = 1, col = 10)) == "[.A10:.A1048576]"
@@ -72,13 +72,13 @@ end
     @test rewrite_formula("[\$Data.A5]", SheetRename("Data", "a'b"), ctx) == "[\$'a''b'.A5]"
     @test rewrite_formula("[\$Data.A5]", SheetRename("data", "DATA"), ctx) == "[\$DATA.A5]"
     @test rewrite_formula("[Data.A5]+[\$Data.A5]", SheetCopy("Data", "Data_2", false, [ORDER; "Data_2"]), ctx) == "[Data_2.A5]+[\$Data.A5]"
-    # a relative sheet keeps its distance in the sheet order (F-047): Data is just before Other, so
+    # a relative sheet keeps its distance in the sheet order: Data is just before Other, so
     # in Other's copy at the end it is the sheet just before the copy
     @test rewrite_formula("[Data.A5]+[Other.A1]", SheetCopy("Other", "Other_2", false, [ORDER; "Other_2"]), ctx) ==
           "[Z.A5]+[Other_2.A1]"
     @test rewrite_formula("[Other.A5]", SheetCopy("Data", "Data_2", false, ["Data_2"; ORDER]), ctx) == "[Data.A5]"
     @test rewrite_formula("[Data.A5]", SheetCopy("Other", "Other_2", false, ["Other_2"; ORDER]), ctx) == "[#REF!]"
-    # conditional-format targets grow with lines inserted just after them (F-043)
+    # conditional-format targets grow with lines inserted just after them
     @test rewrite_rangelist("Data.B5:Data.B8", LineShift("Data", 1, 9, 1, ORDER), RefContext("Data"; expand = true)) == "Data.B5:Data.B9"
     @test rewrite_rangelist("Data.B5", LineShift("Data", 2, 3, 2, ORDER), RefContext("Data"; expand = true)) == "Data.B5:Data.D5"
     @test rewrite_rangelist("Data.B5:Data.B8", LineShift("Data", 1, 9, 1, ORDER), RefContext("Data")) == "Data.B5:Data.B8"
@@ -89,7 +89,7 @@ end
     @test rewrite_formula("[\$Z.A5]", sd, ctx) == "[#REF!]"
     @test rewrite_rangelist("Z.A1:Z.A5", sd, RefContext("Data"; marked = false)) == "'My Sheet'.A1:'My Sheet'.A5"
     @test rewrite_rangelist("Data.A1:Data.A5", SheetDelete("Data", ORDER), RefContext("Data"; marked = false)) == "Other.A1:Other.A5"
-    # conditional formats: re-based on the target's top-left cell (F-044)
+    # conditional formats: re-based on the target's top-left cell
     @test rebase_condition("formula-is([.A5]>[.A6])", "Data.A1", "Data.B5:Data.B8", LineShift("Data", 1, 5, 1, ORDER), "Data") ==
           ("formula-is([.B10]>[.B11])", "Data.B6")
     @test rebase_condition("formula-is([.A5]>[.A6])", "Data.A1", "Data.B5:Data.B8", LineShift("Data", 1, 20, 1, ORDER), "Data") === nothing
@@ -116,7 +116,7 @@ function compare!(fails, label, before, after, rw; afterkey = identity)
     return n
 end
 
-@testset "row and column inserts and deletes (experiment 021)" begin
+@testset "row and column inserts and deletes" begin
     o = load_oracle(joinpath(SHIFT, "lo-shift-refs.tsv"))
     before = o["before"]
     ops = [String(split(l, '\t')[1]) for l in eachline(joinpath(SHIFT, "lo-shift-ops.tsv"))]
@@ -130,7 +130,7 @@ end
                 sheet, r, c = cellpos(before[(k, "@cell")])
                 return rewrite_formula(v, op, RefContext(sheet; row = r, col = c))
             elseif startswith(k, "table:named-range") || startswith(k, "table:named-expression")
-                a == "table:base-cell-address" && return v                    # names' bases stay (F-044)
+                a == "table:base-cell-address" && return v                    # names' bases stay
                 ctx = RefContext(basesheet(before[(k, "table:base-cell-address")]); names = true)
                 return a == "table:expression" ? rewrite_formula(v, op, ctx) : rewrite_rangelist(v, op, ctx)
             elseif startswith(k, "table:content-validation")
@@ -168,7 +168,7 @@ end
     @test total > 1000
 end
 
-@testset "the end-of-sheet quirk (experiment 021 part B)" begin
+@testset "the end-of-sheet quirk" begin
     o = load_oracle(joinpath(SHIFT, "lo-shift-quirks.tsv"))
     before = o["q_before"]
     fails = String[]
@@ -186,7 +186,7 @@ end
     @test total > 250
 end
 
-@testset "sheet operations (experiment 022)" begin
+@testset "sheet operations" begin
     o = load_oracle(joinpath(SHIFT, "lo-sheetops-refs.tsv"))
     renames = Dict("rename_data" => ("Data", "New Name"), "rename_other" => ("Other", "Oth.er"),
                    "rename_z" => ("Z", "Zed"), "rename_case" => ("Data", "DATA"))

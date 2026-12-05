@@ -1,5 +1,5 @@
-# Reference styles (D-015): each back end's references print, and parse, in its own
-# notation. The ODF renderings are LibreOffice's own, from experiment 006 (F-017).
+# Reference styles: each back end's references print, and parse, in its own
+# notation. The ODF renderings are LibreOffice's own.
 
 const XL = SheetCore.ExcelStyle
 const OD = SheetCore.ODFStyle
@@ -12,7 +12,7 @@ const OD = SheetCore.ODFStyle
     @test_throws MethodError SheetCore.SheetCellRef("Sheet1", SheetCore.CellRef("A1"))
 end
 
-@testset "printing: LibreOffice's notation (experiment 006)" begin
+@testset "printing: LibreOffice's notation" begin
     # LibreOffice's FORMULA() output for `=<ref>`, without the leading "=", for each sheet
     lo = Dict("Plain" => "Plain.A1", "My sheet" => "'My sheet'.A1", "It's" => "'It''s'.A1",
               "a.b" => "'a.b'.A1", "1st" => "'1st'.A1", "A1" => "'A1'.A1", "x-y" => "'x-y'.A1",
@@ -42,7 +42,7 @@ end
 
 @testset "parsing in ODFStyle" begin
     P(s) = SheetCore.parse_sheet_ref(OD, s)
-    # every form experiment 006 saw LibreOffice write
+    # every form LibreOffice was seen to write
     @test P("'My sheet'.A1:B2") == SheetCore.SheetCellRange{OD}("My sheet", SheetCore.CellRange("A1:B2"))
     @test P("'My sheet'.A1:'My sheet'.B2") == P("'My sheet'.A1:B2")
     @test P("\$'My sheet'.\$A\$1:\$B\$2") == P("'My sheet'.A1:B2")
@@ -53,7 +53,7 @@ end
     @test P("'My sheet'.A1:A2~'My sheet'.B1:B2") isa SheetCore.NonContiguousRange{OD}
     @test length(P("'My sheet'.A1:A2~'My sheet'.B1:B2")) == 4
     @test P("Plain.A1") isa SheetCore.SheetCellRef{OD}
-    # and Excel's forms, so references written for XLSX.jl keep working (D-014)
+    # and Excel's forms, so references written for XLSX.jl keep working
     @test P("Plain!A1") == P("Plain.A1")
     @test P("'My sheet'!A1:B2") == P("'My sheet'.A1:B2")
     @test P("Sheet1!\$A\$1") == P("Sheet1.A1")

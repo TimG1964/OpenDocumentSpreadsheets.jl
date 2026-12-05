@@ -1,15 +1,15 @@
-# AutoFilters (phase 6 step 8; D-078): XLSX.jl's `setAutoFilter`, `getAutoFilter` and
+# AutoFilters: XLSX.jl's `setAutoFilter`, `getAutoFilter` and
 # `deleteAutoFilter` on LibreOffice's sheet database range, with its criteria stored as LibreOffice
-# stores them (`table:filter`, F-063) and applied as LibreOffice's Refresh Range applies them (F-071).
+# stores them (`table:filter`) and applied as LibreOffice's Refresh Range applies them.
 #
 # Adapted from XLSX.jl dev (src/autofilter.jl `setAutoFilter`, `getAutoFilter`, `deleteAutoFilter`;
 # src/filtersort.jl `_parse_criterion`, `_parse_condition`, `_filter_column_id`, `_criteria_pairs`),
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors. Changes: the
-# filter is the sheet's anonymous database range (`__Anonymous_Sheet_DB__<n>`, F-062); criteria are
+# filter is the sheet's anonymous database range (`__Anonymous_Sheet_DB__<n>`); criteria are
 # LibreOffice's conditions, combined in its disjunctive form; rows are hidden as LibreOffice hides
-# them (`table:visibility="filter"`, F-051) by LibreOffice's rules for each condition (F-071), not
+# them (`table:visibility="filter"`) by LibreOffice's rules for each condition, not
 # Excel's; criteria LibreOffice can't store (above/below average, relative dates) are errors; and
-# LibreOffice's own options are keywords (D-076): `caseSensitive`, `noDuplicates`, and regular
+# LibreOffice's own options are keywords: `caseSensitive`, `noDuplicates`, and regular
 # expressions.
 
 const _AF_OPS = Dict("==" => "=", "=" => "=", "!=" => "!=", "<>" => "!=", ">" => ">", ">=" => ">=", "<" => "<", "<=" => "<=")
@@ -48,7 +48,7 @@ _af_num(x::Real) = (y = Float64(x); isinteger(y) && abs(y) < 1e15 ? string(Int64
 const _LO_NUM_RX = r"^[+-]?(?:(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
 const _LO_DATE_RX = r"^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?:[T ]([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}(?:\.[0-9]+)?))?)?$"
 
-# The number LibreOffice reads a condition's text as, or nothing (F-071): a number, with or without
+# The number LibreOffice reads a condition's text as, or nothing: a number, with or without
 # thousands separators, an exponent or spaces around it, or in parentheses for a negative one; an ISO
 # date, with or without a time. A time alone, percentages, currencies, fractions and dates in other
 # forms are text.
@@ -96,7 +96,7 @@ end
 function _af_criterion(x, f::Int, xf::ODSFile)
     if x isa Symbol
         x in _AF_NO_FORM && throw(ODSError("LibreOffice has no filter for `:$x`: its files can't store above- or " *
-                                           "below-average or relative-date filters (F-063). " * _AF_HELP))
+                                           "below-average or relative-date filters. " * _AF_HELP))
         throw(ODSError("Unknown filter `:$x`. " * _AF_HELP))
     end
     (x isa Regex || x isa Pair) && return _AFCrit([_af_condition(x, f, xf)], false)
@@ -144,7 +144,7 @@ end
 
 # A text condition. With `==` and `!=`, Excel's wildcards (`*`, `?`, and `~` before a character for
 # itself) are LibreOffice's text tests where they can be (`"a*"` begins with a), and otherwise a
-# regular expression: LibreOffice compares wildcards in `=` as plain text (F-063).
+# regular expression: LibreOffice compares wildcards in `=` as plain text.
 function _af_text_condition(f::Int, op::String, v::String)
     (op in ("=", "!=") && any(c -> c in ('*', '?', '~'), v)) || return _AFCond(f, op, v)
     toks = Tuple{Bool,Char}[]                       # (a wildcard, the character)
@@ -229,8 +229,8 @@ function _af_cond_xml(io::IO, k::_AFCond, cs::Bool)
 end
 
 # The `table:filter` of the criteria: the columns' criteria all hold, as LibreOffice stores it, in
-# disjunctive form (`filter-or` of `filter-and`s), since it reads conditions nested otherwise wrongly
-# (F-071). nothing when there is nothing to store.
+# disjunctive form (`filter-or` of `filter-and`s), since it reads conditions nested otherwise wrongly.
+# nothing when there is nothing to store.
 function _af_filter_xml(crits::Vector{_AFCrit}, cs::Bool, nodup::Bool)
     terms = [_AFCond[]]
     for c in crits
@@ -291,7 +291,7 @@ function _af_with_filter(x::String, f::Union{Nothing,String})
 end
 
 #
-# Applying the criteria as LibreOffice's Refresh Range does (F-071)
+# Applying the criteria as LibreOffice's Refresh Range does
 #
 
 # A cell as a filter sees it: blank (0), a number (1, booleans 1 and 0), text (2) or an error (3);
@@ -303,7 +303,7 @@ struct _AFCell
     text::String
 end
 
-# `over`: cells seen otherwise (formulas a sort just moved, with the values they had, F-072).
+# `over`: cells seen otherwise (formulas a sort just moved, with the values they had).
 function _af_cells(ws::Worksheet, store::SheetStore, rows::UnitRange{Int}, c::Int, cache::_CodeCache,
                    over::Union{Nothing,Dict{Tuple{Int,Int},_AFCell}} = nothing)
     null = get_odsfile(ws).null_date
@@ -316,7 +316,7 @@ function _af_cells(ws::Worksheet, store::SheetStore, rows::UnitRange{Int}, c::In
         d = cell_data(store, r, c)
         out[i] = if d === nothing
             _AFCell(0x00, 0.0, "")
-        elseif d.kind === CK_EMPTY                  # LibreOffice saves a formula giving "" without a value (F-071)
+        elseif d.kind === CK_EMPTY                  # LibreOffice saves a formula giving "" without a value
             _AFCell(has_formula(d) ? 0x02 : 0x00, 0.0, "")
         elseif d.kind === CK_STRING
             _AFCell(0x02, 0.0, something(_text_of(store.pool, d), ""))
@@ -429,7 +429,7 @@ function _af_holds(c::_AFCell, p::_AFPrep, cs::Bool)
 end
 
 # Which data rows of (r1:r2, c1:c2) the criteria show; with `nodup`, a row showing the same texts as
-# one above it is hidden, as LibreOffice compares them (case matters, F-071).
+# one above it is hidden, as LibreOffice compares them (case matters).
 function _af_shows(ws::Worksheet, r1::Int, c1::Int, r2::Int, c2::Int, crits::Vector{_AFCrit}, cs::Bool, nodup::Bool,
                    over::Union{Nothing,Dict{Tuple{Int,Int},_AFCell}} = nothing)
     rows = r1+1:r2
@@ -624,7 +624,7 @@ function setAutoFilter(ws::Worksheet, rng; filters = nothing, sort = nothing, ca
     cs = something(caseSensitive, false)
     nodup = something(noDuplicates, false)
     nodup && isempty(_af_pairs(filters)) &&
-        throw(ODSError("LibreOffice applies `noDuplicates` only with criteria (F-071): give `filters` too."))
+        throw(ODSError("LibreOffice applies `noDuplicates` only with criteria: give `filters` too."))
     crits = _AFCrit[]
     if filters !== nothing
         for (col, crit) in _af_pairs(filters)
@@ -672,8 +672,8 @@ function _db_strip_children(x::String)
     return string(SubString(x, 1, prevind(x, e)), "/>")
 end
 
-# The name of a sheet's new anonymous range: LibreOffice numbers them by the sheet's place (F-062),
-# though it reads any number (F-071).
+# The name of a sheet's new anonymous range: LibreOffice numbers them by the sheet's place,
+# though it reads any number.
 function _af_new_name(xf::ODSFile, ws::Worksheet)
     used = Set(uppercase(d.name) for d in _db_now(xf))
     k = something(findfirst(s -> s === ws, _sheets(xf)), 1) - 1

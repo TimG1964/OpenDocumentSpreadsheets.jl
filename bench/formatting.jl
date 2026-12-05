@@ -1,4 +1,4 @@
-# Formatting: OpenDocumentSpreadsheets against XLSX.jl 0.13.4 (phase 4 step 9).
+# Formatting: OpenDocumentSpreadsheets against XLSX.jl 0.13.4.
 #
 #   julia --project=bench bench/formatting.jl [results.tsv]
 #

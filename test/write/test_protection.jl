@@ -1,5 +1,5 @@
-# Protection (phase 5 step 9; D-062, F-054): sheets, the file's structure and cells, against
-# LibreOffice's own files (experiment 025, test/data/protection/), in saved files and through
+# Protection: sheets, the file's structure and cells, against
+# LibreOffice's own files (test/data/protection/), in saved files and through
 # LibreOffice. Part B of the experiment showed LibreOffice accepting OpenDocumentSpreadsheets' keys (lo-prot.tsv's
 # `odsf` rows): unprotecting needs a view's API, not a conversion. XLSX.jl's protection cases are
 # ported where they apply.
@@ -10,7 +10,7 @@ using OpenDocumentSpreadsheets: isSheetProtected, getSheetProtection, getCellPro
 const PROT = joinpath(DATA, "protection")
 _lh(p) = (locked = p.locked, hidden = p.hidden)      # XLSX.jl's fields (LibreOffice's own: test_lo_options.jl)
 
-@testset "LibreOffice's protection, read (experiment 025)" begin
+@testset "LibreOffice's protection, read" begin
     own = readods(joinpath(PROT, "lo-prot-own.fods"))
     @test [isSheetProtected(own[n]) for n in ("Secret", "NoPassword", "Unicode", "Cells", "Open")] == [true, true, true, true, false]
     @test getSheetProtection(own["Secret"]).password && !getSheetProtection(own["NoPassword"]).password
@@ -37,7 +37,7 @@ _lh(p) = (locked = p.locked, hidden = p.hidden)      # XLSX.jl's fields (LibreOf
     @test getCellProtection(im["Cells"], "B2").locked == false && getCellProtection(im["Cells"], "C3").hidden
 end
 
-@testset "keys and forms are LibreOffice's (experiment 025)" begin
+@testset "keys and forms are LibreOffice's" begin
     own = read(joinpath(PROT, "lo-prot-own.fods"), String)
     key(sheet) = match(Regex("<table:table table:name=\"" * sheet * "\"[^>]*table:protection-key=\"([^\"]*)\""), own).captures[1]
     @test OpenDocumentSpreadsheets._protection_key("secret") == key("Secret")
@@ -126,7 +126,7 @@ end
     @test isSheetProtected(r["Copy"]) && isSheetProtected(r["S2"]) && getCellProtection(r["Copy"], "B2").locked == false
 end
 
-@testset "a patched save changes only the protection edited (D-023)" begin
+@testset "a patched save changes only the protection edited" begin
     src = joinpath(PROT, "lo-prot-own.fods")
     orig = read(src, String)
     dir = mktempdir()

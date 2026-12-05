@@ -1,4 +1,4 @@
-# A chart object as an XML.jl tree (code review, Phase 3; D-102). The setters find elements as paths
+# A chart object as an XML.jl tree. The setters find elements as paths
 # (the child indices from the document down) and change them through XML.jl's documented calls only:
 # `node["k"] = v`, `push!(parent, child)`, `parent[i] = child` and `XML.Element`. An element that
 # loses an attribute, or whose children change other than at the end, is rebuilt and put in its

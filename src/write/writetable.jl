@@ -3,9 +3,9 @@
 # Signatures follow XLSX.jl 0.13.4 (src/writetable.jl `writetable!`, `writetable` and its
 # sheet forms; src/tables_interface.jl the Tables.jl forms), MIT License, Copyright (c)
 # 2018-2026 Felipe Noronha Tavares and other contributors. `column_widths` and
-# `column_formats` came with formatting (phase 4); the table keywords (`as_table`, `table_name`,
-# `table_style`, `totals`) and `freeze_header` with tables (phase 6 step 7, D-077).
-# `ODSFile(table)` follows XLSX.jl 0.13.4 (src/table.jl `XLSXFile(table)`; D-120).
+# `column_formats` came with formatting; the table keywords (`as_table`, `table_name`,
+# `table_style`, `totals`) and `freeze_header` with tables.
+# `ODSFile(table)` follows XLSX.jl 0.13.4 (src/table.jl `XLSXFile(table)`).
 
 # `column_widths` and `column_formats` as `column => setting` pairs, columns counted from the
 # first written. Adapted from XLSX.jl 0.13.4 (src/streamwrite.jl `_column_settings`,
@@ -288,7 +288,7 @@ function _write_sheets(filename, specs; overwrite::Bool, streaming::Bool, anchor
             throw(ODSError("`anchor_cell` can't be used with `streaming=true`: streamed sheets start at A1."))
         totals === nothing || throw(ODSError("`streaming=true` can't write a totals row: use `as_table=true` and add totals with `settotals!` after opening the file with `mode=\"rw\"`."))
         freeze_header && throw(ODSError("`freeze_header` can't be used with `streaming=true`: a streamed file has no view settings."))
-        # every sheet's column widths, declared before the first sheet starts (D-042)
+        # every sheet's column widths, declared before the first sheet starts
         declare_widths = Float64[w for (_, _, names) in specs for (_, w) in first(_column_settings([string(c) for c in names], column_widths, nothing))]
         streamods(filename; overwrite, display_text, declare_widths) do s
             used = Set{String}()

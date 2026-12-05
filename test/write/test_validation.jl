@@ -1,5 +1,5 @@
-# Data validation (phase 6 step 6, D-075): LibreOffice's validations (F-061, F-068), with XLSX.jl's
-# API. Fixtures: experiment 032 (test/data/validation): LibreOffice's own rules, the same with two
+# Data validation: LibreOffice's validations, with XLSX.jl's
+# API. Fixtures: test/data/validation: LibreOffice's own rules, the same with two
 # removed, after an insert or delete (part C), and its import of XLSX.jl's 63 cases.
 using Dates
 const O_V = OpenDocumentSpreadsheets
@@ -93,7 +93,7 @@ end
     @test deleteDataValidation(p["Own"], "B9:B9") == 1
     dp = writeods(joinpath(mktempdir(), "dropped.fods"), p); s = read(dp, String)
     @test !occursin("table:name=\"val2\"", s) && !occursin("table:name=\"val9\"", s)
-    @test occursin("table:name=\"val3\"", s)                                # names kept (D-075)
+    @test occursin("table:name=\"val3\"", s)                                # names kept
     @test !occursin(r"\n\s*\n\s*<table:content-validation ", s)            # no blank lines left
     @test length(O_V.getDataValidations(readods(dp)["Own"])) == _DV_OWN_RULES - 2
     # all removed: the element goes
@@ -156,7 +156,7 @@ end
             @test sort(string.(getproperty.(O_V.getDataValidations(rd[sh]), :range))) == sort(string.(getproperty.(O_V.getDataValidations(lo[sh]), :range)))
         end
         ext == "fods" && @test _dv_xml_by_cell(rd, "Val") == _dv_xml_by_cell(lo, "Val")
-        # the base cell is the rule's first cell, on its own sheet (the import's are all on `Other`, F-061)
+        # the base cell is the rule's first cell, on its own sheet (the import's are all on `Other`)
         s = rd.content
         @test occursin("table:base-cell-address=\"Val.B48\"", s) && occursin("table:base-cell-address=\"Other.A2\"", s)
     end
@@ -238,7 +238,7 @@ end
     @test _dv_grid(readods(vp)["Own"]) == Dict((1, 1) => _dv_grid(p["Own"])[(1, 1)])
 end
 
-@testset "inserts and deletes as LibreOffice does them (experiment 032 part C)" begin
+@testset "inserts and deletes as LibreOffice does them" begin
     for (fix, f) in (("ins-r21", ws -> insertRows(ws, 21)), ("ins-r20", ws -> insertRows(ws, 20)),
                      ("ins-cC", ws -> insertColumns(ws, "C")), ("del-r2", ws -> deleteRows(ws, 2)))
         lo = _dv_grid(readods(_vd("lo-validation-own-$fix.fods"))["Own"])
@@ -310,8 +310,8 @@ end
     end
 end
 
-# The file-level forms take the sheet up to the first `.` or `!` outside quotes, by character
-# (code review, Phase 1 item 2): a quoted name ending in a multi-byte character threw, and a range
+# The file-level forms take the sheet up to the first `.` or `!` outside quotes, by character:
+# a quoted name ending in a multi-byte character threw, and a range
 # naming its sheet twice was read as a sheet called `Sheet1.A1:Sheet1`.
 @testset "file-level ranges: sheet names by character" begin
     xf = newods("Résumé")

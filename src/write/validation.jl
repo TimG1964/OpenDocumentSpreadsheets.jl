@@ -1,19 +1,19 @@
-# Data validation (phase 6 step 6, D-075): XLSX.jl's `addDataValidation`, `deleteDataValidation`,
-# `getDataValidation` and `getDataValidations`, on LibreOffice's validations (F-061, F-068):
+# Data validation: XLSX.jl's `addDataValidation`, `deleteDataValidation`,
+# `getDataValidation` and `getDataValidations`, on LibreOffice's validations:
 #   - a rule is a `table:content-validation` of the workbook's `table:content-validations` (before the
 #     tables): its condition (`of:` forms for every type and operator), whether an empty cell is valid,
 #     a list's drop-down, its base cell, and its help and error messages, as LibreOffice's import writes
 #     XLSX.jl's
 #   - a cell names its rule (`table:content-validation-name`); identical rules added share one name
 #   - inserted cells take the validation of the line before them; a rule no cell uses is dropped on
-#     save (LibreOffice also renumbers its rules then; names are kept here, D-075)
+#     save (LibreOffice also renumbers its rules then; names are kept here)
 # Validations set or removed are blocks of cells by sheet (`Worksheet.valrects`), written by the cell
-# writers; the file's rules and cells are read on first use (D-069). The API follows XLSX.jl 0.13.4
+# writers; the file's rules and cells are read on first use. The API follows XLSX.jl 0.13.4
 # (src/datavalidation.jl), MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other
 # contributors: names, keywords, checks and messages, and the return shape. Excel's limits (no comma
 # in a list item, 255 characters, 32-character titles) are not LibreOffice's, and are not kept.
 
-# XLSX.jl's fields, then LibreOffice's own options (D-076).
+# XLSX.jl's fields, then LibreOffice's own options.
 const DataValidationInfo = NamedTuple{(:sheet, :range, :type, :operator, :formula1, :formula2, :allowBlank, :dropdown,
                                        :showInputMessage, :promptTitle, :prompt, :showErrorMessage, :errorTitle, :error, :errorStyle,
                                        :caseSensitive, :sortEntries),
@@ -48,7 +48,7 @@ function _dv_expr(::ODSFile, v::AbstractString, k::String)
     s = strip(v)
     startswith(s, '=') && (s = strip(s[nextind(s, 1):end]))
     isempty(s) && throw(ODSError("`$k` can't be empty."))
-    # XLSX.jl's sheet separator in a plain reference (`Lists!$A$1:$A$4`): LibreOffice's is `.` (D-014)
+    # XLSX.jl's sheet separator in a plain reference (`Lists!$A$1:$A$4`): LibreOffice's is `.`
     m = match(r"^('(?:[^']|'')+'|[^'!\s\"(),;]+)!(\$?[A-Za-z]{1,3}\$?\d+(?::\$?[A-Za-z]{1,3}\$?\d+)?)$", s)
     m === nothing || (s = "\$" * m.captures[1] * "." * m.captures[2])     # an absolute sheet, as the import writes it
     return String(SubString(ui_to_openformula("=" * s), 5))            # "of:=" dropped
@@ -133,7 +133,7 @@ function _dv_parse_condition(cond::Union{Nothing,AbstractString})
 end
 
 #
-# A rule's XML (as LibreOffice's import writes XLSX.jl's, F-061)
+# A rule's XML (as LibreOffice's import writes XLSX.jl's)
 #
 
 function _dv_paragraphs(io::IO, s::Union{Nothing,String})
@@ -560,7 +560,7 @@ function _line_vals(ws::Worksheet, axis::Int, line::Int)
 end
 
 # The blocks moved with the lines (cells moving as cells: a block across an insert splits around the
-# new lines), the new lines given the validation of the line before them (`copies`, F-068), and the
+# new lines), the new lines given the validation of the line before them (`copies`), and the
 # added rules' base cells moved.
 function _shift_valrects!(ws::Worksheet, axis::Int, at::Int, n::Int, copies)
     maxl = axis == 1 ? SheetCore.MAX_ROWS : SheetCore.MAX_COLS
@@ -624,7 +624,7 @@ end
 #
 
 # The splices of the file's content.xml for its validations: each file rule no cell
-# uses removed (the whole element if none is left, as LibreOffice drops them, F-068), the added rules
+# uses removed (the whole element if none is left, as LibreOffice drops them), the added rules
 # used written at the element's end, or in a new element before the first table.
 function _rules_splices(xf::ODSFile, first_table::Int)
     out = _Splice[]
@@ -774,7 +774,7 @@ function addDataValidation(ws::Worksheet, rng; type::Union{Nothing,Symbol} = not
     errorStyle in DV_ERROR_STYLES ||
         throw(ODSError("Invalid `errorStyle` `:$errorStyle`. Must be one of $(join(DV_ERROR_STYLES, ", "))."))
     blocks = _sheet_areas(ws, rng)
-    # `:any` with no message restricts nothing: LibreOffice stores no validation then (F-061)
+    # `:any` with no message restricts nothing: LibreOffice stores no validation then
     if type === :any && all(isnothing, (promptTitle, prompt, errorTitle, error))
         _set_val_blocks!(ws, blocks, nothing)
         return nothing

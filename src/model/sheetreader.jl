@@ -1,11 +1,11 @@
-# Reading a sheet's rows from its `table:table` snapshot (D-008, D-009, D-020).
+# Reading a sheet's rows from its `table:table` snapshot.
 #
 # A `SheetReader` walks the table with an XML.jl Cursor and yields one `RowData` per
 # `table:table-row` that has content. A row keeps LibreOffice's run-length form: it carries
 # its `number-rows-repeated` count, and its cells are runs (`CellRun`: first column, count
 # and one `CellData`), so a value repeated over many columns or rows is stored once.
 # Rows and cells that hold no value and no formula are never stored; the 1048576-row tails
-# of whole-column styles therefore cost nothing (F-007).
+# of whole-column styles therefore cost nothing.
 #
 # The same reader feeds the worksheet cache (every row, once), uncached reads (stopping
 # after the last row needed) and the streaming `eachrow`.
@@ -77,8 +77,8 @@ A pull reader over one sheet. `next_row!` gives its rows with content in order. 
 before `skip_before` are skipped without reading their cells; reading ends once a row
 starts after `stop_after`.
 
-With `scan` (the default), rows are read by the byte scanner (src/model/sheetscan.jl,
-D-047), which hands what it doesn't read itself to the XML.jl cursor walk below.
+With `scan` (the default), rows are read by the byte scanner (src/model/sheetscan.jl),
+which hands what it doesn't read itself to the XML.jl cursor walk below.
 """
 mutable struct SheetReader
     node::XML.LazyNode{String}
@@ -87,11 +87,11 @@ mutable struct SheetReader
     nextrow::Int                 # the row number of the next table:table-row
     cols::Vector{ColRun}
     merges::Vector{CellRange}
-    arrays::Vector{CellRange}    # array formulas' areas (F-095)
+    arrays::Vector{CellRange}    # array formulas' areas
     skip_before::Int
     stop_after::Int
     done::Bool
-    # the byte scanner (D-047): the document's text, where the next item starts, and the
+    # the byte scanner: the document's text, where the next item starts, and the
     # depth of row and column containers open at that point
     scan::Bool
     src::String
@@ -101,7 +101,7 @@ mutable struct SheetReader
     # scratch for one row
     runs::Vector{CellRun}
     text::IOBuffer
-    pool::TextPool               # the text of the cells read (experiment 045)
+    pool::TextPool               # the text of the cells read
     ninterned::Int               # texts interned into `pool` so far (see `_intern_read!`)
 end
 
@@ -168,7 +168,7 @@ function _read_column!(r::SheetReader)
     count = 1; ds = Int32(-1); visible = true
     for (k, v) in XML.eachattribute!(c)
         if k == "table:number-columns-repeated"
-            count = _file_count(v, 1, 1, SheetCore.MAX_COLS)     # 0 or less: one column, as LibreOffice (F-092)
+            count = _file_count(v, 1, 1, SheetCore.MAX_COLS)     # 0 or less: one column, as LibreOffice
         elseif k == "table:default-cell-style-name"
             ds = style_id(r.styles, v)
         elseif k == "table:visibility"
@@ -253,7 +253,7 @@ struct CellAttrs
     datev::SubString{String}
     timev::SubString{String}
     boolv::SubString{String}
-    strv::Union{Nothing,SubString{String}}       # views: interned into the sheet's pool (experiment 045)
+    strv::Union{Nothing,SubString{String}}       # views: interned into the sheet's pool
     currency::Union{Nothing,SubString{String}}
     formula::Union{Nothing,SubString{String}}
     colspan::Int
@@ -355,7 +355,7 @@ end
         kind = CK_STRING
         a.strv === nothing ? (needs_text = true) : (text = a.strv)
     elseif vtype == "" || vtype == "void"
-        # F-022: paragraphs without a value type are a string (unless it is a formula
+        # paragraphs without a value type are a string, as LibreOffice reads them (unless it is a formula
         # without a result, written with an empty paragraph)
         needs_text = true
     end
@@ -375,18 +375,18 @@ end
 function _store_cell!(r::SheetReader, a::CellAttrs, rowno::Int, col::Int, count::Int,
                       rowdefault::Int32, kind::CellKind, flags::UInt8, bits::UInt64, text)
     formula = a.formula; colspan = a.colspan; rowspan = a.rowspan
-    # the effective style (F-009): the cell's own, else the row's, else the column's
+    # the effective style: the cell's own, else the row's, else the column's
     style = a.style
     if style < 0
         style = rowdefault
     end
-    # As in LibreOffice (F-092): one merge, from a repeated cell's first instance (its repeats are
+    # As in LibreOffice: one merge, from a repeated cell's first instance (its repeats are
     # plain cells), and none that passes the sheet's end. A span is at most MAX + 1, so the
     # sums can't overflow.
     if (colspan > 1 || rowspan > 1) && rowno + rowspan - 1 <= SheetCore.MAX_ROWS && col + colspan - 1 <= SheetCore.MAX_COLS
         push!(r.merges, CellRange(CellRef(rowno, col), CellRef(rowno + rowspan - 1, col + colspan - 1)))
     end
-    # An array formula's area (F-095): its anchor has the formula and either span (the other is 1).
+    # An array formula's area: its anchor has the formula and either span (the other is 1).
     if formula !== nothing && (a.mcols > 0 || a.mrows > 0)
         mc = max(a.mcols, 1); mr = max(a.mrows, 1)
         if rowno + mr - 1 <= SheetCore.MAX_ROWS && col + mc - 1 <= SheetCore.MAX_COLS
@@ -434,7 +434,7 @@ function _push_col_styled!(r::SheetReader, col::Int, count::Int, d::CellData)
     return
 end
 
-# The text of the cell at the cursor (F-021): its text:p / text:h paragraphs joined by
+# The text of the cell at the cursor: its text:p / text:h paragraphs joined by
 # "\n"; text:s is spaces (`text:c`, default 1), text:tab a tab, text:line-break a newline;
 # spans, links and other inline elements give their text; annotations are skipped.
 # Returns `nothing` when the cell has no paragraph. Consumes the cell's children.
@@ -512,10 +512,10 @@ mutable struct SheetStore
     rows::Vector{RowData}
     cols::Vector{ColRun}
     merges::Vector{CellRange}
-    arrays::Vector{CellRange}    # array formulas' areas, by anchor (F-095)
+    arrays::Vector{CellRange}    # array formulas' areas, by anchor
     dimension::Union{Nothing,CellRange}
     stale::Bool
-    pool::TextPool               # the cells' text and formulas (experiment 045)
+    pool::TextPool               # the cells' text and formulas
 end
 SheetStore(rows, cols, merges, dim; pool = TextPool()) = SheetStore(rows, cols, merges, CellRange[], dim, false, pool)
 SheetStore(rows, cols, merges, arrays, dim; pool = TextPool()) = SheetStore(rows, cols, merges, arrays, dim, false, pool)

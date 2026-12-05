@@ -1,6 +1,6 @@
-# Namespace prefixes (D-067). OpenDocumentSpreadsheets matches elements and attributes by their written names
-# (`table:table-cell`), in XML.jl, which doesn't resolve prefixes (F-042), and in its byte
-# scanners. LibreOffice resolves names by URI (experiment 029, F-057): a file may bind
+# Namespace prefixes. OpenDocumentSpreadsheets matches elements and attributes by their written names
+# (`table:table-cell`), in XML.jl, which doesn't resolve prefixes, and in its byte
+# scanners. LibreOffice resolves names by URI: a file may bind
 # ODF's namespaces to other prefixes, declare them on inner elements, or use a default
 # namespace. Such a part is rewritten once, as it is read, into the usual prefixes. A part
 # whose every declaration binds a usual prefix to its usual URI, as in every file of the
@@ -58,7 +58,7 @@ const _PREFIX_OF_URI = Dict(u => p for (p, u) in _USUAL_NS)
 const _URI_OF_PREFIX = Dict(p => u for (p, u) in _USUAL_NS)
 
 # The declarations of usual namespaces, ` xmlns:p="uri"` for each prefix: every namespace the
-# package declares is written from the table above (code review Phase 4).
+# package declares is written from the table above.
 _xmlns(prefixes) = join(" xmlns:$p=\"$(_URI_OF_PREFIX[p])\"" for p in prefixes)
 # The namespaces every content or styles part written or patched declares; a new part adds
 # `meta`, `dc` and `xlink` (`_NS_DECL`).
@@ -72,7 +72,7 @@ const _QNAME_VALUED = ("table:formula", "table:condition")
 
 # The index of the next `xmlns` at or after `i`, or `nothing`. The pair `xm` is rare in ODF
 # (only in `xmlns` and `xml`), so 64-byte blocks are tested for it branch-free: 512 MiB in
-# about 10 ms, against 160 ms for `findnext` of the five bytes (D-067's benchmark).
+# about 10 ms, against 160 ms for `findnext` of the five bytes.
 function _next_xmlns(s::AbstractVector{UInt8}, i::Int)
     n = length(s)
     while true
@@ -240,7 +240,7 @@ end
 
 # The written form of a prefix bound to `uri` (`nothing`: undeclared), as `prefix` was.
 function _ns_prefix_for(w::_NsRewriter, prefix::AbstractString, uri)
-    uri === nothing && return String(prefix)          # undeclared: as written (as before D-067)
+    uri === nothing && return String(prefix)          # undeclared: as written
     p = get(_PREFIX_OF_URI, uri, nothing)
     p === nothing || return p
     return haskey(_URI_OF_PREFIX, prefix) ? _ns_alias!(w, uri) : String(prefix)

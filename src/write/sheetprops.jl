@@ -1,5 +1,5 @@
-# Hiding rows and columns, sheet visibility and tab colours (phase 5 step 6; D-059), with XLSX.jl's
-# API and LibreOffice's forms (experiment 023 part A, F-051).
+# Hiding rows and columns, sheet visibility and tab colours, with XLSX.jl's
+# API and LibreOffice's forms.
 #
 # Adapted from XLSX.jl 0.13.4 (src/cellformats/rowscols.jl `setColumnHidden`, `setRowHidden`,
 # `isColumnHidden`, `isRowHidden`; src/sheetsettings.jl `setSheetVisibility`, `getSheetVisibility`,
@@ -151,8 +151,8 @@ end
 const _TABLE_PROPS_RX = r"<style:table-properties\b[^>]*?/?>"
 
 # (display, tab colour, right to left) of a table style's XML. LibreOffice writes `table:tab-color`
-# in ODF 1.3 and later, and `tableooo:tab-color` before (F-051); the direction is
-# `style:writing-mode` (`rl-tb`, F-053).
+# in ODF 1.3 and later, and `tableooo:tab-color` before; the direction is
+# `style:writing-mode` (`rl-tb`).
 function _table_style_props(x::Union{Nothing,String})
     x === nothing && return (true, nothing, false)
     m = match(_TABLE_PROPS_RX, x)
@@ -177,7 +177,7 @@ function _sheet_props(ws::Worksheet)
 end
 
 # The table style with these properties: the sheet's own if it has them, else one derived from it
-# (reused when one with the same XML exists). `master`: the master page it names (phase 5 step 10).
+# (reused when one with the same XML exists). `master`: the master page it names.
 function _restyle_table!(ws::Worksheet, display::Bool, color::Union{Nothing,String}; rtl::Bool = _sheet_props(ws).rtl,
                          master::Union{Nothing,String} = _sheet_props(ws).master)
     xf = get_odsfile(ws)
@@ -328,7 +328,7 @@ end
 #
 
 # The active sheet, if hidden, becomes the visible sheet before it, or the first visible one after
-# it (LibreOffice's choice when the active sheet is hidden, F-051).
+# it (LibreOffice's choice when the active sheet is hidden).
 function _settings_shown(xf::ODSFile, s::String)
     sheets = xf.sheets
     return _set_active(s, function (cur)

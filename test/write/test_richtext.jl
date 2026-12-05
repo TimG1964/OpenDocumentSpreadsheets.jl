@@ -1,5 +1,5 @@
-# Rich text (D-088, F-087): XLSX.jl's RichTextRun and RichTextString written as LibreOffice keeps them
-# and read back with getRichTextString; LibreOffice's own rich text (experiment 040 part A) and its import of
+# Rich text: XLSX.jl's RichTextRun and RichTextString written as LibreOffice keeps them
+# and read back with getRichTextString; LibreOffice's own rich text and its import of
 # XLSX.jl's (part B); through edits and operations; LibreOffice reading ours; chart titles.
 
 import ZipArchives
@@ -21,7 +21,7 @@ const _RICH_CASES = [
     RichTextString(_R("  lead"), _R("  mid  ", :bold => true), _R("trail  ")),
     RichTextString(_R("a < b & "), _R("c > d", :italic => true, :color => "red")),
     RichTextString(_R("π ≈ "), _R("3.14", :size => 10.5), _R(" ✓")),
-    RichTextString(_R("huge", :size => 9999.5), _R(" plain")),                   # inside LibreOffice's 1 to 10000 (F-102)
+    RichTextString(_R("huge", :size => 9999.5), _R(" plain")),                   # inside LibreOffice's 1 to 10000
 ]
 
 @testset "RichTextRun and RichTextString" begin
@@ -31,7 +31,7 @@ const _RICH_CASES = [
     @test_throws E RichTextRun("x", Pair{Symbol,Any}[:color => "notacolour"])
     @test_throws E RichTextRun("x", Pair{Symbol,Any}[:vertAlign => "up"])
     @test_throws E RichTextRun("x", Pair{Symbol,Any}[:size => 0])
-    @test RichTextRun("x", Pair{Symbol,Any}[:size => 10000]) isa RichTextRun    # LibreOffice's range, 1 to 10000 (F-102)
+    @test RichTextRun("x", Pair{Symbol,Any}[:size => 10000]) isa RichTextRun    # LibreOffice's range, 1 to 10000
     @test_throws E RichTextRun("x", Pair{Symbol,Any}[:size => 10000.1])
     @test_throws E RichTextString(RichTextRun[])
     rt = RichTextString(_R("Water is H"), _R("2", :vertAlign => "subscript"), _R("O!"))
@@ -88,7 +88,7 @@ end
     end
 end
 
-@testset "LibreOffice's own rich text (experiment 040 part A)" begin
+@testset "LibreOffice's own rich text" begin
     ws = readods(joinpath(RICH, "lo-rich-own.fods"))["Rich"]
     want = Dict("bold" => [("plain ", nothing), ("bold", :bold => true)], "italic" => [("plain ", nothing), ("italic", :italic => true)],
                 "under" => [("plain ", nothing), ("under", :under => true)], "strike" => [("plain ", nothing), ("strike", :strike => true)],
@@ -107,7 +107,7 @@ end
     @test getRichTextString(ws, 11, 2) === nothing          # only a smaller height: no attribute of XLSX.jl's
 end
 
-@testset "LibreOffice's import of XLSX.jl's rich text (experiment 040 part B)" begin
+@testset "LibreOffice's import of XLSX.jl's rich text" begin
     xf = openods(joinpath(RICH, "lo-rich-import.ods"); mode = "rw")
     ws = xf["Rich"]
     g = getRichTextString(ws, 2, 2)                  # bold: the import spells out the run's whole font
@@ -116,7 +116,7 @@ end
     @test getRichTextString(ws, 21, 2) === nothing   # a single run: plain text, the cell's font
     @test [r.text for r in getRichTextString(ws, 18, 2).runs] == ["line one\nline ", "two"]
     @test getRichTextString(ws, 23, 2).runs[2].atts[:bold] && ws[23, 2] == "a < b & c > d"
-    # after an insert above, and a restyle that leaves the text (D-071), its runs are still the cell's
+    # after an insert above, and a restyle that leaves the text, its runs are still the cell's
     insertRows(ws, 1)
     setFont(ws, "B3"; size = 20)
     @test getRichTextString(ws, 3, 2) == g

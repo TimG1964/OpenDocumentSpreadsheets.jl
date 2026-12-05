@@ -15,22 +15,22 @@ import Unicode
 import XML
 import ZipArchives
 using Printf: @printf
-using SHA: sha1                       # protection keys (phase 5 step 9)
+using SHA: sha1                       # protection keys
 using Base64: base64encode, base64decode
 
-# The format-independent core, shared in future with XLSX.jl (D-001). OpenDocumentSpreadsheets uses it by
+# The format-independent core, shared in future with XLSX.jl. OpenDocumentSpreadsheets uses it by
 # qualified name (`SheetCore.CellRef`), or through the names imported below.
 include("core/SheetCore.jl")
 using .SheetCore: SheetCoreError, readentry_string, readentry_prefix, CellRange, ColumnRange, RowRange,
     is_valid_cellname, is_valid_cellrange, is_valid_column_range, is_valid_row_range
 # The core's public names (CellRef, getdata, DataTable, SheetCellRef, ODSError, …), bound here with
-# this package's own documentation (D-091).
+# this package's own documentation.
 include("corenames.jl")
 
 # Errors show as `ODSError: …`, the name users catch.
 __init__() = (SheetCore.ERROR_NAME[] = "ODSError"; nothing)
 
-# container I/O (phase 0)
+# container I/O
 include("io/xmltext.jl")
 include("io/namespaces.jl")
 include("io/container.jl")
@@ -38,7 +38,7 @@ include("io/sheetindex.jl")
 include("io/prefix.jl")
 include("io/writer.jl")
 
-# the read model (phase 1); full cell styles (phase 4)
+# the read model; full cell styles
 include("styles/cellstyle.jl")
 include("model/styleindex.jl")
 include("model/textpool.jl")
@@ -57,7 +57,7 @@ include("formula/openformula.jl")
 include("formula/uiformula.jl")
 include("formula/refs.jl")
 
-# the write path (phase 2)
+# the write path
 include("write/values.jl")
 include("styles/stylesheet.jl")
 include("styles/sheetformats.jl")
@@ -99,14 +99,14 @@ include("write/collate.jl")
 include("write/autofilter.jl")
 include("write/sort.jl")
 include("write/save.jl")
-include("write/convert.jl")         # saving in the other container form (D-117)
+include("write/convert.jl")         # saving in the other container form
 include("write/stream.jl")
 include("write/writetable.jl")
-include("write/fileforms.jl")      # the cell-level functions' file forms (Phase 5, R6)
+include("write/fileforms.jl")      # the cell-level functions' file forms
 
-include("aliases.jl")               # XLSX.jl's names the consistency rules renamed (Phase 5)
+include("aliases.jl")               # XLSX.jl's names the consistency rules renamed
 
-# Charts (phase 8): a submodule, as in XLSX.jl. Bound here (API consistency R8): the chart names XLSX.jl binds at
+# Charts: a submodule, as in XLSX.jl. Bound here: the chart names XLSX.jl binds at
 # its top level, and the sparklines, which are a sheet's (cells), not a chart's.
 include("charts/Charts.jl")
 using .Charts: Charts, AbstractChart, Chart, ChartEx, ChartRef, ChartSeries, SchemeColor, getChartSchema, getChartType, getCharts,
@@ -124,7 +124,7 @@ export
     writetable, writetable!, streamods, writerow!, writerows!,
     # formats
     setFont, setBorder, setFill, setAlignment,
-    RichTextString, RichTextRun,                # rich text (D-088), as XLSX.jl exports them
+    RichTextString, RichTextRun,                # rich text, as XLSX.jl exports them
     setFormat, setUniformFormat,
     setUniformFont, setUniformBorder, setUniformFill, setUniformAlignment, setUniformStyle,
     getMergedCells, isMergedCell, getMergedBaseCell, mergeCells, deleteMergedCells,

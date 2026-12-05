@@ -1,11 +1,11 @@
-# Number formats on cells (phase 4): `setFormat`, `getFormat`, `setUniformFormat`, and the
+# Number formats on cells: `setFormat`, `getFormat`, `setUniformFormat`, and the
 # text a cell shows, `getText`.
 #
 # The API follows XLSX.jl 0.13.4 (src/cellformats/numberformat.jl; `builtinFormats` and
 # `builtinFormatNames` in src/cellformat-helpers.jl; `getText` in
 # src/cellformats/displaytext.jl), MIT License, Copyright (c) 2018-2026 Felipe Noronha
 # Tavares and other contributors. Codes are stored as ODF data styles (numberstyle.jl), and
-# shown as LibreOffice shows them (SheetCore's engine with `libreoffice=true`, F-030).
+# shown as LibreOffice shows them (SheetCore's engine with `libreoffice=true`).
 
 """
     BUILTIN_FORMATS
@@ -54,7 +54,7 @@ function _format_transform(st::StyleIndex, caller::Symbol; format::Union{Nothing
     ds = add_number_format!(st, code)
     return function (cs::CellStyle)
         d = ds
-        # General under a parent with a format of its own: say so (LibreOffice's Standard, D-037)
+        # General under a parent with a format of its own: say so (LibreOffice's Standard)
         isempty(d) && !isempty(_resolved_datastyle(st, with_datastyle(cs, ""))) && (d = general_data_style!(st))
         return with_datastyle(cs, d)
     end

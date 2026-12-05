@@ -1,5 +1,5 @@
-# The formats layer (phase 4, step 3): formatted empty cells, column and row formats, read by
-# a styles-only pass, and saved by patching (D-023) or with new sheets.
+# The formats layer: formatted empty cells, column and row formats, read by
+# a styles-only pass, and saved by patching or with new sheets.
 
 using OpenDocumentSpreadsheets: get_dimension, sheet_formats, effective_style, restyle_cells!, set_column_formats!, set_row_formats!, add_line_style!,
     line_props, PropSet, setprops, getprop, cell_style, add_cell_style!, with_text, style_id, style_name, getcell,
@@ -75,7 +75,7 @@ end
     end
 end
 
-@testset "patched formats change nothing else (D-023)" begin
+@testset "patched formats change nothing else" begin
     src = joinpath(DATA, "lo-scenarios.ods")
     xf = openods(src; mode = "rw")
     st = xf.styles
@@ -124,7 +124,7 @@ end
     set_row_formats!(ws, 3:3; style = "ro1")
     new = table_xml(openods(writeods(ftmp("same.ods"), xf)), "S07-row-heights")
     @test new == table_xml(openods(src), "S07-row-heights")
-    # rows made to cover more columns, so that column defaults reach them (F-035): an
+    # rows made to cover more columns, so that column defaults reach them: an
     # original row gains cells; new rows are written with them
     xf = openods(src; mode = "rw")
     s7 = xf["S07-row-heights"]
@@ -148,7 +148,7 @@ end
     X = fmt_bold(st)
     Y = add_cell_style!(st, with_text(CellStyle(), setprops(PropSet(), "fo:color" => "#ff0000")))
     set_column_formats!(ws, 3:3; default = X)
-    @test effective_style(ws, 5, 3) == 0                      # no row writes column C yet (F-035)
+    @test effective_style(ws, 5, 3) == 0                      # no row writes column C yet
     set_row_formats!(ws, 1:9; cover = 3)
     @test effective_style(ws, 5, 3) == X && effective_style(ws, 10, 3) == 0 && effective_style(ws, 5, 1) == 0
     restyle_cells!(_ -> Y, ws, 4:4, 1:OpenDocumentSpreadsheets.SheetCore.MAX_COLS)   # a whole row, as LibreOffice formats one
@@ -163,7 +163,7 @@ end
     @test effective_style(ws, 1, 1) == Z && effective_style(ws, 2, 3) == Z && effective_style(ws, 4, 2) == Y
     @test effective_style(ws, 6, 1) == 0 && effective_style(ws, 6, 3) == X
     @test ws["A1"] === Int64(1) && get_dimension(ws) == OpenDocumentSpreadsheets.CellRange("A1:C2")   # empty cells are not content
-    # a value written into a formatted empty cell keeps its style (D-038)
+    # a value written into a formatted empty cell keeps its style
     ws["D5"] = 2
     @test getcell(ws, "D5").style == style_name(st, Z)
     ws["E4"] = 3                                               # outside the block: row 4's own style
@@ -211,7 +211,7 @@ end
     src = joinpath(DATA, "lo-scenarios.ods")
     xf = openods(src; mode = "rw")
     ws = xf["S05-styled-empty"]
-    ws["D20"] = 5                                   # a styled empty cell: its style is kept (D-038)
+    ws["D20"] = 5                                   # a styled empty cell: its style is kept
     @test getcell(ws, "D20").style == "ce-fill"
     s3 = xf["S03c-col-style-allrows"]
     cd = _fmt_at(sheet_formats(s3).cols, 2).default
@@ -219,7 +219,7 @@ end
     s3["B7"] = 1                                    # under a column default, in a row that reaches it
     @test getcell(s3, "B7").style == style_name(xf.styles, cd)
     s3b = xf["S03b-col-style-cells"]
-    s3b["B7"] = 1                                   # past the table's rows: the column default doesn't reach (F-035)
+    s3b["B7"] = 1                                   # past the table's rows: the column default doesn't reach
     @test getcell(s3b, "B7").style == "Default"
     back = openods(writeods(ftmp("kept.ods"), xf))
     @test getcell(back["S05-styled-empty"], "D20").style == "ce-fill" && back["S05-styled-empty"]["D20"] === Int64(5)

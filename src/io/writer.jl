@@ -1,8 +1,8 @@
-# Writing the ODF package. See D-005 (mimetype entry), D-006 (ODF version) and F-016 (IO
-# requirements of zip_append_archive).
+# Writing the ODF package: the `mimetype` entry first and stored, the ODF version (1.4 unless
+# 1.3 is asked for), and the IO `zip_append_archive` needs.
 
 const WRITABLE_ODF_VERSIONS = ("1.3", "1.4")
-const DEFAULT_ODF_VERSION = "1.4"     # D-006
+const DEFAULT_ODF_VERSION = "1.4"     # 1.3 on request
 
 _check_version(v::AbstractString) = v in WRITABLE_ODF_VERSIONS ||
     throw(ArgumentError("cannot write ODF version $(repr(v)); choose one of $(join(WRITABLE_ODF_VERSIONS, ", "))"))
@@ -83,7 +83,7 @@ struct PackagePart
     mediatype::String
     compress::Bool
     # asked when the part's turn comes (after the parts before it are written): whether it is
-    # written and listed; nothing: always (an embedded object whose frame may be gone, phase 8)
+    # written and listed; nothing: always (an embedded object whose frame may be gone)
     keep::Union{Nothing,Function}
 end
 PackagePart(name::String, data, mediatype::String, compress::Bool) = PackagePart(name, data, mediatype, compress, nothing)
@@ -167,8 +167,8 @@ _le32(io, x) = write(io, htol(UInt32(x)))
 
 # A complete zip archive containing only the "mimetype" entry: first, stored (method 0),
 # no extra field, so the media type starts at byte 38 as ODF Part 2 §3.3 requires.
-# ZipArchives always adds an extra field (F-001), so this one entry is written by hand and
-# the remaining parts are appended with `zip_append_archive` (D-005). Must start at
+# ZipArchives always adds an extra field, so this one entry is written by hand and
+# the remaining parts are appended with `zip_append_archive`. Must start at
 # position 0 of the target.
 function _write_mimetype_zip(io::IO, mediatype::AbstractString)
     data = codeunits(mediatype)
@@ -217,7 +217,7 @@ end
 
 # The parts as a package would hold them, without zipping them: `(name, bytes, media type)` for each
 # part written, in order (each made when its turn comes and kept as `_append_parts!` decides), `bytes`
-# `nothing` for a directory the manifest lists. For a conversion to a flat file (D-117).
+# `nothing` for a directory the manifest lists. For a conversion to a flat file.
 function _materialize(parts)
     out = Tuple{String,Union{Nothing,Vector{UInt8}},String}[]
     for p in parts
@@ -240,7 +240,7 @@ Write a zipped ODF package to `dest`, which is a file path or an `IO`.
   set to `version` (`"1.4"` by default, `"1.3"` on request).
 - `check_version = false` allows any `version`: a patched file's manifest gives its
   `content.xml`'s version, whatever it is, since LibreOffice refuses a package whose two
-  versions differ (F-067, D-094).
+  versions differ.
 
 When writing to an `IO`, the package is built in memory and then copied, because the zip
 writer needs a readable, seekable target that starts empty. The memory cost is
@@ -261,7 +261,7 @@ end
 
 # Writes the file at `path` as `write(tmp)` writes a temporary file beside it, which then replaces
 # `path`: parts are made as they are written, so a failure part-way would otherwise leave `path`
-# truncated, and saving back to the file that was read would lose it (code review, Phase 1 item 3).
+# truncated, and saving back to the file that was read would lose it.
 # A link is followed, so the file it points to is replaced, not the link.
 function _write_replacing(write::Function, path::AbstractString)
     target = islink(path) ? realpath(path) : path

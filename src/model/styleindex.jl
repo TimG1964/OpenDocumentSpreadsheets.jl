@@ -1,11 +1,11 @@
-# The minimal style index of the read path (phase 1; phase 4's styles model replaces it).
+# The style index of the read path.
 #
-# It answers the two questions reading values needs (D-016, F-019):
+# It answers the two questions reading values needs:
 #   - does a cell's number format show decimals? (Int64 or Float64)
 #   - does a date cell's format show a time?      (Date or DateTime)
 # and gives each cell its effective style name, along the chain
-#   cell style-name → row default-cell-style-name → column default-cell-style-name → Default
-# (D-008, F-009). It also records which table styles hide their sheet (`table:display`).
+#   cell style-name → row default-cell-style-name → column default-cell-style-name → Default.
+# It also records which table styles hide their sheet (`table:display`).
 #
 # Styles come from styles.xml (`office:styles`, `office:automatic-styles`) and content.xml
 # (`office:automatic-styles`). A flat document holds all of them. A cell style's data style
@@ -121,14 +121,14 @@ struct StyleIndex
     names::Vector{String}             # id + 1 → name ("Default" for 0)
     info::Vector{DataStyleInfo}       # id + 1 → data style along the parent chain
     hidden_tables::Set{String}        # table styles with table:display="false"
-    added::Dict{Symbol,Int32}         # OpenDocumentSpreadsheets's own typed styles (D-024), by kind, once added
+    added::Dict{Symbol,Int32}         # OpenDocumentSpreadsheets's own typed styles, by kind, once added
     prefixes::Dict{Tuple{Int32,UInt8,Bool},String}   # the writer's cell prefixes (write/xmlout.jl)
     numbuf::Vector{UInt8}             # the writer's digit buffer (a document is written by one task at a time)
     xmls::Vector{String}              # the XML the styles were read from
-    sheet::Vector{Union{Nothing,StyleSheet}}   # [the full styles], once built (phase 4)
-    rich::Vector{String}              # the paragraphs of `F_RICH` cells (hyperlinks, D-072), by `bits`
+    sheet::Vector{Union{Nothing,StyleSheet}}   # [the full styles], once built
+    rich::Vector{String}              # the paragraphs of `F_RICH` cells (hyperlinks), by `bits`
     richinfo::Vector{Tuple{String,String}}   # and their link: (href, text), unescaped
-    linkflat::Vector{Bool}            # [whether a new document's relative hrefs are in a flat file's form] (F-065)
+    linkflat::Vector{Bool}            # [whether a new document's relative hrefs are in a flat file's form]
     texts::Vector{String}             # the text styles of rich text runs (`TR1`, `TR2`, …: their text properties), by number
     filetexts::Vector{Union{Nothing,Dict{String,Dict{String,String}}}}   # [the file's text styles], once read
 end
@@ -149,7 +149,7 @@ The id of the cell style `name`, or 0 (Default) for a name the document does not
 """
 @inline style_id(s::StyleIndex, name::AbstractString) = get(s.ids, name, Int32(0))
 
-# Whether a number with this data style is shown with decimals (D-016): then it reads as
+# Whether a number with this data style is shown with decimals: then it reads as
 # Float64. "Standard" (no data style) and formats with no decimal places read whole
 # numbers as Int64, as XLSX.jl does for "General".
 @inline shows_decimals(d::DataStyleInfo) =

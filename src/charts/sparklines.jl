@@ -1,5 +1,5 @@
-# Sparklines (phase 8 step 8, D-085, D-086): XLSX.jl's `addSparklines`, `getSparklines` and
-# `deleteSparklines` on LibreOffice's sparkline groups (F-084). The model and its patching are the main
+# Sparklines: XLSX.jl's `addSparklines`, `getSparklines` and
+# `deleteSparklines` on LibreOffice's sparkline groups. The model and its patching are the main
 # module's (`write/sparklines.jl`); this file reads and writes the groups' XML, with the colours of
 # charts. The functions are bound at the top level, as XLSX.jl's are.
 # The API follows XLSX.jl dev (src/sparklines.jl), MIT License, Copyright (c) 2018-2026 Felipe Noronha
@@ -45,7 +45,7 @@ function addSparklines(ws::Worksheet, location, data; kw...)
         k in _SPARK_KEYWORDS || throw(ODSError("Unknown keyword `$k`. Must be one of $(join(_SPARK_KEYWORDS, ", "))."))
     end
     haskey(kw, :dateRange) && kw[:dateRange] !== nothing &&
-        throw(ODSError("LibreOffice's sparklines keep no date range (F-084, D-086): its dates would be lost."))
+        throw(ODSError("LibreOffice's sparklines keep no date range: its dates would be lost."))
     cells = _spark_cells(ws, location)
     sheet, rows, cols = _spark_data(ws, data)
     sparks = _spark_pairs(cells, rows, cols, location, data)
@@ -93,12 +93,12 @@ end
 _spark_addr(sheet, r, c) = SheetCore.quoteit(sheet) * "." * _cellname(r, c)
 _spark_range(sheet, rows, cols) = _spark_addr(sheet, first(rows), first(cols)) * ":" * _spark_addr(sheet, last(rows), last(cols))
 
-# A group's element, as LibreOffice writes one (F-084): its options in LibreOffice's order, every colour.
+# A group's element, as LibreOffice writes one: its options in LibreOffice's order, every colour.
 function _spark_group(xf, cellsheet, datasheet, sparks; type::Symbol = :line, emptyCells::Symbol = :gap, lineWeight::Real = 0.75,
                       min::Union{Symbol,Real} = :individual, max::Union{Symbol,Real} = :individual, dateRange = nothing, kw...)
     haskey(_SPARK_TYPES, type) || throw(ODSError("Invalid sparkline `type` `:$type`. Must be one of :line, :column, :winloss."))
     haskey(_SPARK_EMPTY, emptyCells) || throw(ODSError("Invalid `emptyCells` `:$emptyCells`. Must be one of :gap, :zero, :span."))
-    (isfinite(lineWeight) && 0 < lineWeight <= 1584) || throw(ODSError("Invalid `lineWeight` $lineWeight. Must be a width in points, more than 0."))
+    (isfinite(lineWeight) && 0 < lineWeight) || throw(ODSError("Invalid `lineWeight` $lineWeight. Must be a width in points, more than 0."))
     io = IOBuffer()
     print(io, "<calcext:sparkline-group calcext:id=\"{00000000-0000-0000-0000-000000000000}\" calcext:type=\"", _SPARK_TYPES[type],
           "\" calcext:line-width=\"", _num_text(lineWeight), "pt\" calcext:display-empty-cells-as=\"", _SPARK_EMPTY[emptyCells], "\"")

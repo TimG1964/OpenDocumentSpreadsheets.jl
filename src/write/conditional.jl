@@ -1,14 +1,14 @@
-# Conditional formats (phase 7, D-081): the model, reading and clearing. XLSX.jl's
-# `getConditionalFormats` and `deleteConditionalFormats` on LibreOffice's rules (F-073):
+# Conditional formats: the model, reading and clearing. XLSX.jl's
+# `getConditionalFormats` and `deleteConditionalFormats` on LibreOffice's rules:
 #   - a sheet's rules are the `calcext:conditional-format`s of its table's `calcext:conditional-formats`
 #     (its last child), each a target and one or more entries: conditions, dates, colour scales, data
 #     bars and icon sets
 #   - the model is each format's XML, current: the file's are read on first use (the table's children
 #     walked, the rows skipped) and replayed through the operations logged so far with `rewrite_xml`,
 #     the patched save's own rewriting; later operations rewrite the list the same way
-#   - a patched save replaces the element of a sheet whose rules were edited, and nothing else (D-023);
+#   - a patched save replaces the element of a sheet whose rules were edited, and nothing else;
 #     a sheet whose file had rules and has none left keeps an empty element, or LibreOffice would
-#     rebuild them from the `style:map`s left in the cells' styles (F-075)
+#     rebuild them from the `style:map`s left in the cells' styles
 # The API follows XLSX.jl 0.13.4 (src/conditionalformats/read.jl, clear.jl), MIT License, Copyright
 # (c) 2018-2026 Felipe Noronha Tavares and other contributors: names, call forms and return shapes.
 
@@ -70,7 +70,7 @@ end
 _cf_edited(ws::Worksheet) = ws.cfs !== nothing && ws.cfs.edited
 
 # The sheet's element as it is to be written: its formats, an empty element when the file had rules
-# and none is left (F-075), or nothing.
+# and none is left, or nothing.
 function _cf_element(st::CfState)
     isempty(st.list) || return "<calcext:conditional-formats>" * join(st.list) * "</calcext:conditional-formats>"
     return isempty(st.span) ? "" : "<calcext:conditional-formats/>"
@@ -88,7 +88,7 @@ function _cf_splices(ws::Worksheet, src::AbstractString)
 end
 
 # The rules' references rewritten by a line or sheet operation (`_rewrite_model_refs!`), on every
-# sheet whose rules are loaded. Formats whose target is gone are dropped (F-043, F-076).
+# sheet whose rules are loaded. Formats whose target is gone are dropped.
 function _rewrite_cf_refs!(xf::ODSFile, op)
     for ws in _sheets(xf)
         st = ws.cfs
@@ -144,7 +144,7 @@ function _cf_type(kind::AbstractString, tag::AbstractString)
     kind == "icon-set" && return "iconSet"
     v = something(_tag_attr(tag, "calcext:value"), "")
     if startswith(v, "formula-is(")
-        # the import's form of blanks (F-074)
+        # the import's form of blanks
         occursin(r"^formula-is\(LEN\(TRIM\(\[[^\]]*\]\)\)=0\)$", v) && return "containsBlanks"
         occursin(r"^formula-is\(LEN\(TRIM\(\[[^\]]*\]\)\)>0\)$", v) && return "notContainsBlanks"
         return "expression"

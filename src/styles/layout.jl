@@ -1,25 +1,37 @@
-# Column widths, row heights and autofit (phase 4): `setColumnWidth`, `getColumnWidth`,
+# Column widths, row heights and autofit: `setColumnWidth`, `getColumnWidth`,
 # `setRowHeight`, `getRowHeight`, `autofitColumns`.
 #
 # The API follows XLSX.jl 0.13.4 (src/cellformats/widthheight.jl and autofit.jl), MIT
 # License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors. In ODF a
 # column's width is its column style's `style:column-width` (a length), a row's height its
 # row style's `style:row-height`. Widths are in XLSX.jl's character units unless `unit` says
-# otherwise, converted as LibreOffice converts the widths of XLSX.jl's files (D-034, F-033).
+# otherwise, converted as LibreOffice converts the widths of XLSX.jl's files.
 
 # A character, in cm: LibreOffice's width for one unit of an xlsx width when the default
-# font is 12 pt, as in XLSX.jl's template (experiment 014).
+# font is 12 pt, as in XLSX.jl's template.
 const CHAR_WIDTH_CM = 0.2152
 const EXCEL_COLUMN_WIDTH_PADDING = 0.7109375     # XLSX.jl adds it to a width it stores
 const EXCEL_ROW_HEIGHT_PADDING = 0.2109375       # and this to a height
 
 const _CM_PER = Dict(:cm => 1.0, :mm => 0.1, :in => 2.54, :pt => 2.54 / 72)
 
+# The widest column and tallest row LibreOffice keeps: 65535 twips. Past that a width or height
+# wraps round (116 cm becomes 0.4 cm), in its file import and its API alike.
+const MAX_LINE_CM = 115.596
+const MAX_ROW_HEIGHT_PT = floor(MAX_LINE_CM * 72 / 2.54; digits = 2)                       # 3276.73
+const MAX_WIDTH_CHARS = floor(MAX_LINE_CM / CHAR_WIDTH_CM - EXCEL_COLUMN_WIDTH_PADDING; digits = 2)   # 536.44
+
 function _width_cm(width::Real, unit::Symbol)
     width < 0 && throw(ODSError("Invalid width: $width. Must be >= 0."))
-    unit === :chars && return CHAR_WIDTH_CM * (width + EXCEL_COLUMN_WIDTH_PADDING)
-    haskey(_CM_PER, unit) || throw(ODSError("Invalid unit `$unit`: give :chars, :cm, :mm, :in or :pt."))
-    return width * _CM_PER[unit]
+    cm = if unit === :chars
+        CHAR_WIDTH_CM * (width + EXCEL_COLUMN_WIDTH_PADDING)
+    else
+        haskey(_CM_PER, unit) || throw(ODSError("Invalid unit `$unit`: give :chars, :cm, :mm, :in or :pt."))
+        width * _CM_PER[unit]
+    end
+    cm <= MAX_LINE_CM ||
+        throw(ODSError("Invalid width: $width$(unit === :chars ? " characters" : " " * string(unit)). LibreOffice's widest column is $MAX_LINE_CM cm ($MAX_WIDTH_CHARS characters)."))
+    return cm
 end
 
 _cm_from(w_cm::Float64, unit::Symbol) = unit === :chars ? round(w_cm / CHAR_WIDTH_CM; digits = 8) :
@@ -78,7 +90,8 @@ Set the width of the columns `ref` names (a cell, range, column range, defined n
 and columns as integers, ranges, vectors or `:`; only the columns are used).
 
 `width` is in characters by default, stored as LibreOffice stores a width given in characters by
-other spreadsheet programs: 0.2152 cm × (width + 0.7109375). With `unit = :cm`, `:mm`, `:in` or `:pt`, `width` is a length. A width may be 0.
+other spreadsheet programs: 0.2152 cm × (width + 0.7109375). With `unit = :cm`, `:mm`, `:in` or `:pt`, `width` is a length. A width may be 0, and at most 115.596 cm
+(536.44 characters), LibreOffice's widest column.
 
 ```julia
 setColumnWidth(sh, "A:B"; width = 15)              # 15 characters wide
@@ -120,11 +133,13 @@ end
 
 Set the height, in points, of the rows `ref` names (only the rows are used). LibreOffice
 then keeps the height rather than fitting it to the text (`use-optimal-row-height="false"`).
-A height may be 0.
+A height may be 0, and at most 3276.73 points (115.596 cm), LibreOffice's tallest row.
 """
 function setRowHeight(x::Union{Worksheet,ODSFile}, ref...; height::Union{Nothing,Real} = nothing)
     height === nothing && return 0
     height < 0 && throw(ODSError("Invalid value specified for height: $height. Height must be >= 0."))
+    height <= MAX_ROW_HEIGHT_PT ||
+        throw(ODSError("Invalid value specified for height: $height. LibreOffice's tallest row is $MAX_ROW_HEIGHT_PT points ($MAX_LINE_CM cm)."))
     h = replace(_length_text(Float64(height)), "cm" => "pt")     # in points, as given (exact)
     for (ws, ranges) in _target_lines(x, ref, false)
         _require_writable(ws, "set row heights")
@@ -157,7 +172,7 @@ end
 # Autofit
 #
 
-# LibreOffice's fonts measured as their metric twins, whose widths SheetCore has (Q-010).
+# LibreOffice's fonts measured as their metric twins, whose widths SheetCore has.
 const _METRIC_TWINS = ("liberation sans" => "Arial", "liberation serif" => "Times New Roman",
                        "liberation mono" => "Courier New", "carlito" => "Calibri", "caladea" => "Cambria")
 
@@ -176,11 +191,11 @@ function _style_font(st::StyleIndex, id::Int32)
     return (d["name"]["val"], parse(Float64, d["sz"]["val"]), haskey(d, "b"))
 end
 
-# LibreOffice's optimal width: the text's width plus this, in points (F-034).
+# LibreOffice's optimal width: the text's width plus this, in points.
 const LO_AUTOFIT_PADDING_PT = 7.9
 
 """
-    autofitColumns(sheet, [cols=:]; min_width=0, max_width=255) -> Dict{Int,Float64}
+    autofitColumns(sheet, [cols=:]; min_width=0, max_width=536.44) -> Dict{Int,Float64}
 
 Set the width of columns to fit the text their cells show ([`getText`](@ref OpenDocumentSpreadsheets.getText)),
 as LibreOffice's optimal column width does: the widest text, in each cell's font, size and
@@ -188,17 +203,17 @@ boldness, plus 7.9 pt. `cols` is `:` (every column with something in it), a colu
 number, a range or vector of numbers, or letters such as `"B"`, `"B:D"` or `"A,C:E"`.
 
 Widths are in characters, as [`setColumnWidth`](@ref) takes them, kept between `min_width`
-and `max_width`. A column whose cells show nothing keeps its width; cells in merged ranges
+and `max_width` (at most 536.44, LibreOffice's widest column). A column whose cells show nothing keeps its width; cells in merged ranges
 are left out. Returns the width set for each column, by column number.
 
 The widths are approximate: characters are measured with built-in width tables for Calibri,
 Aptos, Arial, Times New Roman and Courier New. LibreOffice's Liberation fonts use the tables of the
 fonts they match in size (Arial, Times New Roman, Courier New), and other fonts Calibri's.
 """
-function autofitColumns(ws::Worksheet, cols = :; min_width::Real = 0, max_width::Real = 255)
+function autofitColumns(ws::Worksheet, cols = :; min_width::Real = 0, max_width::Real = MAX_WIDTH_CHARS)
     _require_writable(ws, "autofit columns")
-    0 <= min_width <= max_width <= 255 ||
-        throw(ODSError("Widths must have 0 ≤ `min_width` ≤ `max_width` ≤ 255, got $min_width and $max_width."))
+    0 <= min_width <= max_width <= MAX_WIDTH_CHARS ||
+        throw(ODSError("Widths must have 0 ≤ `min_width` ≤ `max_width` ≤ $MAX_WIDTH_CHARS (LibreOffice's widest column), got $min_width and $max_width."))
     wanted = SheetCore._autofit_columns(cols)
     st = get_odsfile(ws).styles
     s = _cached_store(ws)

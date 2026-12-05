@@ -1,4 +1,4 @@
-# Tables (phase 6 step 7, D-077): XLSX.jl's Excel-table API on LibreOffice's database ranges (F-062, F-070):
+# Tables: XLSX.jl's Excel-table API on LibreOffice's database ranges:
 #   - a table is a `table:database-range` of the workbook's `table:database-ranges` (after the tables and
 #     the names): its name, its cells (`table:target-range-address`), whether its first row holds the
 #     column labels (`table:contains-header`, true by default) and its last row the totals
@@ -6,12 +6,12 @@
 #   - LibreOffice has no table styles, no ids and no per-column totals settings: a totals cell's setting is
 #     read from its formula (`SUBTOTAL(109;…)` over the column's data rows is `:sum`), and functions are
 #     written as LibreOffice saves a structured reference, an absolute range (`[$Sheet.$G$2:.$G$5]`)
-#   - names are LibreOffice's: those of a defined name (F-050), unique ignoring case, apart from the
-#     defined names; ranges may overlap, and a range may be its header alone (F-070)
+#   - names are LibreOffice's: those of a defined name, unique ignoring case, apart from the
+#     defined names; ranges may overlap, and a range may be its header alone
 #   - sheets' anonymous ranges (`__Anonymous_Sheet_DB__N`: autofilters and sorts) are not tables
 # Ranges added or changed are `ODSFile.dbedits.model` (`DBRange`), moved by line and sheet operations as
 # they are made; the file's, and those sheet copies added (`ODSFile.extras`), are read and replayed as
-# the save writes them, and are replaced by a model range when changed (D-069).
+# the save writes them, and are replaced by a model range when changed.
 # The API follows XLSX.jl 0.13.4 (src/exceltables.jl, src/types.jl `Table`, `TableStyleInfo`;
 # src/writetable.jl `as_table`, `totals`, `freeze_header`; src/read.jl `table_name`), MIT License,
 # Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors: names, keywords, checks and
@@ -137,7 +137,7 @@ function _db_address(a::AbstractString)
 end
 
 function _db_push!(out::Vector{_DBNow}, x::String, byname, kind::Symbol, k::Int, order::Float64)
-    isempty(x) && return                                   # its target is gone (F-043)
+    isempty(x) && return                                   # its target is gone
     e = something(findfirst('>', x), ncodeunits(x))
     tag = SubString(x, 1, e)
     a = _tag_attr(tag, "table:target-range-address")
@@ -177,7 +177,7 @@ end
 
 _db_edited(xf::ODSFile) = (d = xf.dbedits; !isempty(d.model) || !isempty(d.removed) || !isempty(d.removedx))
 
-# A range now as one of the model, to change: the file's or a copy's is replaced by one (D-077).
+# A range now as one of the model, to change: the file's or a copy's is replaced by one.
 function _db_model!(xf::ODSFile, d::_DBNow)
     e = xf.dbedits
     d.kind === :model && return e.model[d.k]
@@ -218,7 +218,7 @@ _db_model_xml(xf::ODSFile) = join(_db_xml(m) for m in xf.dbedits.model if _db_al
 # Whether a range written holds `calcext:contains-footer`, so the root must declare the prefix.
 _has_footers(xf::ODSFile) = any(m -> m.footer && _db_alive(xf, m), xf.dbedits.model)
 
-# A line or sheet operation on the ranges of the model, as the save replays it on the file's (F-043):
+# A line or sheet operation on the ranges of the model, as the save replays it on the file's:
 # a range whose cells are all deleted goes.
 function _rewrite_db_refs!(xf::ODSFile, op)
     e = xf.dbedits
@@ -239,7 +239,7 @@ function _rewrite_db_refs!(xf::ODSFile, op)
     return
 end
 
-# The ranges of the model on `ws`, copied for its copy `new`, named as LibreOffice names copies (F-047).
+# The ranges of the model on `ws`, copied for its copy `new`, named as LibreOffice names copies.
 function _copy_model_dbranges!(xf::ODSFile, ws::Worksheet, new::Worksheet)
     src = [m for m in xf.dbedits.model if m.sheet === ws]
     isempty(src) && return
@@ -364,7 +364,7 @@ _first_data_row(t::Table) = row_number(t.ref.start) + (t.has_header_row ? 1 : 0)
 _last_data_row(t::Table) = row_number(t.ref.stop) - (t.has_totals_row ? 1 : 0)
 _col0(t::Table) = column_number(t.ref.start)
 
-# A table's name, checked as LibreOffice checks a database range's (F-050, F-070); "" gives the first
+# A table's name, checked as LibreOffice checks a database range's; "" gives the first
 # free `TableN`.
 _new_table_name(xf::ODSFile, name::AbstractString) = _table_name(Set{String}(uppercase(d.name) for d in _db_now(xf)), name)
 
@@ -390,7 +390,7 @@ end
 
 function _check_table_style(style)
     (style === nothing || style == "None") && return
-    throw(ODSError("LibreOffice has no table styles (F-062): leave out `style` (or give `\"None\"`). Got `$style`."))
+    throw(ODSError("LibreOffice has no table styles: leave out `style` (or give `\"None\"`). Got `$style`."))
 end
 
 function _table_range(ref)
@@ -471,7 +471,7 @@ end
 #
 
 _col_letters(c::Int) = SheetCore.encode_column_number(c)
-# A column's data rows as an absolute reference, as LibreOffice saves a structured one (F-070).
+# A column's data rows as an absolute reference, as LibreOffice saves a structured one.
 function _data_ref(t::Table, c::Int; a::Int = _first_data_row(t), b::Int = _last_data_row(t))
     q = "\$" * SheetCore.quoteit(t.sheet.name) * "."
     x = "\$" * _col_letters(c) * "\$"
@@ -499,7 +499,7 @@ function _totals_setting(t::Table, c::Int)
 end
 
 # Structured references to table `t` in a formula (`Sales[Revenue]`, `Sales[[#All],[Revenue]]`,
-# `Sales[#Data]`, …) as the absolute ranges LibreOffice saves them as (F-070).
+# `Sales[#Data]`, …) as the absolute ranges LibreOffice saves them as.
 function _structured_refs(f::AbstractString, t::Table)
     out = IOBuffer()
     s = String(f)

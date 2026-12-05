@@ -1,6 +1,6 @@
 # Rows: `SheetRow`, `eachrow` over the cache, and the streaming `SheetRowStreamIterator`
 # (enable_cache=false). Both give every row that has at least one cell with a value or a
-# formula, expanding repeated rows (`number-rows-repeated`) into one row each (D-020).
+# formula, expanding repeated rows (`number-rows-repeated`) into one row each.
 # Rows without content, such as LibreOffice's padding rows and the 1048576-row tails of
 # whole-column styles, are not given: this is the ODS counterpart of XLSX.jl giving only
 # the rows present in the file.
@@ -19,7 +19,7 @@ struct SheetRow
     sheet::Worksheet
     row::Int
     data::RowData
-    pool::TextPool               # the text of its cells (experiment 045)
+    pool::TextPool               # the text of its cells
 end
 
 SheetCore.row_number(r::SheetRow) = r.row
@@ -117,7 +117,7 @@ function Base.iterate(it::SheetRowStreamIterator, st::Tuple{SheetReader,RowData,
         return SheetRow(it.sheet, Int(rd.row) + k + 1, rd, reader.pool), (reader, rd, k + 1)
     end
     # Streaming keeps nothing: past `_STREAM_POOL_MAX` texts the reader starts a new pool, and
-    # the rows already given keep the old one only as long as they are held (experiment 045).
+    # the rows already given keep the old one only as long as they are held.
     length(reader.pool) > _STREAM_POOL_MAX && (reader.pool = TextPool(); reader.ninterned = 0)
     nrd = next_row!(reader)
     nrd === nothing && return nothing

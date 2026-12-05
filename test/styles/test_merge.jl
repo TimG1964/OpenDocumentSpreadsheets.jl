@@ -1,10 +1,10 @@
-# Merged cells (phase 4, step 6).
+# Merged cells.
 #
 # "mergeCells, and a round trip" and "whole-row, whole-column and whole-sheet merges" are
 # ported from XLSX.jl 0.13.4 (test/test_files/sheets/merge.jl), MIT License, Copyright (c)
 # 2018-2026 Felipe Noronha Tavares and other contributors. Adapted: the template file is
 # replaced by a new sheet with the same values; the getters work on read-only files; a
-# range past the used area can be merged (D-033, D-041).
+# range past the used area can be merged.
 
 using OpenDocumentSpreadsheets: ODSError, CellRange, getFont, getFill, getMergedCells, isMergedCell, getMergedBaseCell, mergeCells, deleteMergedCells
 
@@ -45,7 +45,7 @@ end
     @test_throws ODSError mergeCells(s, 1, :)                              # overlapping
     @test_throws ODSError mergeCells(s, 10, :)
     @test_throws ODSError mergeCells(s, "Sheet2!L1:M2")                    # another sheet
-    @test mergeCells(s, "M1:P15") == 0                                     # past the used area: merged (D-041)
+    @test mergeCells(s, "M1:P15") == 0                                     # past the used area: merged
     p = writeods(mtmp("merge.ods"), f)
     openods(p; mode = "rw") do r
         rs = r["Sheet1"]
@@ -140,7 +140,7 @@ end
 
 @testset "identical rows each with a merge stay apart" begin
     # A block styled whole, the same merge on three rows, then a format over all three: the rows were
-    # stored as one repeated row, and a repeated row's merge is its first row's only (F-092).
+    # stored as one repeated row, and a repeated row's merge is its first row's only.
     for ext in ("ods", "fods")
         f = newods("F"); s = f["F"]
         setFill(s, "A1:K20"; pattern = "solid", fgColor = "D9D9D9")

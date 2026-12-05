@@ -1,4 +1,4 @@
-# The text of a sheet's cells, each distinct string held once (experiment 045).
+# The text of a sheet's cells, each distinct string held once.
 #
 # A `CellData` holds its text (a string's, an error's, a currency code) and its formula as
 # indices into its sheet's `TextPool`, so that the cell is a plain bits value: a run of cells

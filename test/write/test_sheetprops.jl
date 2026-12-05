@@ -1,5 +1,5 @@
-# Hidden rows and columns, sheet visibility and tab colours (phase 5 step 6; D-059, F-051), against
-# LibreOffice's own files (experiment 023 part A, test/data/visibility/), in the model, in saved files
+# Hidden rows and columns, sheet visibility and tab colours, against
+# LibreOffice's own files (test/data/visibility/), in the model, in saved files
 # and through LibreOffice. XLSX.jl's hide-group.jl and settings.jl visibility cases are ported where
 # they apply. Uses SHIFT from formula/test_refs.jl.
 
@@ -8,7 +8,7 @@ using OpenDocumentSpreadsheets: isRowHidden, isColumnHidden, getSheetVisibility,
 
 const VIS = joinpath(DATA, "visibility")
 
-@testset "LibreOffice's hidden lines, sheets and tab colours, read (experiment 023)" begin
+@testset "LibreOffice's hidden lines, sheets and tab colours, read" begin
     xf = readods(joinpath(VIS, "lo-vis.fods"))
     s1 = xf["S1"]
     @test [isRowHidden(s1, r) for r in 1:6] == [false, false, true, true, false, false]
@@ -66,7 +66,7 @@ end
     addsheet!(xf, "B"); addsheet!(xf, "C")
     setSheetVisibility(xf["B"], :hidden)
     @test getSheetVisibility(xf["B"]) === :hidden && !OpenDocumentSpreadsheets.isvisible(xf["B"])
-    setSheetVisibility(xf["C"], :veryHidden)                       # ODF has none: hidden (F-051)
+    setSheetVisibility(xf["C"], :veryHidden)                       # ODF has none: hidden
     @test getSheetVisibility(xf["C"]) === :hidden
     @test_throws ODSError setSheetVisibility(xf["A"], :hidden)     # the last visible sheet
     @test_throws ODSError setSheetVisibility(xf["A"], :bogus)
@@ -77,7 +77,7 @@ end
     @test getTabColor(xf["A"]) == "FFFF0000" && getTabColor(xf["B"]) == "FFFF0000" && getTabColor(xf["C"]) == "FFFFA500"
     @test_throws ODSError setTabColor(xf["A"], :accent2)          # theme colours: Excel's
     @test deleteTabColor(xf["B"]) && !deleteTabColor(xf["B"]) && getTabColor(xf["B"]) === nothing
-    for ext in ("ods", "fods")                                       # (a new flat file wrote no table styles until step 8)
+    for ext in ("ods", "fods")                                       # (a new flat file once wrote no table styles)
         r = readods(writeods(joinpath(mktempdir(), "v.$ext"), xf))
         @test [getSheetVisibility(r[i]) for i in 1:3] == [:hidden, :hidden, :visible]
         @test [getTabColor(r[i]) for i in 1:3] == ["FFFF0000", nothing, "FFFFA500"]
@@ -90,7 +90,7 @@ end
     @test length(collect(eachmatch(r"style:family=\"table\"", OpenDocumentSpreadsheets._table_styles_xml(xf)))) == 1
 end
 
-@testset "a patched save changes only the sheet edited (D-023)" begin
+@testset "a patched save changes only the sheet edited" begin
     src = joinpath(VIS, "lo-vis.fods")
     orig = read(src, String)
     dir = mktempdir()
@@ -145,7 +145,7 @@ end
     setTabColor(n["B"], "FF00FF"); setSheetVisibility(n["B"], :hidden)
     cc = copysheet!(n["B"])
     @test getTabColor(cc) == "FFFF00FF" && getSheetVisibility(cc) === :hidden
-    # the active sheet, hidden, moves to the visible sheet before it, else after it (F-051)
+    # the active sheet, hidden, moves to the visible sheet before it, else after it
     xf = openods(src; mode = "rw")                                # S2, S5 and S6 hidden
     st(a) = "<config:config-item config:name=\"ActiveTable\" config:type=\"string\">$a</config:config-item>"
     @test !OpenDocumentSpreadsheets._settings_edited(xf)

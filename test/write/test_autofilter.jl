@@ -1,7 +1,7 @@
-# AutoFilters (phase 6 step 8, D-078): XLSX.jl's API on LibreOffice's anonymous sheet database range,
-# with criteria stored and applied as LibreOffice stores and applies them (F-063, F-071). Fixtures:
-# experiment 036 (test/data/filters: the data as LibreOffice saved it, and the rows LibreOffice's Refresh
-# Range hides for each case) and experiment 033 (test/data/dbranges).
+# AutoFilters: XLSX.jl's API on LibreOffice's anonymous sheet database range,
+# with criteria stored and applied as LibreOffice stores and applies them. Fixtures:
+# test/data/filters (the data as LibreOffice saved it, and the rows LibreOffice's Refresh Range
+# hides for each case) and test/data/dbranges.
 using Dates
 const O_F = OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: ODSError, setAutoFilter, getAutoFilter, deleteAutoFilter, isRowHidden, setRowHidden
@@ -11,7 +11,7 @@ _fx(s) = (i = findfirst("<table:database-ranges", s); i === nothing ? "" : s[fir
 _hidden(ws, rows) = [r for r in rows if isRowHidden(ws, r)]
 _fpath(xf, ext = "fods") = writeods(joinpath(mktempdir(), "f." * ext), xf)
 
-# The cases of experiment 036 part C (oracle.jl), on the data A1:E19.
+# The fixture's cases, on the data A1:E19.
 const _DS = string('$')
 const _AF_CASES = [
     "v_apple"      => (["Name" => "apple"], (;)),
@@ -167,7 +167,7 @@ end
     @test occursin("table:visibility=\"filter\"", s) && occursin("table:visibility=\"collapse\"", s)
     r = openods(p)                                                       # read-only
     @test getAutoFilter(r["S"]) == O_F.CellRange("A1:B7") && _hidden(r["S"], 1:7) == [2, 4, 6, 7]
-    # removing it shows every row, as LibreOffice does, and keeps the anonymous range (F-071)
+    # removing it shows every row, as LibreOffice does, and keeps the anonymous range
     @test deleteAutoFilter(ws)
     @test getAutoFilter(ws) === nothing && isempty(_hidden(ws, 1:7))
     @test _fx(read(_fpath(xf), String)) == "<table:database-ranges><table:database-range table:name=\"__Anonymous_Sheet_DB__0\" table:target-range-address=\"S.A1:S.B7\"/></table:database-ranges>"

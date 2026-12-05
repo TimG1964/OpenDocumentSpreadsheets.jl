@@ -66,7 +66,7 @@ export
     getAxisMultiLevelLabels, getAxisCrossBetween,
     # predicates
     hasFill, hasLine,
-    # formatting setters (step 6)
+    # formatting setters
     setChartTitleText, setChartTitleTextProp, setChartSpaceTextProp, setLegendTextProp, setLegendEntryDeleted,
     setLegendPos, setLegendOverlay, setPlotAreaLine,
     setSeriesFill, setSeriesLine, setSeriesLineColor, setSeriesLineWidth, setSeriesLineDash, setSeriesLineCap,
@@ -76,19 +76,19 @@ export
     setAxisMajorTickMark, setAxisMinorTickMark, setAxisGridlines, setAxisTextProp, setAxisLine, setAxisMajorUnit,
     setAxisMinorUnit, setMarker, setMarkerSymbol, setMarkerSize,
     setLabelText, setLabelTextProp, setLabelDeleted, setLabelFlag,
-    # LibreOffice's own (D-076); a chart's kind read back (D-095)
+    # LibreOffice's own; a chart's kind read back
     getChartKind, addSeriesTrendline, deleteSeriesTrendlines, setSeriesErrorBars, deleteSeriesErrorBars, setAxisLabelArrangement, setSeriesExplosion,
     setAxisLogBase, getSeriesExplosion, getAxisLabelArrangement, getLabelDeleted,
     # types users construct
     SchemeColor,
-    # chartex charts and chart sheets (step 7)
+    # chartex charts and chart sheets
     addChartEx, getChartSeriesCount, getSeriesLayout, getSeriesName, getSeriesNameRange, getChartDataBlocks, getSeriesData,
     getSeriesHidden, getSeriesAxisIds, getChartAxisIds, getLabelPosition, getSeriesBinning,
     setSeriesName,
     setSeriesBinning
 
-# The functions for what LibreOffice can't store (D-084, D-086: they throw, or give `nothing`) are public,
-# not exported (API consistency R8): code written for XLSX.jl that calls them gets their clear error.
+# The functions for what LibreOffice can't store (they throw, or give `nothing`) are public,
+# not exported: code written for XLSX.jl that calls them gets their clear error.
 @static if VERSION >= v"1.11"
     eval(Meta.parse("public setMarkerFill, setMarkerLineColor, setMarkerLineWidth, setSeriesLineCompound, setSeriesLineJoin, setSeriesLineMiterLimit, setSeriesSubtotals, setSeriesQuartileMethod, setSeriesParentLabelLayout, setSeriesAggregation, setSeriesLayoutFlag, getAxisTitleRef, getAxisTitleRange, getAutoTitleDeleted, getChartTitleRef, getChartTitleRange, getGroupDropLines, getGroupHiLowLines, getGroupSeriesLines, getSeriesSubtotals, getSeriesAggregation, getSeriesQuartileMethod, getSeriesParentLabelLayout, getSeriesLayoutFlag, " *
                     "AbstractChart, Chart, ChartEx, ChartRef, ChartRange, ChartRanges, ChartSeries, ChartGroup, " *

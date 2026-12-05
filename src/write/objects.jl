@@ -1,8 +1,8 @@
 # Embedded objects (charts) in a zipped package: their names, copies and the objects whose frames
-# are gone (phase 8 step 2, D-085). A chart is a directory (`Object 1/`, or any name: F-079) that the
+# are gone. A chart is a directory (`Object 1/`, or any name) that the
 # manifest lists with an OpenDocument media type, framed in a sheet by `<draw:object xlink:href=
 # "./Object 1">`. A patched save keeps every object a frame still embeds, and only those: LibreOffice
-# removes an object with its frame, its sheet or its cells (F-083).
+# removes an object with its frame, its sheet or its cells.
 
 # The names of the objects a zipped file holds: the directories its manifest lists with an
 # OpenDocument media type (`application/vnd.oasis.opendocument.chart`).
@@ -77,11 +77,11 @@ Base.iswritable(::_HrefScan) = true
 Base.isreadable(::_HrefScan) = false
 
 #
-# Charts added or edited (phase 8 step 5): their objects' text, frames and parts
+# Charts added or edited: their objects' text, frames and parts
 #
 
 # A chart object's content.xml now: as added or edited, with the structural operations made since
-# replayed (a chart's references don't follow sheet copies: `_rewritten` leaves them out, F-083).
+# replayed (a chart's references don't follow sheet copies: `_rewritten` leaves them out).
 function _chart_text_now(xf, name::AbstractString)
     o = xf.chartobjs[name]
     return o.nops >= length(xf.ops) ? o.text : _rewritten(o.text, xf.ops[o.nops+1:end])
@@ -99,7 +99,7 @@ function _taken_objects(xf)
     end
     foreach(p -> push!(taken, p.second), xf.objcopies)
     union!(taken, keys(xf.chartobjs))
-    # a flat file's charts are named `Object 1`… in order (phase 8): new ones come after them
+    # a flat file's charts are named `Object 1`… in order: new ones come after them
     if xf.container !== nothing && xf.container.zip === nothing
         for k in 1:count("<draw:object", xf.content)
             push!(taken, "Object $k")
@@ -135,7 +135,7 @@ function _inline_object(text::AbstractString, styles::AbstractString = "")
 end
 
 # A chart's frame (an `ImageData` with an object): anchored in its first cell and resizing with its cells
-# up to the last, as LibreOffice's import places XLSX.jl's (F-079); its object referred to (zipped) or
+# up to the last, as LibreOffice's import places XLSX.jl's; its object referred to (zipped) or
 # inline (flat).
 function _chart_frame_xml(io::IO, ws, img)
     xf = get_odsfile(ws)
@@ -153,8 +153,8 @@ function _chart_frame_xml(io::IO, ws, img)
     print(io, "</draw:frame>")
 end
 
-# A sheet's charts anchored to the page (a chart sheet's, phase 8 step 7): in `table:shapes`, at the
-# page's corner, as LibreOffice's import writes a chart sheet's chart (F-081).
+# A sheet's charts anchored to the page (a chart sheet's): in `table:shapes`, at the
+# page's corner, as LibreOffice's import writes a chart sheet's chart.
 function _page_charts_xml(io::IO, ws)
     pc = ws.pagecharts
     (pc === nothing || isempty(pc)) && return
@@ -210,7 +210,7 @@ function _rewrite_chart_refs!(xf, op)
 end
 
 # A copy of a sheet made here: its charts' frames get new objects, with the source's text (a copy's
-# chart keeps pointing at the source, F-083).
+# chart keeps pointing at the source).
 function _copy_chart_frames!(xf, ws)
     imgs = ImageData[]
     ws.frames === nothing || for fe in values(ws.frames); append!(imgs, fe.added); end
@@ -227,7 +227,7 @@ end
 # Whether a file's chart was deleted (its frame removed from its cell: `FrameEdit.objremoved`).
 _charts_removed(xf) = any(ws -> ws.frames !== nothing && any(fe -> !isempty(fe.objremoved), values(ws.frames)), _sheets(xf))
 
-# A flat file's patched document (phase 8 step 9): its own charts changed or deleted are put in place.
+# A flat file's patched document: its own charts changed or deleted are put in place.
 # The document is written as before, its inline objects as the operations leave them; each changed
 # chart's object, as it was when first changed and then replayed through the later operations, is found
 # there and replaced by the chart (every copy of it: a sheet copied since carries it), or its frame

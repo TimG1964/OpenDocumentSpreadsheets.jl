@@ -1,4 +1,4 @@
-# `addChartEx` and chart sheets (phase 8 step 7, D-085, D-086): LibreOffice's histogram, the six kinds it
+# `addChartEx` and chart sheets: LibreOffice's histogram, the six kinds it
 # lacks as errors, chart sheets as ordinary sheets holding a page-anchored chart, and LibreOffice reading
 # them. Uses `_ch`, `OC`, `chart_frames` and `_chart_data_sheet` from the files before.
 
@@ -39,7 +39,7 @@
     @test length(getCharts(xf)) == 1                           # the refused calls added nothing
 end
 
-@testset "addChart(…, :histogram) and addSeries (D-092)" begin
+@testset "addChart(…, :histogram) and addSeries" begin
     E = OpenDocumentSpreadsheets.ODSError
     # the same object as addChartEx's, on a sheet and on a chart sheet
     xf1, ws1 = _chart_data_sheet(); xf2, ws2 = _chart_data_sheet()

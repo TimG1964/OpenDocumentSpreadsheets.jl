@@ -1,9 +1,9 @@
-# Sparklines (phase 8 step 8, D-085, D-086): the model, kept as conditional formats are (D-081). A
+# Sparklines: the model, kept as conditional formats are. A
 # sheet's groups are the `calcext:sparkline-group`s of its table's `calcext:sparkline-groups`, which
-# LibreOffice writes last (F-084). The file's are read on first use and replayed through the operations
-# logged so far; later operations rewrite them the same way (Q-029 option 2: a sparkline goes with its
+# LibreOffice writes last. The file's are read on first use and replayed through the operations
+# logged so far; later operations rewrite them the same way (a sparkline goes with its
 # cell, its data moves as a chart's does; `_new_attr_values`). A patched save replaces the element of a
-# sheet whose sparklines were edited, and nothing else (D-023). The API is `Charts`' (`sparklines.jl`).
+# sheet whose sparklines were edited, and nothing else. The API is `Charts`' (`sparklines.jl`).
 
 const _SPARK_GROUP_RX = r"<calcext:sparkline-group\b.*?</calcext:sparkline-group>"s
 const _SPARK_TAGS = ("calcext:sparkline-groups", "loext:sparkline-groups")
@@ -84,7 +84,7 @@ function _rewrite_spark_refs!(xf::ODSFile, op)
 end
 
 # A copy's sparklines (`copysheet!` of a sheet made here): the source's, rewritten by the copy (their
-# cells on the copy, their data where it was, as LibreOffice's copies keep it, F-084).
+# cells on the copy, their data where it was, as LibreOffice's copies keep it).
 function _copy_sparks!(new::Worksheet, ws::Worksheet, op)
     (ws.sparks === nothing || isempty(ws.sparks.list)) && return
     new.sparks = SparkState(_spark_split(_cf_rewritten(join(ws.sparks.list), RefOp[op], ws.name; withcopy = true)), true, 0:-1, 0)

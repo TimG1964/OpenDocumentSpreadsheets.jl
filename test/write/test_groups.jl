@@ -1,5 +1,5 @@
-# Grouping rows and columns (phase 5 step 7; D-060, F-052), against LibreOffice's own groups
-# (experiment 023 part B, test/data/visibility/lo-groups*), in the model, in saved files and through
+# Grouping rows and columns, against LibreOffice's own groups
+# (test/data/visibility/lo-groups*), in the model, in saved files and through
 # LibreOffice. XLSX.jl's hide-group.jl grouping cases are ported where they apply. Uses SHIFT from
 # formula/test_refs.jl.
 
@@ -69,7 +69,7 @@ model_structure(ws) = (f = sheet_formats(ws); sortgroups(
      ["cols $(g.first):$(g.last) depth $(g.depth)" * (g.display ? "" : " table:display=\"false\"") for g in f.colgroups]]))
 
 # Experiment 023 part B's calls on sheets G, H and I, through the API. LibreOffice's refusals (a
-# group crossing another, an eighth level) are errors in OpenDocumentSpreadsheets (D-060).
+# group crossing another, an eighth level) are errors in OpenDocumentSpreadsheets.
 function apply_lo_groups!(xf, sheet)
     s = xf[sheet]
     if sheet == "G"
@@ -120,7 +120,7 @@ function lo_groups_file()
     return xf
 end
 
-@testset "LibreOffice's groups, read (experiment 023 part B)" begin
+@testset "LibreOffice's groups, read" begin
     xf = readods(joinpath(VIS, "lo-groups.fods"))
     for s in ("G", "H", "I")
         want, _ = fixture_structure("lo-groups-$s.txt")
@@ -136,7 +136,7 @@ end
     @test_throws ODSError getRowOutlineLevel(g, "3:4")
 end
 
-@testset "grouping as LibreOffice groups (experiment 023 part B)" begin
+@testset "grouping as LibreOffice groups" begin
     xf = openods(writeods(joinpath(mktempdir(), "base.ods"), lo_groups_file()); mode = "rw")
     fresh = lo_groups_file()
     dir = mktempdir()
@@ -183,7 +183,7 @@ end
     @test [getRowOutlineLevel(r, i) for i in 1:10] == [0, 1, 1, 1, 0, 0, 0, 1, 1, 0] && r["F20"] == 1
 end
 
-@testset "a patched save changes only the sheet regrouped (D-023)" begin
+@testset "a patched save changes only the sheet regrouped" begin
     src = joinpath(VIS, "lo-groups.fods")
     orig = read(src, String)
     table(s, name) = match(Regex("<table:table table:name=\"" * name * "\".*?</table:table>", "s"), s).match
@@ -201,7 +201,7 @@ end
     r = readods(IOBuffer(out))
     o = readods(src)
     @test r["G"][:] == o["G"][:] && r["H"][:] == o["H"][:]
-    # print-title rows (at the top of experiment 021's Data) can be grouped around, not across
+    # print-title rows (at the top of the shift fixture's Data) can be grouped around, not across
     src2 = joinpath(SHIFT, "lo-shift-before.fods")
     t = table(read(src2, String), "Data")
     @test !occursin(r"<table:table-row\b.*<table:table-header-rows>"s, t)     # the titles come first
