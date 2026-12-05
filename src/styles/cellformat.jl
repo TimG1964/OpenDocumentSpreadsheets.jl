@@ -168,7 +168,7 @@ function _font_transform(st::StyleIndex, caller::Symbol; bold::Union{Nothing,Boo
                          vertAlign::Union{Nothing,AbstractString} = nothing, kw...)
     _check_keywords(caller, kw)
     _check_choice("value for under", under, ("none", "single", "double"))
-    size === nothing || 1 <= size <= 409 || throw(ODSError("Invalid size value: $size. Must be between 1 and 409."))
+    size === nothing || 1 <= size <= 10000 || throw(ODSError("Invalid size value: $size. Must be between 1 and 10000."))   # LibreOffice's range (F-102)
     _check_choice("vertAlign", vertAlign, ("superscript", "subscript", "baseline"))
     vertAlign in ("superscript", "subscript") &&
         throw(ODSError("`vertAlign=\"$vertAlign\"` can't be set: an ODF cell style has no superscript or subscript (D-036)."))
@@ -620,7 +620,7 @@ columns can also be integers, ranges, vectors or `:`. Only the attributes given 
 
 - `bold`, `italic`, `strike`: `true` or `false`
 - `under`: `"single"`, `"double"` or `"none"`
-- `size`: in points, 1 to 409
+- `size`: in points, 1 to 10000, as in LibreOffice
 - `color`: a hex colour (`"FF0000"`, `"#FF0000"`, `"FFFF0000"`), a Colors.jl name or a `Colorant`
 - `name`: a font name (declared as a font face in the file)
 - `vertAlign`: only `"baseline"`; ODF cells have no superscript or subscript

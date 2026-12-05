@@ -624,6 +624,13 @@ function _check_line(axis::Int, x::Integer, what)
     1 <= x <= max || throw(ODSError("$what $x is outside the sheet (1 to $max)."))
 end
 
+# A row given as digits. One too large for an `Int` is outside the sheet, like any row past the last.
+function _row_digits(t::AbstractString)
+    v = tryparse(Int, t)
+    v === nothing && throw(ODSError("Row $t is outside the sheet (1 to $(SheetCore.MAX_ROWS))."))
+    return v
+end
+
 # A single row ("5") or column ("C", "c") given as text.
 function _one_line(axis::Int, s::AbstractString)
     t = strip(String(s))
@@ -643,7 +650,7 @@ function _lines_of(ws::Worksheet, axis::Int, s::AbstractString)
     for part in SheetCore._split_unquoted(strip(String(s)), (',', '~'))
         p = replace(strip(part), "\$" => "")
         if axis == 1 && (m = match(r"^(\d+)(?::(\d+))?$", p)) !== nothing
-            a = parse(Int, m.captures[1]); b = m.captures[2] === nothing ? a : parse(Int, m.captures[2])
+            a = _row_digits(m.captures[1]); b = m.captures[2] === nothing ? a : _row_digits(m.captures[2])
             push!(out, min(a, b):max(a, b))
         elseif axis == 2 && (m = match(r"^([A-Za-z]{1,3})(?::([A-Za-z]{1,3}))?$", p)) !== nothing
             a = SheetCore.decode_column_number(uppercase(m.captures[1]))

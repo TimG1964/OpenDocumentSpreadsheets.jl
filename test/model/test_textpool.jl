@@ -85,6 +85,20 @@ end
     @test getdata(ws, "A2") == N && ODSX.getFormula(ws, "C2") == "=A2*2"
 end
 
+@testset "a row held across a compaction keeps its text" begin
+    ods = newods("S")
+    ws = ods["S"]
+    ws[1, 1] = "old"; ws[1, 1] = "new"             # "old" stays in the pool until a compaction
+    ws[2, 1] = "keep"                               # a row with no formula: its runs are not rewritten
+    for r in 3:5002
+        setFormula(ws, "B$r"; val = "=A$r*2")
+    end
+    row = collect(Iterators.take(eachrow(ws), 2))[2]
+    insertRows(ws, 3)                               # compacts: "old" goes, the texts are renumbered
+    @test _cached_store(ws).pool.base == 5002
+    @test getdata(row, 1) == "keep" && ws["A2"] == "keep"
+end
+
 @testset "a read of distinct text stops looking it up" begin
     f = joinpath(mktempdir(), "uniq.ods")
     N = 6000
@@ -103,4 +117,33 @@ end
     writeods(out, ods)
     back = readods(out)[1]
     @test back["A2"] == "u99" && back["A3"] == "u2" && back["B$(N + 1)"] == "even" && back["C1"] == "new"
+end
+
+@testset "a table of distinct text is written without looking it up" begin
+    N = 6000
+    ods = newods("S")
+    ws = ods["S"]
+    writetable!(ws, (id = ["u$i" for i in 1:N], n = 1:N))
+    p = _cached_store(ws).pool
+    @test length(p) == N + 2 && p.dedup && !p.indexed        # dedup again for edits, the table rebuilt on the first
+    @test ws["A2"] == "u1" && ws["A$(N + 1)"] == "u$N" && ws["B3"] === Int64(2)
+    ws["C1"] = "u7"                                          # an edit finds the text already held
+    @test p.indexed && cell_data(_cached_store(ws), 1, 3).text == cell_data(_cached_store(ws), 8, 1).text
+    # text that repeats, or a column of IDs among columns that repeat, is still held once each
+    for t in ((a = [isodd(i) ? "odd" : "even" for i in 1:N],),
+              (id = ["u$i" for i in 1:N], a = fill("x", N), b = fill("y", N), c = fill("z", N)))
+        w = newods("S")["S"]
+        writetable!(w, t)
+        q = _cached_store(w).pool
+        @test q.dedup && q.indexed && length(q) == length(Set(string.(Iterators.flatten(values(t))))) + length(t)
+    end
+    # a small table is not sampled for it
+    w = newods("S")["S"]
+    writetable!(w, (a = ["u$i" for i in 1:100],))
+    @test _cached_store(w).pool.indexed
+    # the file written reads back
+    f = joinpath(mktempdir(), "t.ods")
+    writetable(f, (id = ["u$i" for i in 1:N], d = [isodd(i) ? "u3" : "v" for i in 1:N]); overwrite = true)
+    back = readods(f)[1]
+    @test back["A2"] == "u1" && back["A$(N + 1)"] == "u$N" && back["B2"] == "u3" && back["B3"] == "v"
 end

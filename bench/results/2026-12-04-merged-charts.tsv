@@ -1,0 +1,8 @@
+case	ms	mib
+add_chart	0.29	0.2
+setters_20	0.95	0.9
+getters_20	0.27	0.1
+save	0.42	0.6
+all	1.67	1.8
+read_getters	286.82	282.2
+edit_save	184.13	190.0

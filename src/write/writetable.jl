@@ -89,15 +89,17 @@ function writetable!(ws::Worksheet, data, columnnames; anchor_cell::Union{Abstra
         _check_table_style(table_style)
         table_name = _new_table_name(get_odsfile(ws), table_name)
     end
-    if write_columnnames
-        for (j, name) in enumerate(columnnames)
-            _set_cell!(ws, r0, c0 + j - 1, string(name))
+    _bulk_text(ws, data) do
+        if write_columnnames
+            for (j, name) in enumerate(columnnames)
+                _set_cell!(ws, r0, c0 + j - 1, string(name))
+            end
         end
-        r0 += 1
+        for (j, col) in enumerate(data)
+            _write_column!(ws, col, r0 + write_columnnames, c0 + j - 1)
+        end
     end
-    for (j, col) in enumerate(data)
-        _write_column!(ws, col, r0, c0 + j - 1)
-    end
+    write_columnnames && (r0 += 1)
     for (j, w) in widths
         setColumnWidth(ws, :, c0 + j - 1; width = w)
     end
@@ -112,6 +114,40 @@ function writetable!(ws::Worksheet, data, columnnames; anchor_cell::Union{Abstra
     end
     freeze_header && freezePanes(ws; nrows = row_number(anchor))
     return nothing
+end
+
+# Runs `f`, which writes the table `data` into `ws`. A table whose text is nearly all different
+# is written without looking each text up in the sheet's pool, as a read of such text is
+# (`_intern_read!`): the lookups cost a hash and an insert each and find little. The pool
+# deduplicates again afterwards, its lookup table rebuilt by the next edit that adds text.
+function _bulk_text(f, ws::Worksheet, data)
+    p = _cached_store(ws).pool
+    (p.dedup && _mostly_distinct(data)) || return f()
+    p.dedup = false; p.indexed = false
+    try
+        return f()
+    finally
+        p.dedup = true
+    end
+end
+
+# Whether the text of a table is nearly all different (9 in 10) and there is plenty of it, from a
+# sample of about 4096 values taken across its columns: a column of IDs among columns of
+# categories does not decide it alone.
+function _mostly_distinct(data)
+    isempty(data) && return false
+    per = max(cld(4096, length(data)), 16)
+    seen = Set{String}()
+    n = 0
+    for col in data
+        for (k, v) in enumerate(col)
+            k > per && break
+            v isa AbstractString || continue
+            n += 1
+            push!(seen, String(v))
+        end
+    end
+    return n >= 2048 && 10 * length(seen) >= 9n
 end
 
 # A function barrier: the column's element type is known inside.

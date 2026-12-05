@@ -575,15 +575,20 @@ the operations that rewrite every formula (line inserts and deletes, sorts, shee
 function _compact_pool!(s::SheetStore)
     old = s.pool
     new = TextPool()
-    for rd in s.rows
+    for i in eachindex(s.rows)
+        rd = s.rows[i]
         runs = rd.runs
+        changed = false
         @inbounds for j in eachindex(runs)
             r = runs[j]; d = r.data
             (d.text == NO_TEXT && d.formula == NO_TEXT) && continue
             t = _move_text(new, old, d.text); f = _move_text(new, old, d.formula)
             (t == d.text && f == d.formula) && continue
+            # a changed row gets new runs: a row held from before (`eachrow`) keeps its runs with the old pool
+            changed || (runs = copy(runs); changed = true)
             runs[j] = CellRun(r.col, r.count, CellData(d.kind, d.flags, d.style, d.bits, t, f, d.colspan, d.rowspan))
         end
+        changed && (s.rows[i] = RowData(rd.row, rd.count, runs))
     end
     new.base = length(new)
     s.pool = new

@@ -145,6 +145,9 @@ end
     @test !getHeaderFooter(s).differentFirst && getHeaderFooter(s).differentOddEven && getHeaderFooter(s).evenFooter.center == "even"
     setHeaderFooter(s; header = "A && B  two  spaces\nline 2")
     @test getHeaderFooter(s).header.center == "A && B  two  spaces\nline 2"
+    # size codes LibreOffice ignores, keeping the size so far (experiment 046): 0, past 1000, too large for an Int
+    setHeaderFooter(s; header = "&12A&0B&1001C&99999999999999999999D&3000000000E&01F&1000G")
+    @test getHeaderFooter(s).header.center == "&12ABCDE&1F&1000G"
     @test_throws ODSError setHeaderFooter(s; scaleWithDoc = false)    # no LibreOffice counterpart
     @test_throws ODSError setHeaderFooter(s; header = 1)
     @test_throws ODSError setHeaderFooter(s; header = (middle = "x",))
@@ -154,7 +157,9 @@ end
     @test headerFooterField(:sheet) == "&A" && headerFooterFont(name = "Arial", bold = true, size = 14) == "&\"Arial,Bold\"&14"
     @test headerFooterFont(italic = true, color = "red") == "&\"-,Italic\"&KFF0000"
     @test_throws ODSError headerFooterField(:bogus)
-    @test_throws ODSError headerFooterFont(size = 500)
+    @test headerFooterFont(size = 1000) == "&1000"                    # LibreOffice's range, 1 to 1000 (F-101)
+    @test_throws ODSError headerFooterFont(size = 1001)
+    @test_throws ODSError headerFooterFont(size = 0)
     @test_throws ODSError setPageSetup(readods(LOPRINT)[1]; scale = 50)
     # saved and read back, zipped and flat; other sheets keep LibreOffice's default page style
     addsheet!(xf, "Other")
@@ -174,6 +179,26 @@ end
     @test getPrintTitles(r["S"]).rows == 1:2 && getRowOutlineLevel(r["S"], 3) == 1
     groupRows(s, 2:3)
     @test_throws ODSError writeods(joinpath(mktempdir(), "g2.ods"), xf)
+end
+
+@testset "a header run's size that no code can give is left out when read" begin
+    # A file's header text style can hold any size. Only 1 to 1000 has a code (F-101): outside it, the run keeps the
+    # size so far, as `setHeaderFooter` reads such a code. A size past `typemax(Int)` threw InexactError.
+    xf = newods("S")
+    setHeaderFooter(xf[1]; header = "&12A&13B&17C&19D&23E&27F&29G")
+    p = writeods(joinpath(mktempdir(), "h.fods"), xf)
+    t = read(p, String)
+    for (from, to) in ("\"13pt\"" => "\"99999999999999999999pt\"", "\"17pt\"" => "\"1500pt\"", "\"19pt\"" => "\"0.4pt\"",
+                       "\"23pt\"" => "\"1000pt\"", "\"27pt\"" => "\"0.6pt\"", "\"29pt\"" => "\"0.5pt\"")
+        @test occursin(from, t)
+        t = replace(t, from => to)
+    end
+    write(p, t)
+    h = getHeaderFooter(readods(p)[1]).header.center
+    @test h == "&12ABCD&1000E&1FG"                # 1e20, 1500, 0.4 and 0.5 (round to 0) left out; 0.6 rounds to 1
+    s2 = newods("S")[1]                            # what is read goes back in unchanged
+    setHeaderFooter(s2; header = h)
+    @test getHeaderFooter(s2).header.center == h
 end
 
 @testset "a patched save adds a page style and changes only that sheet (D-023)" begin

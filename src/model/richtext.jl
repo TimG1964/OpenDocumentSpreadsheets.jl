@@ -13,7 +13,7 @@ One run of a [`RichTextString`](@ref): its text and none, one or several font at
 - `:bold`, `:italic`, `:under`, `:strike`: `true` to set it;
 - `:vertAlign`: `"superscript"` or `"subscript"`;
 - `:color`: a colour, as hex (`"FF0000"`, `"FFFF0000"`) or a name (`"red"`);
-- `:size`: the font size in points;
+- `:size`: the font size in points, 1 to 10000, as in LibreOffice;
 - `:name`: the font's name.
 
 An attribute a run doesn't set is the cell's, as in LibreOffice.
@@ -40,7 +40,7 @@ struct RichTextRun
         v === nothing || v in ("superscript", "subscript", "baseline") ||
             throw(ODSError("Invalid vertAlign: \"$v\". Must be \"superscript\", \"subscript\" or \"baseline\"."))
         s = get(atts, :size, nothing)
-        s === nothing || (s isa Real && 1 <= s <= 409) || throw(ODSError("Invalid size value: $s. Must be between 1 and 409."))
+        s === nothing || (s isa Real && 1 <= s <= 10000) || throw(ODSError("Invalid size value: $s. Must be between 1 and 10000."))   # LibreOffice's range (F-102)
         return new(String(text), atts)
     end
 end

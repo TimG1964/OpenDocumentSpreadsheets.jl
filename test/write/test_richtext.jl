@@ -21,6 +21,7 @@ const _RICH_CASES = [
     RichTextString(_R("  lead"), _R("  mid  ", :bold => true), _R("trail  ")),
     RichTextString(_R("a < b & "), _R("c > d", :italic => true, :color => "red")),
     RichTextString(_R("π ≈ "), _R("3.14", :size => 10.5), _R(" ✓")),
+    RichTextString(_R("huge", :size => 9999.5), _R(" plain")),                   # inside LibreOffice's 1 to 10000 (F-102)
 ]
 
 @testset "RichTextRun and RichTextString" begin
@@ -30,6 +31,8 @@ const _RICH_CASES = [
     @test_throws E RichTextRun("x", Pair{Symbol,Any}[:color => "notacolour"])
     @test_throws E RichTextRun("x", Pair{Symbol,Any}[:vertAlign => "up"])
     @test_throws E RichTextRun("x", Pair{Symbol,Any}[:size => 0])
+    @test RichTextRun("x", Pair{Symbol,Any}[:size => 10000]) isa RichTextRun    # LibreOffice's range, 1 to 10000 (F-102)
+    @test_throws E RichTextRun("x", Pair{Symbol,Any}[:size => 10000.1])
     @test_throws E RichTextString(RichTextRun[])
     rt = RichTextString(_R("Water is H"), _R("2", :vertAlign => "subscript"), _R("O!"))
     @test rt.text == "Water is H2O!" && String(rt) == "Water is H2O!" && length(rt) == 13 && rt isa AbstractString

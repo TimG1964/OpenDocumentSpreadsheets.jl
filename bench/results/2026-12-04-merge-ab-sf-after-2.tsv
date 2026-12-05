@@ -1,0 +1,6 @@
+fixture	case	xlsx_ms	ods_ms	ratio	xlsx_mib	ods_mib
+multi_sheet	insert_rows_save	3505.07	4626.05	1.320	2085.2	4207.6
+multi_sheet	delete_rows_save	3567.02	4648.02	1.303	2085.2	4207.3
+multi_sheet	insert_cols_save	3580.09	4814.55	1.345	2117.9	4392.6
+multi_sheet	delete_cols_save	3540.57	4782.82	1.351	2096.5	4316.9
+multi_sheet	rename_save	2825.81	4031.88	1.427	1455.7	3747.2

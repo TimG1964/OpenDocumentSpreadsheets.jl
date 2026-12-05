@@ -1,0 +1,13 @@
+fixture	case	ods_ms	ods_MiB	soffice_ms
+medium	ods_to_ods	102.90	24.1	
+medium	ods_to_fods	88.34	54.6	1435
+medium	fods_to_fods	46.53	22.1	
+medium	fods_to_ods	146.83	75.8	1309
+large	ods_to_ods	2230.39	530.9	
+large	ods_to_fods	2121.65	1202.5	9938
+large	fods_to_fods	1179.32	511.9	
+large	fods_to_ods	3312.42	1699.3	10719
+xl_medium	ods_to_ods	305.02	45.8	
+xl_medium	ods_to_fods	209.06	104.6	2081
+xl_medium	fods_to_fods	101.09	41.8	
+xl_medium	fods_to_ods	392.64	143.6	2092

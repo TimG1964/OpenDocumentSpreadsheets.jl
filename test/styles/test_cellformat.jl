@@ -166,6 +166,9 @@ end
     @test_throws ODSError setFont(s, "A3"; vertAlign = "superscript")           # D-036
     @test_throws ODSError setFont(s, "A3"; under = "triple")
     @test_throws ODSError setFont(s, "A3"; size = 0)
+    setFont(s, "A4"; size = 10000)                                               # LibreOffice's range, 1 to 10000 (F-102)
+    @test getFont(s, "A4").font["sz"] == Dict("val" => "10000")
+    @test_throws ODSError setFont(s, "A3"; size = 10000.5)
     @test_throws ODSError setFont(s, "A3"; color = "notAcolor")
     @test_throws ODSError setFont(s, "A3"; weight = 3)                           # unknown keyword
     @test getFont(s, "Z99").font == fd() && getFont(s, "Z99").applyFont == "0"   # an empty, unformatted cell

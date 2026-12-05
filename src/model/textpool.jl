@@ -3,9 +3,11 @@
 # A `CellData` holds its text (a string's, an error's, a currency code) and its formula as
 # indices into its sheet's `TextPool`, so that the cell is a plain bits value: a run of cells
 # costs no heap object and nothing for the GC to trace, and a string repeated down a column
-# is stored once. Index 0 is `nothing`. A pool deduplicates on every intern, so equal text
-# always has an equal index, and two `CellData` with the same content are `===`, as they
-# were when they held the strings themselves.
+# is stored once. Index 0 is `nothing`. An edit's intern deduplicates, so equal text has an
+# equal index and two `CellData` with the same content are `===`, as they were when they held
+# the strings themselves. Text added in bulk that is nearly all different (a read,
+# `_intern_read!`; a table written, `_bulk_text`) is not looked up, so there a repeat can
+# have its own index: the cells then differ only in being kept as separate runs.
 
 const NO_TEXT = UInt32(0)
 

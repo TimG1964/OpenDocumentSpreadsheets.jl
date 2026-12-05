@@ -67,6 +67,10 @@ end
     @test_throws ODSError insertRows(ws, 1; count = 0)
     @test_throws ODSError deleteColumns(ws, "1")
     @test_throws ODSError deleteRows(ws, "nosuchname")
+    @test_throws ODSError deleteRows(ws, "99999999999999999999")        # too large for an Int: an ODSError, not an OverflowError
+    @test_throws ODSError deleteRows(ws, "2:99999999999999999999")
+    @test_throws ODSError setRowHidden(ws, "3000000000")                # too large for a 32-bit Int
+    @test_throws ODSError insertRows(ws, "99999999999999999999")
     @test_throws ODSError insertRows(xf, "Nope.1")
     r = readods(joinpath(DATA, "lo-tables.ods"))
     @test_throws ODSError insertRows(r[1], 1)

@@ -1,0 +1,13 @@
+case	xlsx_ms	ods_ms	ratio	xlsx_mib	ods_mib
+format_cells	134.04	8.69	0.065	231.9	6.7
+setFont_1M	4611.39	25.66	0.006	7659.9	7.2
+setFill_1M	3304.51	36.19	0.011	5905.2	7.2
+setBorder_1M	9432.58	29.68	0.003	15548.7	7.2
+setAlignment_1M	1256.95	26.37	0.021	1922.6	7.2
+setFormat_1M	1362.88	29.30	0.021	2563.5	7.2
+setUniformFont_1M	1291.06	26.44	0.020	1602.2	7.2
+setFont_1M_mixed	28473.18	25.75	0.001	87994.3	7.4
+setUniformFont_1M_mixed	10019.05	25.92	0.003	34820.6	7.2
+write_1M	483.85	397.43	0.821	321.3	38.1
+getFont_10k	9.33	5.36	0.574	20.8	19.3
+autofit_20k	189.32	102.59	0.542	259.1	158.7

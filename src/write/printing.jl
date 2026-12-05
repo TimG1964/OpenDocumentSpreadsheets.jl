@@ -631,7 +631,8 @@ end
 
 The codes that change the font of the text that follows them in a header or footer
 (`&"Arial,Bold"&14`). OpenDocumentSpreadsheets writes the text after them in a text style with that
-font. `color` takes OpenDocumentSpreadsheets' colour forms (not theme colours).
+font. `size` is in points, 1 to 1000, as in LibreOffice. `color` takes OpenDocumentSpreadsheets'
+colour forms (not theme colours).
 """
 function headerFooterFont(; name::Union{Nothing,AbstractString} = nothing, bold::Bool = false, italic::Bool = false,
                           under::Union{Nothing,AbstractString} = nothing, strike::Bool = false,
@@ -644,7 +645,7 @@ function headerFooterFont(; name::Union{Nothing,AbstractString} = nothing, bold:
         print(io, "&\"", something(name, "-"), ',', style, '"')
     end
     if size !== nothing
-        1 <= size <= 409 || throw(ODSError("Invalid font `size` $size. Must be from 1 to 409."))
+        1 <= size <= 1000 || throw(ODSError("Invalid font `size` $size. Must be from 1 to 1000."))   # LibreOffice's range (F-101)
         print(io, '&', size)
     end
     if under !== nothing
@@ -775,7 +776,9 @@ function _section_xml(xf::ODSFile, text::AbstractString)
             while e <= lastindex(text) && isdigit(text[e])
                 e = nextind(text, e)
             end
-            font.size = parse(Int, SubString(text, j, prevind(text, e)))
+            # LibreOffice takes 1 to 1000 pt and ignores any other size, keeping the size so far (experiment 046)
+            sz = tryparse(Int, SubString(text, j, prevind(text, e)))
+            sz !== nothing && 1 <= sz <= 1000 && (font.size = sz)
             k = e
         elseif d == 'K'
             pushtext()
@@ -868,7 +871,13 @@ function _text_style_font(xf::ODSFile, doc::AbstractString, name::AbstractString
     f.bold = _get(a, "fo:font-weight", "normal") in ("bold", "700", "800", "900")
     f.italic = _get(a, "fo:font-style", "normal") == "italic"
     sz = _get(a, "fo:font-size")
-    sz === nothing || (p = _length_pt(sz); p === nothing || (f.size = round(Int, p)))
+    # a size code is 1 to 1000 (F-101); a size outside that has none, and the run keeps the size so far, as
+    # `setHeaderFooter` reads such a code
+    p = sz === nothing ? nothing : _length_pt(sz)
+    if p !== nothing && 0 < p < 1001                         # bounded first: `round(Int, …)` of a huge size throws
+        r = round(Int, p)                                    # (ties to even: 0.5 pt is 0, which has no code)
+        1 <= r <= 1000 && (f.size = r)
+    end
     col = _get(a, "fo:color")
     rgb = col === nothing ? nothing : SheetCore.parse_odf_color(col)
     rgb === nothing || (f.color = rgb[3:end])
