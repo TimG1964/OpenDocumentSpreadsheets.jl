@@ -5,6 +5,7 @@
 # 2018-2026 Felipe Noronha Tavares and other contributors. `column_widths` and
 # `column_formats` came with formatting (phase 4); the table keywords (`as_table`, `table_name`,
 # `table_style`, `totals`) and `freeze_header` with tables (phase 6 step 7, D-077).
+# `ODSFile(table)` follows XLSX.jl 0.13.4 (src/table.jl `XLSXFile(table)`; D-120).
 
 # `column_widths` and `column_formats` as `column => setting` pairs, columns counted from the
 # first written. Adapted from XLSX.jl 0.13.4 (src/streamwrite.jl `_column_settings`,
@@ -157,6 +158,32 @@ function _write_column!(ws::Worksheet, col, r0::Int, c::Int)
     end
 end
 writetable!(ws::Worksheet, table; kw...) = writetable!(ws, SheetCore._table_to_arrays(table)...; kw...)
+
+"""
+    ODSFile(table) -> ODSFile
+
+A new spreadsheet, open for writing, with a Tables.jl `table` on its one sheet (`Sheet1`) under a
+header row: the same as `writetable!(newods()[1], table)`. So `ODSFile` can be the sink of
+a function that takes one, such as CSV.jl's `CSV.read` or [`readto`](@ref). This example needs
+CSV.jl installed, and a CSV file with a header row (here the iris data set):
+
+```julia
+using CSV
+iris = CSV.read("iris.csv", ODSFile)           # 150 rows under a header, on Sheet1
+writeods("iris.ods", iris; overwrite = true)
+
+income = readto("budget.ods", "Income", ODSFile)   # a copy of the Income table, to edit
+```
+
+A `table` that isn't a Tables.jl table, or has no rows, is an error.
+"""
+function ODSFile(table)
+    Tables.istable(table) || throw(ODSError("Input must be a Tables.jl compatible table."))
+    isempty(Tables.rows(table)) && throw(ODSError("Cannot create an ODSFile from an empty table."))
+    xf = newods()
+    writetable!(xf[1], table)
+    return xf
+end
 
 """
     writetable(filename, data, columnnames; overwrite=false, sheetname="", anchor_cell="A1", streaming=false, kw...)

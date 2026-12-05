@@ -131,6 +131,21 @@ people = (Name = ["Ann", "Bob"], Team = ["North", "South"])
 writetable("all.ods", "Income" => df, "People" => people; overwrite = true)   # one sheet each
 ```
 
+To keep editing before you save, [`ODSFile`](@ref)`(table)` makes a new file in memory with the
+table on its first sheet. It is a Tables.jl sink too, so it can take the place of `DataFrame` in
+CSV.jl's `CSV.read`, which reads a CSV file straight into a spreadsheet, or in [`readto`](@ref).
+This example needs CSV.jl installed, and reads `iris.csv`, the well-known iris data set; any CSV
+file with a header row will do:
+
+```julia
+using CSV
+iris = CSV.read("iris.csv", ODSFile)          # Fisher's iris data: 150 rows, 5 columns
+setFont(iris[1], "A1:E1"; bold = true)
+writeods("iris.ods", iris; overwrite = true)
+
+income = readto("budget.ods", "Income", ODSFile)   # a copy of the Income table, to edit
+```
+
 ## Formatting
 
 Cells take fonts, fills, borders, number formats and LibreOffice's named cell styles:

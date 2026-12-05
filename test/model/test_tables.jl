@@ -108,4 +108,36 @@ import DataFrames
     @test isequal(readto(out, "First", DataFrames.DataFrame), df)
     back = readto(out, "Second", DataFrames.DataFrame)
     @test back.id == [1, 2] && back.day == Date(2024, 1, 1) .+ Day.(0:1)
+
+    ods = ODSFile(df)                      # a type as a sink, as CSV.read(file, ODSFile) uses it
+    @test ods isa ODSFile && sheetnames(ods) == ["Sheet1"]
+    @test isequal(DataFrames.DataFrame(gettable(ods[1])), df)
+    out2 = joinpath(mktempdir(), "sink.ods")
+    writeods(out2, ods)
+    @test isequal(readto(out2, DataFrames.DataFrame), df)
+end
+
+@testset "ODSFile(table)" begin
+    ods = ODSFile((id = [1, 2], name = ["a", "b"]))
+    ws = ods[1]
+    @test ws["A1"] == "id" && ws["B1"] == "name"
+    @test ws["A2"] === Int64(1) && ws["B3"] == "b"
+    ws["C1"] = "more"                      # open for writing
+    @test ws["C1"] == "more"
+    @test_throws ODSError ODSFile(42)
+    @test_throws ODSError ODSFile((id = Int[], name = String[]))
+end
+
+# CSV.read with ODSFile as its sink, on the iris data set (test/data/iris.csv, from XLSX.jl's tests). The docs' examples read it too (docs_env.jl).
+import CSV
+@testset "CSV.read(file, ODSFile)" begin
+    ods = CSV.read(joinpath(DATA, "iris.csv"), ODSFile)
+    @test ods isa ODSFile && sheetnames(ods) == ["Sheet1"]
+    ws = ods[1]
+    @test size(ws) == (151, 5)
+    @test [ws[1, j] for j in 1:5] == ["sepal_length", "sepal_width", "petal_length", "petal_width", "species"]
+    @test ws["A2"] == 5.1 && ws["E2"] == "setosa" && ws["E151"] == "virginica"
+    out = joinpath(mktempdir(), "iris.ods")
+    writeods(out, ods)
+    @test isequal(readto(out, DataFrames.DataFrame), CSV.read(joinpath(DATA, "iris.csv"), DataFrames.DataFrame))
 end

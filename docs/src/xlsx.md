@@ -12,6 +12,7 @@ OpenDocumentSpreadsheets follows XLSX.jl's interface, so most code needs only it
 | `XLSX.newxlsx`, `XLSX.writexlsx`, `XLSX.savexlsx` | [`newods`](@ref), [`writeods`](@ref), [`saveods`](@ref) |
 | `XLSX.streamxlsx` | [`streamods`](@ref) |
 | `XLSXFile`, `XLSXError` | [`ODSFile`](@ref), [`ODSError`](@ref) |
+| `XLSXFile(table)`, as in `CSV.read(file, XLSXFile)` | [`ODSFile`](@ref)`(table)`, as in `CSV.read(file, ODSFile)` |
 
 In these docs an open file is called `ods`, where XLSX.jl's docs call it `xf`.
 

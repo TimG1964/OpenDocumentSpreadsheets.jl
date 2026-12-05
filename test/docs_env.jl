@@ -4,7 +4,7 @@
 # Every ```julia block of every page runs, in order, one module per page, as a reader would run them.
 # A page that reads `budget.ods` without making it first (the home page) gets the one the Tutorial's
 # first example makes; a file a page wrote itself is never replaced, so the Tutorial's examples run on
-# the file as its earlier examples left it. Two pictures are there too. The variables some reference
+# the file as its earlier examples left it. Two pictures and `iris.csv` are there too. The variables some reference
 # pages' prose describes are defined (`sh`, a sheet with values and an error; `ods`, its file). A block
 # that needs a package the tests don't have (CairoMakie, unless ODS_DOCS_MAKIE=true) is
 # skipped, and a million rows become a thousand. Outputs in comments aren't checked: the point is that what the docs show works.
@@ -100,7 +100,7 @@ function run_docs_page(p::AbstractString, dir::AbstractString; after = (m, k, sh
     m = Module(Symbol(basename(p)))
     written = Set{String}()                    # the files this page's examples wrote
     for f in readdir(dir)                      # a page starts without another page's files
-        f in ("logo.png", "chart.jpg") || rm(joinpath(dir, f); recursive = true)
+        f in _DOCS_FIXED || rm(joinpath(dir, f); recursive = true)
     end
     cd(dir) do
         Core.eval(m, :(using OpenDocumentSpreadsheets))
@@ -128,10 +128,13 @@ function run_docs_page(p::AbstractString, dir::AbstractString; after = (m, k, sh
     return results
 end
 
-# A directory with the pictures the docs use.
+# A directory with the files the docs use and never make: two pictures and the iris data set (CSV).
+# They stay there between pages and examples (`_DOCS_FIXED`).
+const _DOCS_FIXED = ("logo.png", "chart.jpg", "iris.csv")
 function docs_dir(testdir::AbstractString = @__DIR__)
     dir = mktempdir()
     cp(joinpath(testdir, "data", "images", "red.png"), joinpath(dir, "logo.png"))
     cp(joinpath(testdir, "data", "images", "photo.jpg"), joinpath(dir, "chart.jpg"))
+    cp(joinpath(testdir, "data", "iris.csv"), joinpath(dir, "iris.csv"))
     return dir
 end
