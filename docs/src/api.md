@@ -17,6 +17,7 @@ newods
 writeods
 saveods
 ODSFile
+ODSFile(::Any)
 Worksheet
 sheetnames
 sheetcount
