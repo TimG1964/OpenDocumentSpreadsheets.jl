@@ -41,7 +41,7 @@ other Tables.jl source.
 Everything is stored as LibreOffice stores it, and behaves as it does in LibreOffice Calc. The
 package is tested against LibreOffice. OpenDocument files from other programs are read by the
 standard; the documentation's
-[Supported features](https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/dev/features/#Files-from-other-programs)
+[Supported features](https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/stable/features/#Files-from-other-programs)
 page says what that covers.
 
 ## Installation
