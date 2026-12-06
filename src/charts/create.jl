@@ -303,6 +303,7 @@ function addChart(ws::Worksheet, kind::Symbol; anchor::Union{AbstractString,Cell
     deep && !threeD && throw(ODSError("`deep` is for a 3-D chart: add `threeD = true`."))
     xf = get_odsfile(ws)
     _require_writable(xf, "add a chart")
+    title, subtitle, xtitle, ytitle = _rich(title), _rich(subtitle), _rich(xtitle), _rich(ytitle)
     rng = anchor isa CellRange ? anchor : CellRange(String(anchor))
     r, c = row_number(rng.start), column_number(rng.start)
     tr, tc = row_number(rng.stop), column_number(rng.stop)

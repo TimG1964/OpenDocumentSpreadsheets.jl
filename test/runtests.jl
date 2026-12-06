@@ -143,6 +143,7 @@ _group(("write", "write-objects"), "write: notes, links, objects") do
     @testfile "cell extras" "write/test_extras.jl"
     @testfile "hyperlinks" "write/test_hyperlinks.jl"
     @testfile "rich text" "write/test_richtext.jl"
+    @testfile "styled strings" "write/test_styledstrings.jl"
     @testfile "comments" "write/test_notes.jl"
     @testfile "pictures" "write/test_images.jl"
     @testfile "data validation" "write/test_validation.jl"
