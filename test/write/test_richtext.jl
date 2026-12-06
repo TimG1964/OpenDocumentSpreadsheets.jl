@@ -39,6 +39,57 @@ const _RICH_CASES = [
     @test _R("a", :color => "red") == _R("a", :color => "FFFF0000") && _R("a", :bold => 1) == _R("a", :bold => true)
     @test hash(_R("a", :size => 10)) == hash(_R("a", :size => 10.0))
     @test occursin("containing 3 runs", sprint(show, MIME"text/plain"(), rt))
+    # LibreOffice's underlines, by name; an underline's colour needs an underline
+    @test_throws E RichTextRun("x", Pair{Symbol,Any}[:under => "squiggly"])
+    @test_throws E RichTextRun("x", Pair{Symbol,Any}[:under => 2])
+    @test_throws E RichTextRun("x", Pair{Symbol,Any}[:underColor => "red"])
+    @test_throws E RichTextRun("x", Pair{Symbol,Any}[:under => false, :underColor => "red"])
+    @test_throws E RichTextRun("x", Pair{Symbol,Any}[:under => true, :underColor => "notacolour"])
+    @test _R("a", :under => "single") == _R("a", :under => true) == _R("a", :under => :sng) == _R("a", :under => 1)
+    @test _R("a", :under => "double") == _R("a", :under => "dbl") && _R("a", :under => :wavy) == _R("a", :under => "wavy")
+    @test _R("a", :under => "none") == _R("a") && _R("a", :under => "wavy") != _R("a", :under => true)
+    @test _R("a", :under => true, :underColor => "red") == _R("a", :under => true, :underColor => "FF0000")
+end
+
+@testset "LibreOffice's underlines in runs" begin
+    names = ["dbl", "heavy", "dotted", "dottedHeavy", "dash", "dashHeavy", "dashLong", "dashLongHeavy", "dotDash", "dotDashHeavy",
+             "dotDotDash", "dotDotDashHeavy", "wavy", "wavyHeavy", "wavyDbl"]
+    cases = [[RichTextString(_R("plain "), _R(n, :under => n)) for n in names];
+             RichTextString(_R("plain "), _R("red", :under => true, :underColor => "FF0000"));
+             RichTextString(_R("plain "), _R("blue wave", :under => "wavy", :underColor => "0000FF"))]
+    xf = newods("U"); ws = xf["U"]
+    for (k, v) in enumerate(cases)
+        ws[k, 1] = v
+    end
+    @test all(k -> getRichTextString(ws, k, 1) == cases[k], eachindex(cases))
+    # a single run: a double underline is the cell's font; LibreOffice's others, and a colour, are spans
+    ws["B1"] = RichTextString(_R("double", :under => "double"))
+    @test getRichTextString(ws, "B1") === nothing && getFont(ws, "B1").font["u"]["val"] == "double"
+    ws["B2"] = RichTextString(_R("wave", :under => "wavy"))
+    @test getRichTextString(ws, "B2") == RichTextString(_R("wave", :under => "wavy"))
+    ws["B3"] = RichTextString(_R("red", :under => true, :underColor => "red"))
+    @test getRichTextString(ws, "B3") == RichTextString(_R("red", :under => true, :underColor => "red"))
+    mktempdir() do dir
+        p = joinpath(dir, "u.ods"); writeods(p, xf)
+        t = String(ZipArchives.zip_readentry(ZipArchives.ZipReader(read(p)), "content.xml"))
+        @test occursin("style:text-underline-style=\"wave\" style:text-underline-width=\"auto\" style:text-underline-color=\"font-color\" style:text-underline-type=\"double\"", t)
+        @test occursin("style:text-underline-style=\"solid\" style:text-underline-width=\"auto\" style:text-underline-color=\"#ff0000\"", t)
+        b = readods(p)["U"]
+        @test all(k -> getRichTextString(b, k, 1) == cases[k], eachindex(cases))
+        if lo_ok()
+            out = joinpath(dir, "lo")
+            lo_convert(p, "ods"; outdir = out, profile = lo_profile_url(joinpath(dir, "profile")))
+            lo = readods(joinpath(out, "u.ods"))["U"]
+            for (k, v) in enumerate(cases)
+                @test (k, _runs(getRichTextString(lo, k, 1))) == (k, _runs(v))
+            end
+        end
+    end
+    # in a chart title, as the text setters write them
+    OCR = OpenDocumentSpreadsheets.Charts
+    for i in 1:3; ws[10 + i, 3] = "m$i"; ws[10 + i, 4] = i; end
+    c = OCR.addChart(ws, :column; anchor = "F1:L15", title = RichTextString(_R("a "), _R("wave", :under => "wavy", :underColor => "red")))
+    @test [r.props === nothing ? nothing : r.props.under for p in OCR.getChartTitleText(c).paragraphs for r in p.runs] == [nothing, "wavy"]
 end
 
 @testset "rich text written and read back" begin

@@ -98,11 +98,38 @@ types["A10"]                                 # "Water is H2O, and bold", its tex
 ```
 ![The same sheet with a cell in row 10 reading Water is H2O, and bold, with the 2 as a subscript and the word bold in bold red](../images/values_richtext.png)
 
-A run's attributes are `:bold`, `:italic`, `:under`, `:strike`, `:vertAlign` (`"superscript"` or
-`"subscript"`), `:color`, `:size` and `:name`. A run takes the attributes it doesn't set from the
-cell, and a line break starts a new paragraph.
+A run's attributes are `:bold`, `:italic`, `:under`, `:underColor`, `:strike`, `:vertAlign`
+(`"superscript"` or `"subscript"`), `:color`, `:size` and `:name`. `:under` is `true` for a single
+underline, or one of LibreOffice's underlines by name (`"double"`, `"dotted"`, `"dash"`, `"wavy"`,
+`"wavyDbl"`, their heavy forms and more: see [`RichTextRun`](@ref)), and `:underColor` colours it. A run
+takes the attributes it doesn't set from the cell, and a line break starts a new paragraph.
 
 Rich text in a single format is saved as ordinary text, its format becoming the cell's font,
-except for a superscript or subscript, which a cell's font can't hold. `getRichTextString` reads
-rich text made in LibreOffice too, and gives `nothing` for a cell with no formatted runs. Writing a new
-value to the cell drops its runs, as LibreOffice does.
+except for what a cell's font can't hold: a superscript or subscript, an underline's colour, and
+underlines other than single and double. `getRichTextString` reads rich text made in LibreOffice
+too, and gives `nothing` for a cell with no formatted runs. Writing a new value to the cell drops
+its runs, as LibreOffice does. A streamed sheet ([`streamods`](@ref)) can't hold rich text: a
+`RichTextString` with formatted runs there is an error.
+
+### Styled strings
+
+With [StyledStrings.jl](https://github.com/JuliaLang/StyledStrings.jl) loaded, a styled string is
+rich text wherever a `RichTextString` is taken: in a cell and in a chart's titles. Each region's
+faces become a run that holds what they change from the default face, so the rest is the cell's:
+
+```julia
+using StyledStrings
+
+types["A11"] = styled"A {bold:styled} string, {italic,(fg=#0000ff):in blue}, {(underline=(red,curly)):wavy}"
+getRichTextString(types, "A11")    # "styled" bold; "in blue" italic and blue; "wavy" with a red wavy underline
+```
+
+- **Faces:** a font, a height (half points kept), weights from semibold up as bold, italic and
+  oblique as italic, a foreground colour, an underline and strike-through. Named faces, faces that
+  inherit others, your `faces.toml` and `withfaces` all apply.
+- **Colours:** a named colour (`red`, `bright_blue`) is the colour StyledStrings draws it in.
+- **Underlines:** straight, double, curly (`"wavy"`), dotted and dashed, with their colour.
+- **Left out:** what LibreOffice can't show, so that a styled string made for any destination
+  still works here: a background colour, which LibreOffice doesn't keep in a cell's text or a chart
+  title, inverse text, which it doesn't have, and all formatting in a point's label or a streamed
+  sheet, where only the text is written. (A `RichTextString` with formatting there is an error.)

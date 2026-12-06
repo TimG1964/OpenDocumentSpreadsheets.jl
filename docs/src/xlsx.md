@@ -194,6 +194,16 @@ clearConditionalFormats
   `has_header_row` and `filterButtons`, a filter's `caseSensitive`, `noDuplicates` and regular
   expressions, and a sort's `naturalSort` and `includeFormats`.
 - **Rich text** ([`RichTextString`](@ref), [`RichTextRun`](@ref), `getRichTextString`) is LibreOffice's: a run is a span whose text style holds only the run's attributes, so a run takes the attributes it doesn't set from the cell, as in LibreOffice. In Excel those come from the default font. Colours are stored as RGB, and a line break starts a new paragraph. Chart titles take rich text too.
+  - **LibreOffice's own options:** `:under` also takes LibreOffice's underlines by name (`"double"`,
+    `"wavy"`, `"dotted"`, …, the names the chart text setters use), and `:underColor` colours one.
+    `getRichTextString` reads them back by name, where XLSX.jl reads any underline as `true`. A
+    streamed sheet refuses a `RichTextString` with formatted runs, and so does `setLabelText`, rather
+    than writing it as plain text.
+  - **Styled strings** (StyledStrings.jl) work as in XLSX.jl, in cells and chart and axis titles,
+    and also on Julia 1.10. Half points are kept (XLSX.jl rounds to whole points), `:medium` is not
+    bold (as in LibreOffice, from semibold up), and underline styles and colours are kept. As in
+    XLSX.jl, what LibreOffice can't show is left out: a background colour, inverse text, and the
+    formatting of a point's label (`setLabelText`, which Excel keeps) or of a streamed cell.
 - **Conditional formats** ([`setConditionalFormat`](@ref), `getConditionalFormats`,
   `deleteConditionalFormats`, `setColoredDataBars`) take XLSX.jl's types, keywords and presets,
   and are stored as LibreOffice's rules:

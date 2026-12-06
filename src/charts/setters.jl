@@ -496,12 +496,6 @@ setMarkerLineWidth(c::AbstractChart, i::Integer, v; point = nothing) = setMarker
 # Text properties (the field table every text setter shares)
 #
 
-const _UNDER_ODF = Dict(:sng => ("solid", "single", "auto"), :dbl => ("solid", "double", "auto"), :heavy => ("solid", "single", "bold"),
-    :dotted => ("dotted", "single", "auto"), :dottedHeavy => ("dotted", "single", "bold"), :dash => ("dash", "single", "auto"),
-    :dashHeavy => ("dash", "single", "bold"), :dashLong => ("long-dash", "single", "auto"), :dashLongHeavy => ("long-dash", "single", "bold"),
-    :dotDash => ("dot-dash", "single", "auto"), :dotDashHeavy => ("dot-dash", "single", "bold"), :dotDotDash => ("dot-dot-dash", "single", "auto"),
-    :dotDotDashHeavy => ("dot-dot-dash", "single", "bold"), :wavy => ("wave", "single", "auto"), :wavyHeavy => ("wave", "single", "bold"),
-    :wavyDbl => ("wave", "double", "auto"), :single => ("solid", "single", "auto"), :double => ("solid", "double", "auto"))
 const _TEXT_FIELDS = (:size, :bold, :italic, :under, :underline, :strike, :strikethrough, :caps, :baseline, :kern, :spacing,
                       :fill, :color, :line, :latin, :font, :ea, :cs, :lang)
 
@@ -530,9 +524,9 @@ function _text_attrs(xf, field::Symbol, v)
         w = field === :bold ? (v ? "bold" : "normal") : (v ? "italic" : "normal"); [k => w for k in ks]
     elseif field === :under
         u = v === true ? :sng : v === false ? :none : Symbol(v)
-        u === :none ? [ks[1] => "none"] : haskey(_UNDER_ODF, u) ?
-            (t = _UNDER_ODF[u]; [ks[1] => t[1], ks[2] => t[2], ks[3] => t[3], ks[4] => "font-color"]) :
-            throw(ODSError("Unknown underline `$v`: use $(join(string.(":", sort!(collect(Base.keys(_UNDER_ODF)))), ", ")), :none or a Bool."))
+        u === :none ? [ks[1] => "none"] : haskey(_UNDERLINES, u) ?
+            (t = _UNDERLINES[u]; [ks[1] => t[1], ks[2] => t[2], ks[3] => t[3], ks[4] => "font-color"]) :
+            throw(ODSError("Unknown underline `$v`: use $(join(string.(":", sort!(collect(Base.keys(_UNDERLINES)))), ", ")), :none or a Bool."))
     elseif field === :strike
         s = v === true ? :sngStrike : v === false ? :noStrike : Symbol(v)
         s in (:noStrike, :none) ? [ks[1] => "none"] : s in (:sngStrike, :single) ? [ks[1] => "solid", ks[2] => "single"] :
@@ -681,8 +675,7 @@ function _chart_run_props(run::RichTextRun)
     p = Pair{String,String}[]
     get(a, :bold, false) in (true, 1) && append!(p, [k => "bold" for k in _font_keys("fo:font-weight")])
     get(a, :italic, false) in (true, 1) && append!(p, [k => "italic" for k in _font_keys("fo:font-style")])
-    get(a, :under, false) in (true, 1) && append!(p, ["style:text-underline-style" => "solid", "style:text-underline-width" => "auto",
-                                                       "style:text-underline-color" => "font-color"])
+    append!(p, _under_props(a))
     get(a, :strike, false) in (true, 1) && append!(p, ["style:text-line-through-style" => "solid", "style:text-line-through-type" => "single"])
     v = get(a, :vertAlign, nothing)
     v == "superscript" && push!(p, "style:text-position" => "super 58%")
@@ -721,6 +714,7 @@ function _chart_text_style!(o, props::AbstractString)
 end
 
 function _title_xml(text, o, xf)
+    text = _rich(text)
     text isa RichTextString && return _rich_title_paras(o, text)
     text isa AbstractString && return _title_paras(text)
     text isa DrawingText || throw(ODSError("LibreOffice's titles can't follow a cell: give the text."))
@@ -885,9 +879,19 @@ _series_label_keys(o, st) = _style_attr(o, st, "chart:data-label-series"; elemen
     setLabelText(c, i, point, text) -> Chart
     setLabelDeleted(c, i, point, deleted) -> Chart
 
-A point's label: custom text (LibreOffice's custom label fields), or none.
+A point's label: custom text (LibreOffice's custom label fields), or none. LibreOffice keeps no
+formatting of part of a label: a `RichTextString` with formatted runs is an error, and a styled
+string (StyledStrings.jl) is taken as its text. Format the whole label
+with [`setLabelTextProp`](@ref).
 """
 function setLabelText(c::AbstractChart, i::Integer, point::Integer, text::AbstractString)
+    # a styled string, made to be shown anywhere, is its text here; a formatted RichTextString is refused
+    if text isa RichTextString
+        all(r -> isempty(_norm_atts(r.atts)), text.runs) ||
+            throw(ODSError("LibreOffice keeps no formatting of part of a point's label: give plain text, and format the whole label with `setLabelTextProp`."))
+        text = text.text
+    end
+    text = String(text)
     o = _editable(c)
     _point_style!(o, i, point)                       # the point has an element of its own
     lbl = _tfrag1("<chart:data-label><text:p><text:span>" * _esct(text) * "</text:span></text:p></chart:data-label>")

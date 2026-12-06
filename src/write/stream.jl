@@ -248,25 +248,34 @@ end
     writerow!(sh::StreamSheet, row)
 
 Write the next row of a streamed sheet: a tuple, `NamedTuple` or vector of values (`missing`
-or `nothing` leave a cell empty).
+or `nothing` leave a cell empty). A streamed sheet can't add the text styles rich text needs: a
+`RichTextString` with formatted runs is an error, and a styled string (StyledStrings.jl) is written
+as its text. A value that can't be written leaves none of its row written.
 """
 function writerow!(sh::StreamSheet, row::Union{Tuple,NamedTuple,AbstractVector})
     sh.isopen || throw(ODSError("Can't write to sheet `$(sh.name)`: it is closed. A streamed sheet is closed when the next sheet is added, and when `streamods` returns."))
     length(row) > SheetCore.MAX_COLS && throw(ODSError("A row of $(length(row)) values is wider than a sheet ($(SheetCore.MAX_COLS) columns)."))
     sh.row >= SheetCore.MAX_ROWS && throw(ODSError("A sheet holds at most $(SheetCore.MAX_ROWS) rows."))
     io = sh.buf.io
+    start = position(io)
     print(io, "<table:table-row>")
     gap = 0
     any = false
-    for (j, v) in enumerate(values(row))
-        if v === missing || v === nothing
-            gap += 1
-            continue
+    try
+        for (j, v) in enumerate(values(row))
+            if v === missing || v === nothing
+                gap += 1
+                continue
+            end
+            gap > 0 && write_cell(io, nothing, sh.styles; repeat = gap)
+            gap = 0
+            _stream_cell!(io, sh, v, isempty(sh.colstyles) ? Int32(0) : get(sh.colstyles, j, Int32(0)))
+            any = true
         end
-        gap > 0 && write_cell(io, nothing, sh.styles; repeat = gap)
-        gap = 0
-        _stream_cell!(io, sh, v, isempty(sh.colstyles) ? Int32(0) : get(sh.colstyles, j, Int32(0)))
-        any = true
+    catch
+        truncate(io, start)          # a value that can't be written: none of its row is
+        seekend(io)
+        rethrow()
     end
     any || print(io, "<table:table-cell/>")
     print(io, "</table:table-row>")
@@ -284,6 +293,13 @@ function _stream_cell!(io::IOBuffer, sh::StreamSheet, v, colstyle::Int32 = Int32
     d = encode_value(v, style, _reset!(sh.pool))
     d === nothing || write_cell(io, d, sh.styles, sh.pool; display = sh.display)
     return nothing
+end
+# Rich text needs text styles, which a streamed sheet can't add once it has begun: runs without
+# formatting are plain text, and formatted ones an error rather than lost.
+function _stream_cell!(io::IOBuffer, sh::StreamSheet, v::RichTextString, colstyle::Int32 = Int32(0))
+    all(r -> isempty(_norm_atts(r.atts)), v.runs) ||
+        throw(ODSError("A streamed sheet can't hold rich text (`$(repr(v.text))`): write it to a sheet of `newods` or `openods`."))
+    return _stream_cell!(io, sh, v.text, colstyle)
 end
 writerow!(::StreamSheet, row) = throw(ODSError("`writerow!` takes a row as a tuple, `NamedTuple` or vector, got `$(typeof(row))`."))
 

@@ -19,7 +19,9 @@ function _run_props(st::StyleIndex, run::RichTextRun)
     ch = _Changes()
     get(a, :bold, false) in (true, 1) && _font_prop!(ch, "fo:font-weight", "bold")
     get(a, :italic, false) in (true, 1) && _font_prop!(ch, "fo:font-style", "italic")
-    get(a, :under, false) in (true, 1) && push!(ch, _UNDER_KEYS[1] => "solid", _UNDER_KEYS[2] => "auto", _UNDER_KEYS[3] => "font-color")
+    for kv in _under_props(a)
+        push!(ch, kv)
+    end
     get(a, :strike, false) in (true, 1) && push!(ch, _STRIKE_KEYS[1] => "solid", _STRIKE_KEYS[2] => "single")
     v = get(a, :vertAlign, nothing)
     v == "superscript" && push!(ch, "style:text-position" => "super 58%")       # LibreOffice's
@@ -97,8 +99,10 @@ function _rich_paragraphs(st::StyleIndex, rts::RichTextString)
     return String(take!(io))
 end
 
-# The attributes `setFont` can give a whole cell (all but super- and subscript).
-_cell_font_atts(a) = a === nothing || all(k -> k !== :vertAlign || a[k] == "baseline", keys(a))
+# The attributes `setFont` can give a whole cell: all but super- and subscript, an underline's colour
+# and underlines other than single and double.
+_cell_font_atts(a) = a === nothing ||
+    all(k -> k === :vertAlign ? a[k] == "baseline" : k === :under ? _underline(a[k]) in (nothing, :sng, :dbl) : k !== :underColor, keys(a))
 
 # A rich string written to cell (r, c), as XLSX.jl writes one: a single run (or runs without
 # attributes) as plain text, the run's attributes the cell's font; more as spans.
@@ -112,7 +116,8 @@ function _set_cell!(ws::Worksheet, row::Int, col::Int, rts::RichTextString)
         kw = Pair{Symbol,Any}[]
         get(a, :bold, false) in (true, 1) && push!(kw, :bold => true)
         get(a, :italic, false) in (true, 1) && push!(kw, :italic => true)
-        get(a, :under, false) in (true, 1) && push!(kw, :under => "single")
+        u = _underline(get(a, :under, false))
+        u === nothing || push!(kw, :under => u === :dbl ? "double" : "single")
         get(a, :strike, false) in (true, 1) && push!(kw, :strike => true)
         haskey(a, :color) && push!(kw, :color => a[:color])
         haskey(a, :size) && push!(kw, :size => a[:size])
@@ -142,7 +147,15 @@ function _text_atts(p::Dict{String,String})
     w = get(p, "fo:font-weight", "normal")
     (w == "bold" || something(tryparse(Int64, w), 0) >= 600) && push!(a, :bold => true)
     get(p, "fo:font-style", "normal") in ("italic", "oblique") && push!(a, :italic => true)
-    get(p, "style:text-underline-style", "none") != "none" && push!(a, :under => true)
+    u = _underline_of(p)
+    if u !== nothing
+        push!(a, :under => u === :sng ? true : String(u))
+        uc = get(p, "style:text-underline-color", "font-color")
+        if uc != "font-color"
+            rgb = SheetCore.parse_odf_color(uc)
+            rgb === nothing || push!(a, :underColor => rgb)
+        end
+    end
     (get(p, "style:text-line-through-style", "none") != "none" || get(p, "style:text-line-through-type", "none") != "none") &&
         push!(a, :strike => true)
     pos = get(p, "style:text-position", nothing)
