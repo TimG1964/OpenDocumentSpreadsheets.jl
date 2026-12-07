@@ -32,7 +32,7 @@ const TABLES = joinpath(DATA, "lo-tables.ods")
     @test_throws ODSError readods(joinpath(DATA, "no such file.ods"))
     @test_throws ODSError readods(IOBuffer("this is not a spreadsheet"))
     @test_throws ODSError readods(joinpath(DATA, "README.md"))
-    @test ODSError === SheetCore.SheetCoreError
+    @test ODSError === SheetCore.SpreadsheetError
 end
 
 @testset "sheets" begin

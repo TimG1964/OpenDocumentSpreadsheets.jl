@@ -1,6 +1,6 @@
 # Ported from XLSX.jl 0.13.4 test/test_files/cells/ranges.jl (MIT License, Copyright (c)
 # 2018-2026 Felipe Noronha Tavares and other contributors). See records/provenance.md.
-# Renamed: XLSX → SheetCore, XLSXError → SheetCoreError, EXCEL_MAX_* → MAX_*.
+# Renamed: XLSX → SheetCore, XLSXError → SpreadsheetError, EXCEL_MAX_* → MAX_*.
 # Also: the sheet-qualified constructors take the style explicitly (`SheetCellRef{SheetCore.ExcelStyle}(…)`, `nCR(SheetCore.ExcelStyle, …)`).
 # Left out (19 lines): the parts that need a workbook (`NonContiguousRange(sheet, ...)`,
 # `getcellrange`), which belong to a back end.
@@ -54,7 +54,7 @@
 
             @test SheetCore.ColumnRange("B1:D3") == SheetCore.ColumnRange("B:D")
 
-            @test_throws SheetCore.SheetCoreError SheetCore.ColumnRange("D:A")
+            @test_throws SheetCore.SpreadsheetError SheetCore.ColumnRange("D:A")
             @test collect(SheetCore.ColumnRange("B:D")) == ["B", "C", "D"]
             @test SheetCore.ColumnRange("B:D") == SheetCore.ColumnRange("B:D")
             @test hash(SheetCore.ColumnRange("B:D")) == hash(SheetCore.ColumnRange("B:D"))
@@ -63,7 +63,7 @@
             @test string(SheetCore.SheetColumnRange{SheetCore.ExcelStyle}("'My Sheet'!\$A:\$C")) == "'My Sheet'!A:C"
             @test string(SheetCore.SheetCellRange{SheetCore.ExcelStyle}("'My Sheet'!\$A\$1:\$B\$2")) == "'My Sheet'!A1:B2"
             @test SheetCore.SheetCellRange{SheetCore.ExcelStyle}("'My Sheet'!\$A\$1:\$B\$2").sheet == "My Sheet"
-            @test_throws SheetCore.SheetCoreError SheetCore.SheetColumnRange{SheetCore.ExcelStyle}("Sheet1!\$A:C")   # mixed anchoring
+            @test_throws SheetCore.SpreadsheetError SheetCore.SheetColumnRange{SheetCore.ExcelStyle}("Sheet1!\$A:C")   # mixed anchoring
 
         end
     end
@@ -83,7 +83,7 @@
         @test collect(cr) == ["2"]
 
         @test SheetCore.RowRange("B1:D3") == SheetCore.RowRange("1:3")
-        @test_throws SheetCore.SheetCoreError SheetCore.RowRange("5:2")
+        @test_throws SheetCore.SpreadsheetError SheetCore.RowRange("5:2")
         @test SheetCore.RowRange("2:5") == SheetCore.RowRange("2:5")
         @test hash(SheetCore.RowRange("2:5")) == hash(SheetCore.RowRange("2:5"))
 
@@ -103,10 +103,10 @@
         @test hash(SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!D1:D3,Sheet1!B1:B3")) == hash(SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!D1:D3,Sheet1!B1:B3"))
 
 
-        @test_throws SheetCore.SheetCoreError SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!D1:D3,B1:B3")
-        @test_throws SheetCore.SheetCoreError SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!D1:D3,Sheet2!B1:B3")
-        @test_throws SheetCore.SheetCoreError SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("B1:D3")
-        @test_throws SheetCore.SheetCoreError SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("2:5")
+        @test_throws SheetCore.SpreadsheetError SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!D1:D3,B1:B3")
+        @test_throws SheetCore.SpreadsheetError SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!D1:D3,Sheet2!B1:B3")
+        @test_throws SheetCore.SpreadsheetError SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("B1:D3")
+        @test_throws SheetCore.SpreadsheetError SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("2:5")
 
     end
 
@@ -118,8 +118,11 @@
     @testset "Base methods on references and ranges" begin
 
         # cell ranges and Base methods on references
-        # by position, row by row (XLSX.jl compares the strings, so A2 < B1 and B10 < B2)
+        # by position, row by row, as a range iterates (XLSX.jl compared the strings: A2 < B1, B10 < B2)
         @test isless(SheetCore.CellRef("B1"), SheetCore.CellRef("A2")) && isless(SheetCore.CellRef("B2"), SheetCore.CellRef("B10"))
+        @test isless(SheetCore.CellRange("B1:C2"), SheetCore.CellRange("A2:B3")) && isless(SheetCore.CellRange("A2:A3"), SheetCore.CellRange("A2:B3"))
+        rng = SheetCore.CellRange("A1:C3")
+        @test sort(reverse(collect(rng))) == collect(rng)          # sorted is the iteration order
         @test 2 in SheetCore.ColumnRange("A:C") && 2 in SheetCore.RowRange("1:3")
         @test convert(SheetCore.RowRange, "2:4") == SheetCore.RowRange("2:4")
         @test convert(SheetCore.RowRange, SheetCore.RowRange("2:4")) == SheetCore.RowRange("2:4")

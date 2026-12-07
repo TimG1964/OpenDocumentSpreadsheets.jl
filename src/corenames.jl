@@ -89,18 +89,19 @@ r.cellref                              # B2
 SheetCellRef("Data", CellRef("A1"))    # Data.A1
 ```
 """
-const SheetCellRef       = SheetCore.SheetCellRef{SheetCore.ODFStyle}
-const SheetCellRange     = SheetCore.SheetCellRange{SheetCore.ODFStyle}
-const SheetColumnRange   = SheetCore.SheetColumnRange{SheetCore.ODFStyle}
-const SheetRowRange      = SheetCore.SheetRowRange{SheetCore.ODFStyle}
-const NonContiguousRange = SheetCore.NonContiguousRange{SheetCore.ODFStyle}
-parse_sheet_ref(s::AbstractString) = SheetCore.parse_sheet_ref(SheetCore.ODFStyle, s)
+const SheetCellRef       = SheetCore.SheetCellRef{ODFStyle}
+const SheetCellRange     = SheetCore.SheetCellRange{ODFStyle}
+const SheetColumnRange   = SheetCore.SheetColumnRange{ODFStyle}
+const SheetRowRange      = SheetCore.SheetRowRange{ODFStyle}
+const NonContiguousRange = SheetCore.NonContiguousRange{ODFStyle}
+parse_sheet_ref(s::AbstractString) = SheetCore.parse_sheet_ref(ODFStyle, s)
 
 """
     ODSError
 
 The exception OpenDocumentSpreadsheets throws for its own errors: an invalid reference, a missing
 sheet, a file that is not an OpenDocument spreadsheet, and so on. `e isa ODSError` tells these apart
-from other errors, and `e.msg` is the message.
+from other errors, and `e.msg` is the message. It shows as `SpreadsheetError`, a name shared with
+other spreadsheet packages.
 """
-const ODSError = SheetCoreError
+const ODSError = SpreadsheetError

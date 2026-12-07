@@ -13,8 +13,9 @@
 #     instead of an XLSX `Worksheet` with its cache, stream or value rows
 #   - `resume` (XLSX's pre-fetched first row) is dropped; the header row is found by
 #     iterating the source again
-#   - `TableRow.cell_values` is `Vector{Any}` (values are `CellConcreteType`)
-#   - XLSXError → SheetCoreError; the sheet name for messages is passed in
+#   - `TableRow.cell_values` is `Vector{Any}` (values are `CellConcreteType`, which
+#     `eltype(TableRow)` declares, as in XLSX.jl)
+#   - XLSXError → SpreadsheetError; the sheet name for messages is passed in
 
 #
 # The row protocol. A row source is anything iterable (and re-iterable from the start)
@@ -59,7 +60,7 @@ struct Index # for TableRowIterator - based on DataFrames.jl
     function Index(column_range::Union{ColumnRange,AbstractString}, column_labels)
         syms = [Symbol(i) for i in column_labels]
         column_range = column_range isa ColumnRange ? column_range : ColumnRange(column_range)
-        length(unique(syms)) == length(syms) || throw(SheetCoreError("Column labels must be unique."))
+        length(unique(syms)) == length(syms) || throw(SpreadsheetError("Column labels must be unique."))
         lookup = Dict{Symbol,Int}(n => i for (i, n) in enumerate(syms))
         return new(lookup, syms, collect(column_range.start:column_range.stop))
     end
@@ -152,7 +153,7 @@ function eachtablerow(rows, cols::Union{ColumnRange,AbstractString};
     ms = _missing_string_set(missing_strings)
     column_range = cols isa ColumnRange ? cols : ColumnRange(cols)
     if column_labels !== nothing && length(column_labels) != length(column_range)
-        throw(SheetCoreError("`column_range` (length=$(length(column_range))) and `column_labels` (length=$(length(column_labels))) must have the same length."))
+        throw(SpreadsheetError("`column_range` (length=$(length(column_range))) and `column_labels` (length=$(length(column_labels))) must have the same length."))
     end
     first_row === nothing && (first_row = _find_first_row_with_data(rows, column_range.start, sheetname))
 
@@ -160,7 +161,7 @@ function eachtablerow(rows, cols::Union{ColumnRange,AbstractString};
     if column_labels === nothing
         if header
             hr = _find_row(rows, first_row)
-            hr === nothing && throw(SheetCoreError("Row $first_row not found in sheet $sheetname."))
+            hr === nothing && throw(SpreadsheetError("Row $first_row not found in sheet $sheetname."))
             for c in column_range.start:column_range.stop
                 v = table_row_value(hr, c)
                 push_unique!(col_lab, ismissing(v) ? "#Empty" : v isa AbstractString ? String(v) : string(v))
@@ -190,7 +191,7 @@ function eachtablerow(rows; sheetname::AbstractString = "", first_row::Union{Not
         column_range = _detect_column_range(r, cols, ci)
         return eachtablerow(rows, column_range; sheetname, first_row = row_number(r), keep_empty_rows, kw...)
     end
-    throw(SheetCoreError("Couldn't find a table in sheet $sheetname"))
+    throw(SpreadsheetError("Couldn't find a table in sheet $sheetname"))
 end
 
 # The contiguous columns from `cols[ci]` whose cells are not empty.
@@ -209,7 +210,7 @@ function _find_first_row_with_data(rows, column::Int, sheetname::AbstractString)
     for r in rows
         ismissing(table_row_value(r, column)) || return row_number(r)
     end
-    throw(SheetCoreError("Column $(encode_column_number(column)) has no data."))
+    throw(SpreadsheetError("Column $(encode_column_number(column)) has no data."))
 end
 
 function _find_row(rows, n::Int)
@@ -233,12 +234,12 @@ getdata(r::TableRow, n::Int) = r.cell_values[n]
 getdata(r::TableRow, ns::Union{AbstractVector{<:Integer},UnitRange{<:Integer}}) = Any[r.cell_values[x] for x in ns]
 function getdata(r::TableRow, label::Symbol)
     i = get(r.index.lookup, label, 0)
-    i == 0 && throw(SheetCoreError("Invalid column label: $label."))
+    i == 0 && throw(SpreadsheetError("Invalid column label: $label."))
     return r.cell_values[i]
 end
 Base.getindex(r::TableRow, x) = getdata(r, x)
 Base.length(r::TableRow) = table_columns_count(r)
-Base.eltype(::Type{TableRow}) = Any
+Base.eltype(::Type{TableRow}) = CellConcreteType   # as XLSX.jl: `collect(r)` is a Vector{CellConcreteType}
 function Base.iterate(r::TableRow, st = 1)
     st > length(r.cell_values) && return nothing
     return r.cell_values[st], st + 1

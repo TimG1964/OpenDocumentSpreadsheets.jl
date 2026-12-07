@@ -11,9 +11,9 @@ import Tables
     @test Tables.getcolumn(dt, 1) == [1, 2, 3]
     @test Tables.schema(dt).types == (Int, String)
     @test Tables.columntable(dt) == (n = [1, 2, 3], s = ["a", "b", "c"])
-    @test_throws SheetCore.SheetCoreError Tables.getcolumn(dt, :zz)
-    @test_throws SheetCore.SheetCoreError SheetCore.DataTable(Any[[1]], [:a, :b])
-    @test_throws SheetCore.SheetCoreError SheetCore.DataTable(Any[[1], [2]], [:a, :a])
+    @test_throws SheetCore.SpreadsheetError Tables.getcolumn(dt, :zz)
+    @test_throws SheetCore.SpreadsheetError SheetCore.DataTable(Any[[1]], [:a, :b])
+    @test_throws SheetCore.SpreadsheetError SheetCore.DataTable(Any[[1], [2]], [:a, :a])
 end
 
 @testset "column type inference" begin
@@ -29,8 +29,8 @@ end
     @test SheetCore._finish_column(col) isa Vector{Union{Missing,Float64}}
     @test SheetCore._finish_column(col)[1:2] == [1.0, 2.0]
     @test SheetCore._new_column(false) isa Vector{Any}
-    @test_throws SheetCore.SheetCoreError SheetCore.check_table_data_dimension(Any[[1, 2], [1]])
-    @test_throws SheetCore.SheetCoreError SheetCore.check_table_data_dimension(Any[(1, 2)])
+    @test_throws SheetCore.SpreadsheetError SheetCore.check_table_data_dimension(Any[[1, 2], [1]])
+    @test_throws SheetCore.SpreadsheetError SheetCore.check_table_data_dimension(Any[(1, 2)])
 end
 
 @testset "column labels" begin
@@ -47,16 +47,16 @@ end
     nt = (a = [1, 2], b = ["x", "y"])
     cols, names = SheetCore._table_to_arrays(nt)
     @test names == [:a, :b] && cols == Any[[1, 2], ["x", "y"]]
-    @test_throws SheetCore.SheetCoreError SheetCore._table_to_arrays(42)
+    @test_throws SheetCore.SpreadsheetError SheetCore._table_to_arrays(42)
     specs = [("S1", [[1, 2]], ["c"]), (:S2, [[3]], [:d])]
     @test SheetCore._is_sheet_spec_vector(specs)
     @test SheetCore._normalize_sheet_specs(specs) == [("S1", Any[[1, 2]], ["c"]), ("S2", Any[[3]], ["d"])]
     @test !SheetCore._is_sheet_spec_vector([(1, [[1]], ["c"])])
     @test occursin("element 1", SheetCore._shape_hint([(1, [[1]], ["c"])]))
     @test SheetCore._check_table_shape(Any[[1, 2], [3, 4]], [:a, :b]) == 2
-    @test_throws SheetCore.SheetCoreError SheetCore._check_table_shape(Any[[1, 2], [3]], [:a, :b])
-    @test_throws SheetCore.SheetCoreError SheetCore._check_table_shape(Any[], Symbol[])
-    @test_throws SheetCore.SheetCoreError SheetCore._sheetname_string(1)
+    @test_throws SheetCore.SpreadsheetError SheetCore._check_table_shape(Any[[1, 2], [3]], [:a, :b])
+    @test_throws SheetCore.SpreadsheetError SheetCore._check_table_shape(Any[], Symbol[])
+    @test_throws SheetCore.SpreadsheetError SheetCore._sheetname_string(1)
 end
 
 @testset "colours" begin
@@ -65,7 +65,7 @@ end
     @test SheetCore.get_color(:red) == "FFFF0000"
     @test SheetCore.get_color("grey") == SheetCore.get_color("gray")
     @test SheetCore.get_color(SheetCore.Colors.RGB(0, 0, 1)) == "FF0000FF"
-    @test_throws SheetCore.SheetCoreError SheetCore.get_color("not-a-colour")
+    @test_throws SheetCore.SpreadsheetError SheetCore.get_color("not-a-colour")
     @test SheetCore.odf_color("FFFF00") == "#ffff00"
     @test SheetCore.odf_color(:blue) == "#0000ff"
     @test SheetCore.parse_odf_color("#ffff00") == "FFFFFF00"
@@ -85,13 +85,13 @@ end
     @test SheetCore._autofit_columns("B:D") == Set(2:4)
     @test SheetCore._autofit_columns("A,C") == Set([1, 3])
     @test SheetCore._autofit_columns(:) === nothing
-    @test_throws SheetCore.SheetCoreError SheetCore._autofit_columns("1x")
+    @test_throws SheetCore.SpreadsheetError SheetCore._autofit_columns("1x")
 end
 
 @testset "errors and limits" begin
     @test SheetCore.MAX_ROWS == 1_048_576 && SheetCore.MAX_COLS == 16_384
-    @test sprint(showerror, SheetCore.SheetCoreError("boom")) == "ODSError: boom"     # the name the package sets
-    @test sprint(show, OpenDocumentSpreadsheets.ODSError("boom")) == "ODSError(\"boom\")"
+    @test sprint(showerror, SheetCore.SpreadsheetError("boom")) == "SpreadsheetError: boom"   # one name, shared with XLSX.jl
+    @test sprint(show, OpenDocumentSpreadsheets.ODSError("boom")) == "SpreadsheetError(\"boom\")"
     @test string(SheetCore.CellRef(SheetCore.MAX_ROWS, SheetCore.MAX_COLS)) == "XFD1048576"
 end
 

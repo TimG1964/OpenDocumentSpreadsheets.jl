@@ -87,13 +87,13 @@ function _plain_ref(ref::AbstractString)
     return replace(ref, "\$" => "")
 end
 
-_is_list(ref::AbstractString) = length(SheetCore._split_unquoted(ref, ('~', ','))) > 1
+_is_list(ref::AbstractString) = length(_split_unquoted(ref, ('~', ','))) > 1
 
 # A list of areas on `ws`; areas may leave the sheet out (`A1:A4,C1`, `A1~C1`).
 function _nc_on_sheet(ws::Worksheet, ref::AbstractString)::NonContiguousRange
     areas = Vector{Union{CellRef,CellRange}}()
-    for it in SheetCore._split_unquoted(ref, ('~', ','))
-        s, x = SheetCore._odf_parse_area(it)
+    for it in _split_unquoted(ref, ('~', ','))
+        s, x = _odf_parse_area(it)
         s === nothing || do_sheet_names_match(ws, s)
         x isa Union{CellRef,CellRange} ||
             throw(ODSError("`$ref`: a list of ranges holds cells and cell ranges only."))

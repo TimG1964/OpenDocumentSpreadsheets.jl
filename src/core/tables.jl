@@ -7,7 +7,7 @@
 # src/writetable.jl; line ranges in records/provenance.md),
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors.
 # Changes from XLSX.jl:
-#   - XLSXError → SheetCoreError; EXCEL_MAX_ROWS/EXCEL_MAX_COLS → MAX_ROWS/MAX_COLS
+#   - XLSXError → SpreadsheetError; EXCEL_MAX_ROWS/EXCEL_MAX_COLS → MAX_ROWS/MAX_COLS
 #   - the messages that named Excel or XLSX-only functions are made format-neutral
 #   - `push_unique!` keeps only its string method (the other one reads XLSX cells)
 #   - `CellConcreteType` gains `Dates.CompoundPeriod` (ODF durations of 24 hours or
@@ -40,13 +40,13 @@ struct DataTable
         )
 
         if length(data) != length(column_labels)
-            throw(SheetCoreError("Data has $(length(data)) columns but $(length(column_labels)) column labels."))
+            throw(SpreadsheetError("Data has $(length(data)) columns but $(length(column_labels)) column labels."))
         end
 
         column_label_index = Dict{Symbol, Int}()
         for (i, sym) in enumerate(column_labels)
             if haskey(column_label_index, sym)
-                throw(SheetCoreError("DataTable has repeated label for column `$sym`"))
+                throw(SpreadsheetError("DataTable has repeated label for column `$sym`"))
             end
             column_label_index[sym] = i
         end
@@ -64,7 +64,7 @@ Tables.getcolumn(dt::DataTable, i::Int) = dt.data[i]
 
 function Tables.getcolumn(dt::DataTable, column_label::Symbol)
     if !haskey(dt.column_label_index, column_label)
-        throw(SheetCoreError("Column `$column_label` not found."))
+        throw(SpreadsheetError("Column `$column_label` not found."))
     end
 
     column_index = dt.column_label_index[column_label]
@@ -142,12 +142,12 @@ end
 function check_table_data_dimension(data::Vector)
     isempty(data) && return
     for (i, col) in enumerate(data)
-        isa(col, Vector) || throw(SheetCoreError("Data type at index $i is not a vector. Found: $(typeof(col))."))
+        isa(col, Vector) || throw(SpreadsheetError("Data type at index $i is not a vector. Found: $(typeof(col))."))
     end
     length(data) == 1 && return
     row_count = length(data[1])
     for (i, col) in enumerate(@view data[2:end])
-        length(col) == row_count || throw(SheetCoreError("Not all columns have the same number of rows. Check column $(i+1)."))
+        length(col) == row_count || throw(SpreadsheetError("Not all columns have the same number of rows. Check column $(i+1)."))
     end
 end
 
@@ -192,7 +192,7 @@ _as_vector(y) = collect(y)
 
 _sheetname_string(name::AbstractString) = String(name)
 _sheetname_string(name::Symbol) = String(name)
-_sheetname_string(name) = throw(SheetCoreError(
+_sheetname_string(name) = throw(SpreadsheetError(
     "Sheet name must be an `AbstractString` or `Symbol`, got `$(typeof(name))`. " *
     "Write sheets as `\"Sheet1\" => table` or `:Sheet1 => table`."))
 
@@ -238,7 +238,7 @@ function _table_to_arrays(x)
         colnames = collect(Symbol, Tables.columnnames(x))
         return columns, colnames
     else
-        throw(SheetCoreError("$(typeof(x)) does not implement Tables.jl interface." * _shape_hint(x)))
+        throw(SpreadsheetError("$(typeof(x)) does not implement Tables.jl interface." * _shape_hint(x)))
     end
 end
 
@@ -246,14 +246,14 @@ end
 # to fit in a sheet.
 function _check_table_shape(data, columnnames)::Int
     col_count = length(data)
-    col_count != length(columnnames) && throw(SheetCoreError("Column count mismatch between `data` ($col_count columns) and `columnnames` ($(length(columnnames)) columns)."))
-    col_count <= 0 && throw(SheetCoreError("Can't write table with no columns."))
-    col_count > MAX_COLS && throw(SheetCoreError("`data` contains $col_count columns, but a sheet holds at most $MAX_COLS; must reduce `data` size"))
+    col_count != length(columnnames) && throw(SpreadsheetError("Column count mismatch between `data` ($col_count columns) and `columnnames` ($(length(columnnames)) columns)."))
+    col_count <= 0 && throw(SpreadsheetError("Can't write table with no columns."))
+    col_count > MAX_COLS && throw(SpreadsheetError("`data` contains $col_count columns, but a sheet holds at most $MAX_COLS; must reduce `data` size"))
     row_count = length(data[1])
-    row_count > MAX_ROWS - 1 && throw(SheetCoreError("`data` contains $row_count rows, but a sheet holds at most $(MAX_ROWS-1) below its header row; must reduce `data` size"))
+    row_count > MAX_ROWS - 1 && throw(SpreadsheetError("`data` contains $row_count rows, but a sheet holds at most $(MAX_ROWS-1) below its header row; must reduce `data` size"))
     if col_count > 1
         for c in 2:col_count
-            length(data[c]) != row_count && throw(SheetCoreError("Row count mismatch between column 1 ($row_count rows) and column $c ($(length(data[c])) rows)."))
+            length(data[c]) != row_count && throw(SpreadsheetError("Row count mismatch between column 1 ($row_count rows) and column $c ($(length(data[c])) rows)."))
         end
     end
     return row_count

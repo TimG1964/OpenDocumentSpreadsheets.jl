@@ -118,7 +118,7 @@ end
     @test x ≈ 46344 + (13 * 3600 + 45 * 60 + 30.25) / 86400
     @test SheetCore.serial_to_datetime(x) == dt
     @test SheetCore.serial_to_datetime(-0.5) == DateTime(1899, 12, 29, 12)
-    @test_throws SheetCore.SheetCoreError SheetCore.serial_to_datetime(NaN)
+    @test_throws SheetCore.SpreadsheetError SheetCore.serial_to_datetime(NaN)
 end
 
 @testset "displayed text with an epoch" begin
@@ -142,4 +142,15 @@ end
     # numbers are unaffected by the epoch
     @test t(1234.5, "#,##0.00") == "1,234.50"
     @test t(-0.25, "0%") == "-25%"
+end
+
+@testset "from XLSX.jl after 0.13.4" begin
+    # Excel shows no date after 9999-12-31: day 2958466 in the 1900 system, 2957004 in 1904
+    @test SheetCore._display_text(2958465.0, "yyyy-mm-dd") == "9999-12-31"
+    @test SheetCore._display_text(2958466.0, "yyyy-mm-dd") == "#"^11
+    @test SheetCore._display_text(2957004.0, "yyyy-mm-dd"; date1904=true) == "#"^11
+    # with an epoch (ODF's null date) the limit doesn't apply
+    @test SheetCore._display_text(2958466.0, "yyyy-mm-dd"; epoch=SheetCore.DEFAULT_NULL_DATE) == "10000-01-01"
+    # a fraction's whole part past 1e18 is written out (it threw InexactError)
+    @test SheetCore._display_text(1.0e20, "# ?/?") == "100000000000000000000    "
 end

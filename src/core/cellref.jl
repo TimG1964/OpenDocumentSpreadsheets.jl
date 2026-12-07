@@ -6,15 +6,17 @@
 # and quoteit/unquoteit from src/workbook.jl),
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors.
 # See records/provenance.md. Changes from XLSX.jl:
-#   - XLSXError → SheetCoreError; EXCEL_MAX_ROWS/EXCEL_MAX_COLS → MAX_ROWS/MAX_COLS
+#   - XLSXError → SpreadsheetError; EXCEL_MAX_ROWS/EXCEL_MAX_COLS → MAX_ROWS/MAX_COLS
 #   - dropped: the `==` methods for XLSX formula types, and
 #     `NonContiguousRange(::Worksheet, ...)` (both need XLSX types)
 #   - docstring examples say `SheetCore.` instead of `XLSX.`
 #   - the sheet-qualified types take a style parameter, `ExcelStyle` (XLSX.jl's
-#     `Sheet1!A1`, parsed and printed as before) or `ODFStyle` (LibreOffice's `Sheet1.A1`).
+#     `Sheet1!A1`, parsed and printed as before) or a back end's own style (a subtype of
+#     `RefStyle` it defines, with methods of `_sheet_prefix`, `_list_separator`, the
+#     constructors and `parse_sheet_ref`; OpenDocumentSpreadsheets defines `ODFStyle`).
 #     `string` uses `_sheet_prefix`/`_list_separator` for the style. The Excel parsers are
 #     now the `{ExcelStyle}` constructors, and `nCR` takes the style first. There are no
-#     style-less constructors. The ODFStyle parser and `parse_sheet_ref` are new.
+#     style-less constructors. `parse_sheet_ref` is new.
 
 
 struct CellPosition
@@ -64,7 +66,7 @@ struct CellRef
     # default `CellRef(::Int32, ::Int32)` was bypassed by Int32 arguments, every call on 32-bit.)
     function CellRef(row::Integer, col::Integer)
         (1 <= row <= MAX_ROWS && 1 <= col <= MAX_COLS) ||
-            throw(SheetCoreError("Row $row, column $col is not a cell: rows are 1 to $MAX_ROWS and columns 1 to $MAX_COLS."))
+            throw(SpreadsheetError("Row $row, column $col is not a cell: rows are 1 to $MAX_ROWS and columns 1 to $MAX_COLS."))
         return new(Int32(row), Int32(col))
     end
 end
@@ -99,7 +101,7 @@ struct CellRange <: ContiguousCellRange
         right = column_number(b)
 
         if left > right || top > bottom
-            throw(SheetCoreError("Invalid CellRange. Start cell should be at the top left corner of the range."))
+            throw(SpreadsheetError("Invalid CellRange. Start cell should be at the top left corner of the range."))
         end
 
         return new(a, b)
@@ -112,7 +114,7 @@ struct ColumnRange <: ContiguousCellRange
 
     function ColumnRange(a::Integer, b::Integer)
         if a > b 
-            throw(SheetCoreError("Invalid ColumnRange. Start column must be located before end column."))
+            throw(SpreadsheetError("Invalid ColumnRange. Start column must be located before end column."))
         end
         return new(a, b)
     end
@@ -123,7 +125,7 @@ struct RowRange <: ContiguousCellRange
 
     function RowRange(a::Integer, b::Integer)
         if a > b
-            throw(SheetCoreError("Invalid RowRange. Start row must be located before end row."))
+            throw(SpreadsheetError("Invalid RowRange. Start row must be located before end row."))
         end
         return new(a, b)
     end
@@ -133,19 +135,22 @@ end
 # Reference styles. A sheet-qualified reference carries the style of the package
 # that made it, so that each package's users only ever see their own notation, even with
 # both packages loaded in one session:
-#   ExcelStyle: Sheet1!A1, 'My sheet'!A1:B2, lists joined by ","   (XLSX.jl)
-#   ODFStyle:   Sheet1.A1, 'My sheet'.A1:B2, lists joined by "~"   (OpenDocumentSpreadsheets, as LibreOffice
-#               shows references)
-# Each back end binds the names to its own style, e.g. in OpenDocumentSpreadsheets
-#   const SheetCellRef = SheetCore.SheetCellRef{SheetCore.ODFStyle}
+#   ExcelStyle: Sheet1!A1, 'My sheet'!A1:B2, lists joined by ","   (XLSX.jl), defined here
+#   any other:  defined by its back end, as a subtype of RefStyle with methods of
+#               _sheet_prefix, _list_separator, the string constructors and parse_sheet_ref
+#               (OpenDocumentSpreadsheets' ODFStyle: Sheet1.A1, lists joined by "~")
+# Each back end binds the names to its own style, e.g. in XLSX.jl
+#   const SheetCellRef = SheetCore.SheetCellRef{SheetCore.ExcelStyle}
 # There are deliberately no style-less constructors: the core always knows which style.
 #
 
 """
     RefStyle
 
-The notation a sheet-qualified reference is written and shown in: [`ExcelStyle`](@ref)
-(`Sheet1!A1`) or [`ODFStyle`](@ref) (`Sheet1.A1`, as LibreOffice shows).
+The notation a sheet-qualified reference is written and shown in. The core defines
+[`ExcelStyle`](@ref) (`Sheet1!A1`); a back end with another notation defines its own subtype,
+with methods of `_sheet_prefix`, `_list_separator`, the string constructors and
+[`parse_sheet_ref`](@ref).
 """
 abstract type RefStyle end
 
@@ -158,16 +163,6 @@ accepts only this form.
 struct ExcelStyle <: RefStyle end
 
 """
-    ODFStyle <: RefStyle
-
-LibreOffice's notation: `Sheet1.A1`, `'My sheet'.A1:B2`, `'My sheet'.A:C`, lists of
-ranges joined by `~`. Parsing also accepts absolute marks (`\$Sheet1.\$A\$1`), a sheet named on
-both ends of a range (`'S'.A1:'S'.B2`), lists joined by `,`, and the `!` form other spreadsheet
-programs use.
-"""
-struct ODFStyle <: RefStyle end
-
-"""
     SheetCellRef{S<:RefStyle}(ref::AbstractString)
     SheetCellRef{S<:RefStyle}(sheet::AbstractString, cellref::CellRef)
 
@@ -178,17 +173,13 @@ the fields `sheet` and `cellref`. `S` is the notation it is parsed from and show
 `SheetCellRef{ExcelStyle}("Sheet1!B2")` refers to cell `B2` on sheet `Sheet1`. A sheet name
 containing spaces or other special characters is quoted, as in Excel:
 `SheetCellRef{ExcelStyle}("'Sheet 1'!B2")`, which
-`SheetCellRef{ExcelStyle}("Sheet 1", CellRef("B2"))` also gives. In `ODFStyle` the same
-cell is `Sheet1.B2` and `'Sheet 1'.B2`.
+`SheetCellRef{ExcelStyle}("Sheet 1", CellRef("B2"))` also gives.
 
 # Examples
 
 ```julia
 julia> r = SheetCore.SheetCellRef{SheetCore.ExcelStyle}("Sheet1!B2")
 Sheet1!B2
-
-julia> SheetCore.SheetCellRef{SheetCore.ODFStyle}("'My sheet'.B2")
-'My sheet'.B2
 
 julia> r.sheet
 "Sheet1"
@@ -233,33 +224,33 @@ refstyle(::Union{SheetCellRef{S},SheetCellRange{S},NonContiguousRange{S},
 function CellRef(n::AbstractString)
     i = 1
     len = ncodeunits(n)
-    len == 0 && throw(SheetCoreError("$n is not a valid CellRef."))
+    len == 0 && throw(SpreadsheetError("$n is not a valid CellRef."))
 
     # scan letters for column (bytes: a non-ASCII character's bytes are never 'A':'Z')
     while i <= len && UInt8('A') <= codeunit(n, i) <= UInt8('Z')
         i += 1
     end
     col_end = i - 1
-    col_end == 0 && throw(SheetCoreError("$n is not a valid CellRef."))
+    col_end == 0 && throw(SpreadsheetError("$n is not a valid CellRef."))
     
     # decode column number inline (no SubString, no decode_column_number call); a number
     # past the last column stops it, so it can't overflow
     col = Int64(0)
     for j in 1:col_end
         col = col * 26 + (codeunit(n, j) - UInt8('A') + 1)
-        col > MAX_COLS && throw(SheetCoreError("$n is not a valid CellRef: its column is past the last, $(encode_column_number(MAX_COLS))."))
+        col > MAX_COLS && throw(SpreadsheetError("$n is not a valid CellRef: its column is past the last, $(encode_column_number(MAX_COLS))."))
     end
 
     # parse row number inline (no SubString, no parse() call)
     row = Int64(0)
     while i <= len
         c = codeunit(n, i)
-        (c < UInt8('0') || c > UInt8('9')) && throw(SheetCoreError("$n is not a valid CellRef."))
+        (c < UInt8('0') || c > UInt8('9')) && throw(SpreadsheetError("$n is not a valid CellRef."))
         row = row * 10 + (c - UInt8('0'))
-        row > MAX_ROWS && throw(SheetCoreError("$n is not a valid CellRef: its row is past the last, $MAX_ROWS."))
+        row > MAX_ROWS && throw(SpreadsheetError("$n is not a valid CellRef: its row is past the last, $MAX_ROWS."))
         i += 1
     end
-    row == 0 && throw(SheetCoreError("$n is not a valid CellRef."))
+    row == 0 && throw(SpreadsheetError("$n is not a valid CellRef."))
 
     return CellRef(Int32(row), Int32(col))
 end
@@ -269,23 +260,25 @@ end
 @inline column_number(p::CellPosition) = p.column
 @inline CellRef(p::CellPosition) = CellRef(row_number(p), column_number(p))
 
-# Converts column name to a column number. See also SheetCore.encode_column_number.
+# Converts column name to a column number, in either case as Excel reads formulas (`b` is
+# `B`, as in XLSX.jl). See also SheetCore.encode_column_number.
 # Only the letters A to Z make a name. A name past the last column gives MAX_COLS + 1, however
 # long it is, so the number can't overflow; callers compare it with MAX_COLS.
 function decode_column_number(column_name::AbstractString) :: Int
     result = 0
     for c in column_name
-        'A' <= c <= 'Z' || throw(SheetCoreError("$column_name is not a valid column name: a column is named by the letters A to Z."))
+        c = uppercase(c)
+        'A' <= c <= 'Z' || throw(SpreadsheetError("$column_name is not a valid column name: a column is named by the letters A to Z."))
         result = min(result * 26 + (c - 'A' + 1), MAX_COLS + 1)
     end
-    result == 0 && throw(SheetCoreError("A column name can't be empty."))
+    result == 0 && throw(SpreadsheetError("A column name can't be empty."))
     return result
 end
 
 # Converts column number to a column name. See also SheetCore.decode_column_number.
 function encode_column_number(column_number::Integer) :: String
     if column_number <= 0 || column_number > MAX_COLS
-        throw(SheetCoreError("Column number should be in the range from 1 to $MAX_COLS."))
+        throw(SpreadsheetError("Column number should be in the range from 1 to $MAX_COLS."))
     end
 
     third_letter_sequence = div(column_number - 26 - 1, 26*26)
@@ -335,7 +328,8 @@ Base.show(io::IO, c::CellRef) = print(io, c)
 Base.string(c::CellRef) = sprint(print, c)
 Base.:(==)(c1::CellRef, c2::CellRef) = c1.row_number == c2.row_number && c1.column_number == c2.column_number
 Base.hash(c::CellRef, h::UInt) = hash(c.column_number, hash(c.row_number, h))
-# By position, row by row (A1, B1, A2): the string order put B10 before B2
+# By position, row by row (A1, B1, …, A2), the order a range iterates in and Excel reads a
+# sheet in. (XLSX.jl compared the strings, from 0.11.0, so that B10 < B2.)
 Base.isless(c1::CellRef, c2::CellRef) = isless((c1.row_number, c1.column_number), (c2.row_number, c2.column_number))
 cellname(c::CellRef) :: String = string(encode_column_number(column_number(c))) * string(row_number(c))
 
@@ -375,7 +369,7 @@ const RGX_CELLNAME_RIGHT = r"[0-9]+$"
 
 # Splits a string representing a cell name to its column name and row number.
 @inline function split_cellname(n::AbstractString)
-    !isascii(n) && throw(SheetCoreError("$n is not a valid cell name."))
+    !isascii(n) && throw(SpreadsheetError("$n is not a valid cell name."))
     for (i, c) in enumerate(n)
         if isdigit(c) # this block is safe since n is encoded as ASCII
             column_name = SubString(n, 1, i-1)
@@ -385,7 +379,7 @@ const RGX_CELLNAME_RIGHT = r"[0-9]+$"
         end
     end
 
-    throw(SheetCoreError("Couldn't split (column_name, row) for cellname $n."))
+    throw(SpreadsheetError("Couldn't split (column_name, row) for cellname $n."))
 end
 
 # Whether Excel would read `name` as a cell address, in A1 or R1C1 style and in any case
@@ -441,7 +435,7 @@ julia> SheetCore.split_cellrange("AB12:CD24")
 """
 @inline function split_cellrange(n::AbstractString)
     s = split(n, ":")
-    length(s) != 2 && throw(SheetCoreError("$n is not a valid cell range."))
+    length(s) != 2 && throw(SpreadsheetError("$n is not a valid cell range."))
     return s[1], s[2]
 end
 
@@ -472,7 +466,7 @@ macro ref_str(ref)
 end
 
 function CellRange(r::AbstractString)
-    !occursin(RGX_CELLRANGE, r) && throw(SheetCoreError("Invalid cell range: $r."))
+    !occursin(RGX_CELLRANGE, r) && throw(SpreadsheetError("Invalid cell range: $r."))
     start_name, stop_name = split_cellrange(r)
     return CellRange(CellRef(start_name), CellRef(stop_name))
 end
@@ -483,7 +477,7 @@ Base.string(cr::CellRange) = string(cr.start)*":"*string(cr.stop)
 Base.show(io::IO, cr::CellRange) = print(io, string(cr))
 Base.:(==)(cr1::CellRange, cr2::CellRange) = cr1.start == cr2.start && cr1.stop == cr2.stop
 Base.hash(cr::CellRange, h::UInt) = hash(cr.stop, hash(cr.start, h))
-Base.isless(cr1::CellRange, cr2::CellRange) = isless((cr1.start, cr1.stop), (cr2.start, cr2.stop))   # by position, as CellRef
+Base.isless(cr1::CellRange, cr2::CellRange) = isless((cr1.start, cr1.stop), (cr2.start, cr2.stop))   # by position: start, then stop
 
 macro range_str(cellrange)
     CellRange(cellrange)
@@ -589,7 +583,7 @@ For example, for a range "B2:D4", we have:
 * "D4" relative position is (3, 3)
 """
 function relative_cell_position(ref::CellRef, rng::CellRange)
-    ref ∉ rng && throw(SheetCoreError("$ref is outside range $rng."))
+    ref ∉ rng && throw(SpreadsheetError("$ref is outside range $rng."))
 
     top = row_number(rng.start)
     left = column_number(rng.start)
@@ -617,7 +611,7 @@ Base.in(row_number::Integer, rng::RowRange) = rng.start <= row_number && row_num
 
 function cell_offset(from::CellRef, to::CellRef) # return tuple (row_offset, column_offset) between `from` and `to` cells
     offset = (to.row_number - from.row_number, to.column_number - from.column_number)
-    (first(offset)>=0 && last(offset) >=0) || throw(SheetCoreError("The 'to' cell cannot be above or to the left of the 'from' cell."))
+    (first(offset)>=0 && last(offset) >=0) || throw(SpreadsheetError("The 'to' cell cannot be above or to the left of the 'from' cell."))
     return offset
 end
 
@@ -657,7 +651,13 @@ function is_valid_column_range(r::AbstractString) :: Bool
 end
 function is_valid_row_range(r::AbstractString) :: Bool
     if occursin(RGX_SINGLE_ROW, r)
-        return is_valid_row_name(r)
+        # A single row out of the sheet's range is an error, not `false`, as in XLSX.jl
+        # (whose tests pin it). `tryparse`: a number too long for an Int is out of range too.
+        row_number = something(tryparse(Int64, r), Int64(0))
+        if row_number <= 0 || row_number > MAX_ROWS
+            throw(SpreadsheetError("Row number should be in the range from 1 to $MAX_ROWS."))
+        end
+        return true
     end
     if !occursin(RGX_ROW_RANGE, r)
         return false
@@ -674,7 +674,7 @@ function RowRange(r::AbstractString)
         cr=CellRange(r)
         return RowRange(row_number(cr.start), row_number(cr.stop))
     end
-    !is_valid_row_range(r) && throw(SheetCoreError("Invalid row range: $r."))
+    !is_valid_row_range(r) && throw(SpreadsheetError("Invalid row range: $r."))
     start_name, stop_name = split_sheet_range(r) 
     return RowRange(parse(Int, start_name), parse(Int, stop_name))
 end
@@ -683,7 +683,7 @@ function ColumnRange(r::AbstractString)
         cr=CellRange(r)
         return ColumnRange(column_number(cr.start), column_number(cr.stop))
     end
-        !is_valid_column_range(r) && throw(SheetCoreError("Invalid column range: $r."))
+        !is_valid_column_range(r) && throw(SpreadsheetError("Invalid column range: $r."))
     start_name, stop_name = split_sheet_range(r)
     return ColumnRange(decode_column_number(start_name), decode_column_number(stop_name))
 end
@@ -734,19 +734,16 @@ end
 
 function Base.length(rng::CellRange)
     (r, c) = size(rng)
-    return r * c
+    return Int64(r) * c    # a whole sheet's cells are past Int32
 end
 
 #
 # SheetCellRef, SheetCellRange, SheetColumnRange, SheetRowRange, NonContiguousRange
 #
 
-# The sheet prefix and the list separator of each style. LibreOffice quotes the same sheet
-# names Excel does, so both use `quoteit`.
+# The sheet prefix and the list separator of each style (a back end adds methods for its own).
 _sheet_prefix(::Type{ExcelStyle}, sheet::AbstractString) = string(quoteit(sheet), "!")
-_sheet_prefix(::Type{ODFStyle}, sheet::AbstractString) = string(quoteit(sheet), ".")
 _list_separator(::Type{ExcelStyle}) = ","
-_list_separator(::Type{ODFStyle}) = "~"
 
 # Equality and hashing ignore the style: it is how a reference is written, not what it
 # refers to.
@@ -905,7 +902,7 @@ const RGX_SHEET_COLUMN_RANGE_RIGHT_FIXED = r"\$[A-Z]?[A-Z]?[A-Z]:\$[A-Z]?[A-Z]?[
 const RGX_SHEET_ROW_RANGE_RIGHT_FIXED    = r"\$[1-9][0-9]*:\$[1-9][0-9]*$"
 
 function parse_sheetname_from_sheetcell_name(n::AbstractString) :: SubString
-    !occursin(RGX_SHEET_PREFIX, n) && throw(SheetCoreError("$n is not a SheetCell reference."))
+    !occursin(RGX_SHEET_PREFIX, n) && throw(SpreadsheetError("$n is not a SheetCell reference."))
     sheetname = match(RGX_SHEET_PREFIX, n).match
     sheetname = SubString(sheetname, firstindex(sheetname), prevind(sheetname, lastindex(sheetname)))
     return sheetname
@@ -918,7 +915,7 @@ function SheetCellRef{ExcelStyle}(n::AbstractString)
         fixed_cellname = match(RGX_SHEET_CELLNAME_RIGHT_FIXED, n).match
         cellref = CellRef(replace(fixed_cellname, "\$" => ""))
     else
-        !is_valid_sheet_cellname(n) && throw(SheetCoreError("$n is not a valid SheetCellRef."))
+        !is_valid_sheet_cellname(n) && throw(SpreadsheetError("$n is not a valid SheetCellRef."))
         cellref = CellRef(match(RGX_SHEET_CELLNAME_RIGHT, n).match)
     end
     sheetname = unquoteit(parse_sheetname_from_sheetcell_name(n))
@@ -932,7 +929,7 @@ function SheetCellRange{ExcelStyle}(n::AbstractString)
         fixed_cellrange = match(RGX_SHEET_CELLRANGE_RIGHT_FIXED, n).match
         cellrange = CellRange(replace(fixed_cellrange, "\$" => ""))
     else
-        !is_valid_sheet_cellrange(n) && throw(SheetCoreError("$n is not a valid SheetCellRange."))
+        !is_valid_sheet_cellrange(n) && throw(SpreadsheetError("$n is not a valid SheetCellRange."))
         cellrange = CellRange(match(RGX_SHEET_CELLRANGE_RIGHT, n).match)
     end
 
@@ -947,7 +944,7 @@ function SheetColumnRange{ExcelStyle}(n::AbstractString)
         fixed = match(RGX_SHEET_COLUMN_RANGE_RIGHT_FIXED, n).match
         column_range = ColumnRange(replace(fixed, "\$" => ""))
     else
-        !is_valid_sheet_column_range(n) && throw(SheetCoreError("$n is not a valid SheetColumnRange."))
+        !is_valid_sheet_column_range(n) && throw(SpreadsheetError("$n is not a valid SheetColumnRange."))
         column_range = ColumnRange(match(RGX_SHEET_COLUMN_RANGE_RIGHT, n).match)
     end
 
@@ -962,7 +959,7 @@ function SheetRowRange{ExcelStyle}(n::AbstractString)
         fixed = match(RGX_SHEET_ROW_RANGE_RIGHT_FIXED, n).match
         row_range = RowRange(replace(fixed, "\$" => ""))
     else
-        !is_valid_sheet_row_range(n) && throw(SheetCoreError("$n is not a valid SheetRowRange."))
+        !is_valid_sheet_row_range(n) && throw(SpreadsheetError("$n is not a valid SheetRowRange."))
         row_range = RowRange(match(RGX_SHEET_ROW_RANGE_RIGHT, n).match)
     end
 
@@ -987,13 +984,30 @@ is_valid_fixed_sheet_row_range(s::AbstractString)    = occursin(RGX_FIXED_SHEET_
 
 is_valid_non_contiguous_range(v::AbstractString) :: Bool = is_valid_non_contiguous_cellrange(v) || is_valid_non_contiguous_sheetcellrange(v)
 
+# The comma-separated parts of `v`, a comma in a quoted sheet name ('Q1, Q2'!A1) being
+# part of the name. (From XLSX.jl, after 0.13.4.)
+function _split_refs(v::AbstractString)::Vector{String}
+    parts = String[]
+    s = String(v)
+    quoted = false
+    from = firstindex(s)
+    for i in eachindex(s)
+        c = s[i]
+        if c == '''
+            quoted = !quoted        # a doubled quote in a name toggles twice
+        elseif c == ',' && !quoted
+            push!(parts, s[from:prevind(s, i)])
+            from = nextind(s, i)
+        end
+    end
+    push!(parts, s[from:end])
+    return parts
+end
+
 function is_valid_non_contiguous_sheetcellrange(v::AbstractString) :: Bool
 
-    if !occursin(",", string(v)) # Non-contiguous ranges are comma separated `SheetCellRef-like` or `SheetCellRange-like` strings
-        return false
-    end
-
-    ranges = split(v, ",")
+    ranges = _split_refs(v)   # Non-contiguous ranges are comma separated `SheetCellRef-like` or `SheetCellRange-like` strings
+    length(ranges) > 1 || return false
     for r in ranges
         if !is_valid_sheet_cellname(r) && !is_valid_sheet_cellrange(r) && !is_valid_fixed_sheet_cellname(r) && !is_valid_fixed_sheet_cellrange(r)
             return false
@@ -1029,19 +1043,19 @@ end
 
 function NonContiguousRange{ExcelStyle}(v::AbstractString)::NonContiguousRange{ExcelStyle}
 
-    !is_valid_non_contiguous_sheetcellrange(v) && throw(SheetCoreError("$v is not a valid non-contiguous sheetcell range."))
+    !is_valid_non_contiguous_sheetcellrange(v) && throw(SpreadsheetError("$v is not a valid non-contiguous sheetcell range."))
     
-    ranges = string.(split(v, ","))
+    ranges = _split_refs(v)
     firstsheet = parse_sheetname_from_sheetcell_name(ranges[1])
     if !all(parse_sheetname_from_sheetcell_name(r) == firstsheet for r in ranges)
-        throw(SheetCoreError("All `CellRef`s and `CellRange`s should have the same sheet name."))
+        throw(SpreadsheetError("All `CellRef`s and `CellRange`s should have the same sheet name."))
     end
 
     return nCR(ExcelStyle, unquoteit(firstsheet), ranges)
 end
 
 # The areas are parsed in Excel form (with or without a sheet), whatever the style `S` of
-# the result: ODFStyle input is rewritten to that form before it gets here.
+# the result: a back end with another notation rewrites its input to that form first.
 function nCR(::Type{S}, s::AbstractString, ranges::Vector{String}) :: NonContiguousRange{S} where {S<:RefStyle}
     noncontig = Vector{Union{CellRef, CellRange}}()
     
@@ -1065,7 +1079,7 @@ function nCR(::Type{S}, s::AbstractString, ranges::Vector{String}) :: NonContigu
         elseif is_valid_cellrange(n)
             push!(noncontig, CellRange(n))
         else
-            throw(SheetCoreError("Invalid non-contiguous range: $n."))
+            throw(SpreadsheetError("Invalid non-contiguous range: $n."))
         end
     end
 
@@ -1138,152 +1152,18 @@ function _compress(cells::AbstractVector{CellRef})::Vector{NCArea}
     return areas
 end
 
-#
-# ODFStyle parsing, new in SheetCore. LibreOffice's notation, as LibreOffice
-# writes it: `Sheet1.A1`, `'My sheet'.A1:B2`, `'It''s'.A1`, `$'S'.$A$1`,
-# `'S'.A1:'S'.B2`, `'S'.A:C`, `'S'.2:4`, and lists joined by `~`. Also accepted: lists
-# joined by `,`, and Excel's `!` in place of `.`.
-#
-
-# Split `s` at the characters in `seps` that are outside single-quoted sheet names.
-function _split_unquoted(s::AbstractString, seps)::Vector{String}
-    parts = String[]
-    buf = IOBuffer()
-    inq = false
-    for c in s
-        if c == '\''
-            inq = !inq            # a doubled '' inside a name toggles twice
-        elseif !inq && c in seps
-            push!(parts, String(take!(buf)))
-            continue
-        end
-        print(buf, c)
-    end
-    inq && throw(SheetCoreError("Unbalanced quote in the reference `$s`."))
-    push!(parts, String(take!(buf)))
-    return parts
-end
-
-# One end of an area, such as `$'My sheet'.$A$1`, `Sheet1!A1` or `B2`: the sheet name
-# (unquoted; `nothing` if none is given) and the reference with its `$` marks removed.
-function _odf_split_end(a::AbstractString)::Tuple{Union{Nothing,String},String}
-    a = strip(a)
-    isempty(a) && throw(SheetCoreError("Empty reference."))
-    rest = startswith(a, '$') ? SubString(a, nextind(a, firstindex(a))) : SubString(a, firstindex(a))
-    if startswith(rest, '\'')
-        name = IOBuffer()
-        j = nextind(rest, firstindex(rest))
-        while true
-            j > lastindex(rest) && throw(SheetCoreError("Unbalanced quote in the reference `$a`."))
-            c = rest[j]
-            if c == '\''
-                k = nextind(rest, j)
-                if k <= lastindex(rest) && rest[k] == '\''     # '' is a quote in the name
-                    print(name, '\'')
-                    j = nextind(rest, k)
-                    continue
-                end
-                j = k
-                break
-            end
-            print(name, c)
-            j = nextind(rest, j)
-        end
-        (j <= lastindex(rest) && rest[j] in ('.', '!')) ||
-            throw(SheetCoreError("Expected `.` after the sheet name in `$a`."))
-        return String(take!(name)), replace(String(SubString(rest, nextind(rest, j))), "\$" => "")
-    end
-    # unquoted: the name ends at the last `!`, or else at the last `.`
-    k = findlast('!', rest)
-    k === nothing && (k = findlast('.', rest))
-    k === nothing && return nothing, replace(String(rest), "\$" => "")
-    name = String(SubString(rest, firstindex(rest), prevind(rest, k)))
-    isempty(name) && return nothing, replace(String(SubString(rest, nextind(rest, k))), "\$" => "")
-    return name, replace(String(SubString(rest, nextind(rest, k))), "\$" => "")
-end
-
-# A reference without a sheet, as the type it names.
-function _classify_ref(r::AbstractString, orig::AbstractString)
-    is_valid_cellname(r) && return CellRef(r)
-    is_valid_cellrange(r) && return CellRange(r)
-    is_valid_column_range(r) && return ColumnRange(r)
-    occursin(RGX_ROW_RANGE, r) && is_valid_row_range(r) && return RowRange(r)
-    throw(SheetCoreError("`$orig` is not a valid reference."))
-end
-
-# One area in ODFStyle: its sheet (or `nothing`) and what it refers to.
-function _odf_parse_area(a::AbstractString)
-    ends = _split_unquoted(a, (':',))
-    length(ends) > 2 && throw(SheetCoreError("`$a` is not a valid reference."))
-    sheet, r1 = _odf_split_end(ends[1])
-    length(ends) == 1 && return sheet, _classify_ref(r1, a)
-    sheet2, r2 = _odf_split_end(ends[2])
-    sheet2 === nothing || sheet2 == something(sheet, sheet2) ||
-        throw(SheetCoreError("`$a` spans two sheets, which is not supported."))
-    sheet === nothing && (sheet = sheet2)
-    return sheet, _classify_ref(r1 * ":" * r2, a)
-end
-
-function _odf_sheet_area(a::AbstractString, want::Type, what::AbstractString)
-    sheet, x = _odf_parse_area(a)
-    sheet === nothing && throw(SheetCoreError("`$a` has no sheet name; write it as `Sheet1.$(strip(a))`."))
-    x isa want || throw(SheetCoreError("`$a` is not a valid $what."))
-    return sheet, x
-end
-
-SheetCellRef{ODFStyle}(n::AbstractString) =
-    SheetCellRef{ODFStyle}(_odf_sheet_area(n, CellRef, "cell reference")...)
-SheetCellRange{ODFStyle}(n::AbstractString) =
-    SheetCellRange{ODFStyle}(_odf_sheet_area(n, CellRange, "cell range")...)
-SheetColumnRange{ODFStyle}(n::AbstractString) =
-    SheetColumnRange{ODFStyle}(_odf_sheet_area(n, ColumnRange, "column range")...)
-SheetRowRange{ODFStyle}(n::AbstractString) =
-    SheetRowRange{ODFStyle}(_odf_sheet_area(n, RowRange, "row range")...)
-
-# A list of cells and ranges on one sheet. Areas after the first may leave the sheet out.
-function NonContiguousRange{ODFStyle}(v::AbstractString)::NonContiguousRange{ODFStyle}
-    items = _split_unquoted(v, ('~', ','))
-    sheet = nothing
-    areas = Vector{Union{CellRef,CellRange}}()
-    for it in items
-        s, x = _odf_parse_area(it)
-        x isa Union{CellRef,CellRange} ||
-            throw(SheetCoreError("`$v`: a list of ranges holds cells and cell ranges only, not `$(strip(it))`."))
-        if sheet === nothing
-            s === nothing && throw(SheetCoreError("`$v` has no sheet name."))
-            sheet = s
-        elseif s !== nothing && s != sheet
-            throw(SheetCoreError("`$v`: all the areas must be on the same sheet."))
-        end
-        push!(areas, x)
-    end
-    return NonContiguousRange{ODFStyle}(sheet, areas)
-end
-
 """
     parse_sheet_ref(S::Type{<:RefStyle}, s::AbstractString)
 
 Parse a sheet-qualified reference in style `S` into whichever type it names:
 `SheetCellRef{S}`, `SheetCellRange{S}`, `SheetColumnRange{S}`, `SheetRowRange{S}` or
-`NonContiguousRange{S}`. Throws `SheetCoreError` if `s` is none of these.
+`NonContiguousRange{S}`. Throws `SpreadsheetError` if `s` is none of these.
 
 ```julia
-julia> SheetCore.parse_sheet_ref(SheetCore.ODFStyle, "'My sheet'.A:C")
-'My sheet'.A:C
-
 julia> SheetCore.parse_sheet_ref(SheetCore.ExcelStyle, "Sheet1!A1,Sheet1!B2:C3")
 Sheet1!A1,Sheet1!B2:C3
 ```
 """
-function parse_sheet_ref(::Type{ODFStyle}, s::AbstractString)
-    length(_split_unquoted(s, ('~', ','))) > 1 && return NonContiguousRange{ODFStyle}(s)
-    sheet, x = _odf_parse_area(s)
-    sheet === nothing && throw(SheetCoreError("`$s` has no sheet name."))
-    x isa CellRef && return SheetCellRef{ODFStyle}(sheet, x)
-    x isa CellRange && return SheetCellRange{ODFStyle}(sheet, x)
-    x isa ColumnRange && return SheetColumnRange{ODFStyle}(sheet, x)
-    return SheetRowRange{ODFStyle}(sheet, x)
-end
 
 function parse_sheet_ref(::Type{ExcelStyle}, s::AbstractString)
     is_valid_non_contiguous_sheetcellrange(s) && return NonContiguousRange{ExcelStyle}(s)
@@ -1291,7 +1171,7 @@ function parse_sheet_ref(::Type{ExcelStyle}, s::AbstractString)
     (is_valid_sheet_cellrange(s) || is_valid_fixed_sheet_cellrange(s)) && return SheetCellRange{ExcelStyle}(s)
     (is_valid_sheet_column_range(s) || is_valid_fixed_sheet_column_range(s)) && return SheetColumnRange{ExcelStyle}(s)
     (is_valid_sheet_row_range(s) || is_valid_fixed_sheet_row_range(s)) && return SheetRowRange{ExcelStyle}(s)
-    throw(SheetCoreError("`$s` is not a valid sheet reference."))
+    throw(SpreadsheetError("`$s` is not a valid sheet reference."))
 end
 
 # A sheet name as a formula writes it: quoted when it holds anything but word

@@ -198,7 +198,7 @@ function _parse_name_ref(ref::String, ws::Union{Nothing,Worksheet})
             is_valid_column_range(p) ? ColumnRange(p) : is_valid_row_range(p) ? RowRange(p) : nothing
         if x === nothing && _is_list(p)
             areas = Union{CellRef,CellRange}[]
-            for it in SheetCore._split_unquoted(p, ('~', ','))
+            for it in _split_unquoted(p, ('~', ','))
                 is_valid_cellname(it) ? push!(areas, CellRef(it)) :
                 is_valid_cellrange(it) ? push!(areas, CellRange(it)) : return nothing
             end
@@ -217,7 +217,7 @@ function _parse_name_ref(ref::String, ws::Union{Nothing,Worksheet})
         return try
             _nc_on_sheet(ws, ref)
         catch e
-            e isa Union{ODSError,SheetCore.SheetCoreError} || rethrow()
+            e isa Union{ODSError,SheetCore.SpreadsheetError} || rethrow()
             nothing
         end
     end

@@ -2,6 +2,31 @@
 
 ## [Unreleased]
 
+Preparing the shared core (`SheetCore`) for use by XLSX.jl too. Where the two packages
+differed on the core's types, the core now behaves as XLSX.jl does (sorting references by
+position is kept), so that XLSX.jl's users see as little change as possible when it adopts the
+core.
+
+### Changed
+
+- **Errors show as `SpreadsheetError`.** `ODSError` is still the type to catch (`e isa
+  ODSError`, `@test_throws ODSError` work as before), but it prints as `SpreadsheetError: …`, a
+  name it will share with XLSX.jl's `XLSXError`.
+- **Column letters are read in either case**, as in XLSX.jl: `row["b"]` is column B (it was an
+  error).
+- **A single row past the last** given where a row range is expected (`"1048577"`) is an error
+  that says so, as in XLSX.jl, rather than an invalid reference.
+- `collect` on a table row gives a `Vector` of the cell value types (`eltype` of a `TableRow`
+  is no longer `Any`).
+
+### Fixed
+
+- A quoted sheet name containing a comma (`'Q1, Q2'!B2,'Q1, Q2'!B4`) is read as one name in an
+  Excel-style list of ranges.
+- `length` of a whole sheet's range no longer overflows on 32-bit Julia.
+- In Excel's display rules, a date after 9999-12-31 shows as `###########`, and a fraction's
+  whole part past 10¹⁸ no longer throws.
+
 ## [v0.1.0](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.1.0) - 2026-12-06
 
 Initial release.

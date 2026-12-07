@@ -197,7 +197,7 @@ _ui_name(name::AbstractString) = startswith(name, "_xlpm.") ? String(SubString(n
 # marks "this sheet" at the start of each end of a range.
 function ui_reference(ref::AbstractString)
     inner = SubString(ref, nextind(ref, firstindex(ref)), prevind(ref, lastindex(ref)))
-    ends = SheetCore._split_unquoted(inner, (':',))
+    ends = _split_unquoted(inner, (':',))
     return join((startswith(e, '.') ? e[2:end] : e for e in ends), ':')
 end
 

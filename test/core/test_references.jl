@@ -1,6 +1,6 @@
 # Ported from XLSX.jl 0.13.4 test/test_files/cells/references.jl (MIT License, Copyright (c)
 # 2018-2026 Felipe Noronha Tavares and other contributors). See records/provenance.md.
-# Renamed: XLSX → SheetCore, XLSXError → SheetCoreError, EXCEL_MAX_* → MAX_*.
+# Renamed: XLSX → SheetCore, XLSXError → SpreadsheetError, EXCEL_MAX_* → MAX_*.
 # Also: the sheet-qualified constructors take the style explicitly (`SheetCellRef{SheetCore.ExcelStyle}(…)`, `nCR(SheetCore.ExcelStyle, …)`).
 # Left out (1 line): `relative_cell_position(EmptyCell(...), rng)`, which needs XLSX.jl's cell types.
 
@@ -144,8 +144,8 @@
 
     @test SheetCore.is_valid_cellrange("B2:C8")
     @test !SheetCore.is_valid_cellrange("A:B")
-    @test_throws SheetCore.SheetCoreError SheetCore.CellRange("Z10:A1")
-    @test_throws SheetCore.SheetCoreError SheetCore.CellRange("Z1:A1")
+    @test_throws SheetCore.SpreadsheetError SheetCore.CellRange("Z10:A1")
+    @test_throws SheetCore.SpreadsheetError SheetCore.CellRange("Z1:A1")
 
     # hashing and equality
     @test SheetCore.CellRef("AMI1") == SheetCore.CellRef("AMI1")
@@ -172,7 +172,7 @@
     ref = SheetCore.SheetCellRange{SheetCore.ExcelStyle}("Sheet1!A1:B4")
     @test ref.sheet == "Sheet1"
     @test ref.rng == SheetCore.CellRange("A1:B4")
-    @test_throws SheetCore.SheetCoreError SheetCore.SheetCellRange{SheetCore.ExcelStyle}("Sheet1!B4:A1")
+    @test_throws SheetCore.SpreadsheetError SheetCore.SheetCellRange{SheetCore.ExcelStyle}("Sheet1!B4:A1")
     @test SheetCore.SheetCellRange{SheetCore.ExcelStyle}("Sheet1!A1:B4") == SheetCore.SheetCellRange{SheetCore.ExcelStyle}("Sheet1!A1:B4")
     @test hash(SheetCore.SheetCellRange{SheetCore.ExcelStyle}("Sheet1!A1:B4")) == hash(SheetCore.SheetCellRange{SheetCore.ExcelStyle}("Sheet1!A1:B4"))
     show(IOBuffer(), ref)
@@ -210,36 +210,38 @@
 
     @testset "out-of-range and malformed references are rejected" begin
         # out-of-range column and row numbers are rejected
-        @test_throws SheetCore.SheetCoreError SheetCore.encode_column_number(0)
-        @test_throws SheetCore.SheetCoreError SheetCore.encode_column_number(SheetCore.MAX_COLS + 1)
+        @test_throws SheetCore.SpreadsheetError SheetCore.encode_column_number(0)
+        @test_throws SheetCore.SpreadsheetError SheetCore.encode_column_number(SheetCore.MAX_COLS + 1)
         @test SheetCore.encode_column_number(SheetCore.MAX_COLS) == "XFD"
-        @test !SheetCore.is_valid_row_range(string(SheetCore.MAX_ROWS + 1))     # a validator says no, not throws
+        @test_throws SheetCore.SpreadsheetError SheetCore.is_valid_row_range(string(SheetCore.MAX_ROWS + 1))   # as XLSX.jl
         @test SheetCore.is_valid_row_range(string(SheetCore.MAX_ROWS))
-        @test_throws SheetCore.SheetCoreError SheetCore.split_cellname("A")
+        @test_throws SheetCore.SpreadsheetError SheetCore.split_cellname("A")
 
         # validators given numbers too long for any integer say no (they threw OverflowError)
         big = "99999999999999999999"
-        @test !SheetCore.is_valid_row_name(big) && !SheetCore.is_valid_row_range(big)
+        @test !SheetCore.is_valid_row_name(big)
+        @test_throws SheetCore.SpreadsheetError SheetCore.is_valid_row_range(big)   # a single row out of range, as XLSX.jl
         @test !SheetCore.is_valid_cellname("A" * big) && !SheetCore.is_valid_cellrange("A1:A" * big)
         @test !SheetCore.is_valid_column_range("ZZZ")                           # one column, past XFD
         @test SheetCore.is_valid_column_range("XFD")
 
         # CellRef checks its bounds (it gave A0, a wrapped column, or InexactError)
         for bad in ("A" * big, "A1048577", "XFE1", "ZZZ1", "ZZZZZZZZZZZZZZ1")
-            @test_throws SheetCore.SheetCoreError SheetCore.CellRef(bad)
+            @test_throws SheetCore.SpreadsheetError SheetCore.CellRef(bad)
         end
         for (r, c) in ((0, 1), (1, 0), (SheetCore.MAX_ROWS + 1, 1), (1, SheetCore.MAX_COLS + 1), (-1, -1))
-            @test_throws SheetCore.SheetCoreError SheetCore.CellRef(r, c)
+            @test_throws SheetCore.SpreadsheetError SheetCore.CellRef(r, c)
             # Int32, as every Int is on a 32-bit build: the default constructor skipped the check
-            @test_throws SheetCore.SheetCoreError SheetCore.CellRef(Int32(r), Int32(c))
+            @test_throws SheetCore.SpreadsheetError SheetCore.CellRef(Int32(r), Int32(c))
         end
         @test string(SheetCore.CellRef("XFD1048576")) == "XFD1048576"
         @test SheetCore.CellRef(SheetCore.MAX_ROWS, SheetCore.MAX_COLS) == SheetCore.CellRef("XFD1048576")
 
-        # column names are the letters A to Z only (`b` read as column AH, `A1` as K)
-        for bad in ("b", "A1", "", "Ä", "A-")
-            @test_throws SheetCore.SheetCoreError SheetCore.decode_column_number(bad)
+        # column names are the letters A to Z only (`A1` read as K), in either case, as in XLSX.jl
+        for bad in ("A1", "", "Ä", "A-")
+            @test_throws SheetCore.SpreadsheetError SheetCore.decode_column_number(bad)
         end
+        @test SheetCore.decode_column_number("b") == 2 && SheetCore.decode_column_number("xfd") == SheetCore.MAX_COLS
         @test SheetCore.decode_column_number("XFD") == SheetCore.MAX_COLS
         @test SheetCore.decode_column_number("Z"^30) == SheetCore.MAX_COLS + 1      # past the last: no overflow
 
@@ -252,9 +254,21 @@
         @test !SheetCore.is_valid_sheet_row_range("Sheet1!0:2")
 
         @test sprint(show, SheetCore.SheetRowRange{SheetCore.ExcelStyle}("Sheet1!2:4")) == "Sheet1!2:4"
-        @test_throws SheetCore.SheetCoreError SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!A1,Sheet2!B2")
-        @test_throws SheetCore.SheetCoreError SheetCore.nCR(SheetCore.ExcelStyle, "Sheet1", ["not a ref"])
+        @test_throws SheetCore.SpreadsheetError SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!A1,Sheet2!B2")
+        @test_throws SheetCore.SpreadsheetError SheetCore.nCR(SheetCore.ExcelStyle, "Sheet1", ["not a ref"])
         nc = SheetCore.nCR(SheetCore.ExcelStyle, "Sheet1", ["\$A\$1", "\$B\$1:\$C\$2"])
         @test nc.rng == [SheetCore.CellRef("A1"), SheetCore.CellRange("B1:C2")]
+    end
+
+    @testset "from XLSX.jl after 0.13.4" begin
+        # a comma in a quoted sheet name is part of the name, not a list separator
+        q = SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("'Q1, Q2'!B2,'Q1, Q2'!B4:B5")
+        @test q.sheet == "Q1, Q2" && q.rng == [SheetCore.CellRef("B2"), SheetCore.CellRange("B4:B5")]
+        @test SheetCore.is_valid_non_contiguous_sheetcellrange("'Q1, Q2'!B2,'Q1, Q2'!B4")
+        @test !SheetCore.is_valid_non_contiguous_sheetcellrange("'Q1, Q2'!B2")      # one area is not a list
+        @test SheetCore._split_refs("'a,b'!A1,'it''s, x'!B2") == ["'a,b'!A1", "'it''s, x'!B2"]
+        # a whole sheet's cell count is past Int32 (an Int is Int32 on a 32-bit build)
+        @test length(SheetCore.CellRange("A1:XFD1048576")) == Int64(SheetCore.MAX_ROWS) * SheetCore.MAX_COLS
+        @test length(SheetCore.CellRange("A1:XFD1048576")) isa Int64
     end
 end

@@ -64,6 +64,7 @@ end
     @test r isa OpenDocumentSpreadsheets.TableRow && row_number(r) == 1
     @test r[1] == 1 && r[:name] == "a" && r[:day] == Date(2024, 1, 1)
     @test isequal(collect(r), Any[1, "a", 1.5, Date(2024, 1, 1), true])
+    @test eltype(collect(r)) == OpenDocumentSpreadsheets.SheetCore.CellConcreteType   # as XLSX.jl
     @test length(r) == 5
     @test_throws ODSError r[:nope]
     @test Tables.istable(eachtablerow(ws))

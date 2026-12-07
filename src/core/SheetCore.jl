@@ -22,7 +22,7 @@ import Tables
 import Unicode
 import ZipArchives
 
-include("errors.jl")      # SheetCoreError, MAX_ROWS, MAX_COLS
+include("errors.jl")      # SpreadsheetError, MAX_ROWS, MAX_COLS
 include("cellref.jl")     # CellRef, CellRange, ColumnRange, RowRange, Sheet*Ref/Range, quoting
 include("tables.jl")      # DataTable, CellConcreteType, column inference, writetable input
 include("tablerows.jl")   # eachtablerow, TableRowIterator, TableRow, gettable (row protocol)

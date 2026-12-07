@@ -1,26 +1,27 @@
 # The core's exception type and sheet limits.
 #
-# `SheetCoreError` plays the role of XLSX.jl's `XLSXError` (MIT, see records/provenance.md):
-# one type for every error the core raises itself. A back end can rethrow it as its own
-# type, or catch it as it is (records/core-migration.md).
+# `SpreadsheetError` plays the role of XLSX.jl's `XLSXError` (MIT, see records/provenance.md):
+# one type for every error the core and its back ends raise themselves. Each back end binds its
+# own name to it (`const ODSError = SpreadsheetError`; XLSX.jl's `XLSXError` likewise), so
+# `isa` and `@test_throws` work with the name a user knows, whichever package raised the error.
+#
+# It always shows as `SpreadsheetError`. A name chosen by the back end (an `ERROR_NAME` global
+# each one set) is not possible: with both packages loaded, the last one loaded would name the
+# errors of both (records/core-migration.md).
 
 """
-    SheetCoreError(msg::String)
+    SpreadsheetError(msg::String)
 
 The exception the shared core throws for every error it raises itself, such as an invalid
-cell reference, a malformed table or an unknown colour. `e isa SheetCoreError` tells these
+cell reference, a malformed table or an unknown colour. `e isa SpreadsheetError` tells these
 apart from errors coming from Julia or from a dependency.
 """
-struct SheetCoreError <: Exception
+struct SpreadsheetError <: Exception
     msg::String
 end
 
-# The name the error shows under: a back end sets its own (OpenDocumentSpreadsheets: `ODSError`, in its
-# `__init__`), so its users read the name they catch (issue #1's audit; records/core-migration.md).
-const ERROR_NAME = Ref("SheetCoreError")
-
-Base.showerror(io::IO, e::SheetCoreError) = print(io, ERROR_NAME[], ": ", e.msg)
-Base.show(io::IO, e::SheetCoreError) = print(io, ERROR_NAME[], "(", repr(e.msg), ")")
+Base.showerror(io::IO, e::SpreadsheetError) = print(io, "SpreadsheetError: ", e.msg)
+Base.show(io::IO, e::SpreadsheetError) = print(io, "SpreadsheetError(", repr(e.msg), ")")
 
 """
     MAX_ROWS, MAX_COLS
