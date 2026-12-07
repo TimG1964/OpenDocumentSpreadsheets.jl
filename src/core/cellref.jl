@@ -1187,7 +1187,6 @@ julia> SheetCore.parse_sheet_ref(SheetCore.ExcelStyle, "Sheet1!A1,Sheet1!B2:C3")
 Sheet1!A1,Sheet1!B2:C3
 ```
 """
-
 function parse_sheet_ref(::Type{ExcelStyle}, s::AbstractString)
     is_valid_non_contiguous_sheetcellrange(s) && return NonContiguousRange{ExcelStyle}(s)
     (is_valid_sheet_cellname(s) || is_valid_fixed_sheet_cellname(s)) && return SheetCellRef{ExcelStyle}(s)

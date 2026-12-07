@@ -343,10 +343,11 @@ function _sheet_table_before(s::String, i::Int)
 end
 
 """
-    cf_rewrites(rw, content) -> Dict
+    cf_rewrites!(rw, content) -> rw
 
-The conditional formats of a document (`calcext:conditional-format` and their conditions), with their
-conditions and bases replayed: for the `style:map`s that duplicate them.
+Fills `rw.cf` from the conditional formats of a document (`calcext:conditional-format` and
+their conditions): each condition and base, with the rewriter's operations replayed on them,
+for the `style:map`s that duplicate them.
 """
 function cf_rewrites!(rw::RefRewriter, s::String)
     i = 1
