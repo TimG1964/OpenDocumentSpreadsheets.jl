@@ -17,7 +17,8 @@ core.
 - **A single row past the last** given where a row range is expected (`"1048577"`) is an error
   that says so, as in XLSX.jl, rather than an invalid reference.
 - `collect` on a table row gives a `Vector` of the cell value types (`eltype` of a `TableRow`
-  is no longer `Any`).
+  is no longer `Any`), and so does `getdata(row, cols)` for several columns (it was a
+  `Vector{Any}`).
 
 ### Fixed
 

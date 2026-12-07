@@ -231,7 +231,7 @@ function TableRow(table_row::Int, index::Index, sheet_row, ms::Set{String})
 end
 
 getdata(r::TableRow, n::Int) = r.cell_values[n]
-getdata(r::TableRow, ns::Union{AbstractVector{<:Integer},UnitRange{<:Integer}}) = Any[r.cell_values[x] for x in ns]
+getdata(r::TableRow, ns::Union{AbstractVector{<:Integer},UnitRange{<:Integer}}) = CellConcreteType[r.cell_values[x] for x in ns]
 function getdata(r::TableRow, label::Symbol)
     i = get(r.index.lookup, label, 0)
     i == 0 && throw(SpreadsheetError("Invalid column label: $label."))

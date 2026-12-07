@@ -1092,6 +1092,29 @@ _area(r1, c1, r2, c2) =
     (r1 == r2 && c1 == c2) ? CellRef(r1, c1) :
                              CellRange(CellRef(r1, c1), CellRef(r2, c2))
 
+# A range given as `A1:B2`, or as the single cell `A1`, as a formula's `ref` may be
+# written (a shared formula over one cell).
+_range_of(ref::AbstractString)::CellRange =
+    is_valid_cellname(ref) ? (c = CellRef(ref); CellRange(c, c)) : CellRange(ref)
+
+# A cell (`A1`), range (`A1:B2`), whole columns (`B:D`) or whole rows (`3:5`), as the
+# cells it covers, columns and rows reaching across the whole sheet. `nothing` for
+# anything else. The one parser of an area for the range forms that allow all four
+# (a validation's or conditional format's ranges).
+function _area(p::AbstractString)::Union{Nothing,CellRange}
+    is_valid_cellname(p)  && return _range_of(p)
+    is_valid_cellrange(p) && return CellRange(p)
+    if is_valid_column_range(p)
+        c = ColumnRange(p)
+        return CellRange(CellRef(1, c.start), CellRef(MAX_ROWS, c.stop))
+    end
+    if is_valid_row_range(p)
+        r = RowRange(p)
+        return CellRange(CellRef(r.start, 1), CellRef(r.stop, MAX_COLS))
+    end
+    return nothing
+end
+
 """
     _compress(cells::AbstractVector{CellRef}) -> Vector{Union{CellRef,CellRange}}
 

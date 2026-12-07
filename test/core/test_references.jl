@@ -270,5 +270,13 @@
         # a whole sheet's cell count is past Int32 (an Int is Int32 on a 32-bit build)
         @test length(SheetCore.CellRange("A1:XFD1048576")) == Int64(SheetCore.MAX_ROWS) * SheetCore.MAX_COLS
         @test length(SheetCore.CellRange("A1:XFD1048576")) isa Int64
+        # a formula ref given as one cell or a range; an area in any of the four forms
+        @test SheetCore._range_of("B3") == SheetCore.CellRange("B3:B3")
+        @test SheetCore._range_of("B3:C4") == SheetCore.CellRange("B3:C4")
+        @test SheetCore._area("B3") == SheetCore.CellRange("B3:B3")
+        @test SheetCore._area("B3:C4") == SheetCore.CellRange("B3:C4")
+        @test SheetCore._area("B:D") == SheetCore.CellRange("B1:D1048576")
+        @test SheetCore._area("3:5") == SheetCore.CellRange("A3:XFD5")
+        @test SheetCore._area("Sheet1!A1") === nothing && SheetCore._area("A1,B2") === nothing
     end
 end
