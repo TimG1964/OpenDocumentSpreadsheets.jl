@@ -58,8 +58,10 @@ jobs:
         with:
           files: lcov.info
           use_oidc: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
-          # Coverage is reported, not required: set to true once Codecov is set up for the repository.
-          fail_ci_if_error: false
+          # Required on pushes only. Uploads from pull requests can fail without anything being
+          # wrong: forks upload without a token and are rate-limited, and Dependabot runs with
+          # reduced permissions.
+          fail_ci_if_error: ${{ github.event_name == 'push' }}
 
   test-parsers2:
     # Parsers.jl 2 is still allowed (compat "2.8, 3", as XLSX.jl) and takes a different code
