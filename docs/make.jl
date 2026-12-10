@@ -6,9 +6,7 @@ makedocs(
     modules = [OpenDocumentSpreadsheets, OpenDocumentSpreadsheets.Charts],
     format = Documenter.HTML(
         prettyurls = get(ENV, "CI", nothing) == "true",
-        # `dev/` until the first release: `stable/` exists only once a version is tagged
-        # (deploydocs below). Switch it then (records/release-checklist.md).
-        canonical = "https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/dev/",
+        canonical = "https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/stable/",
     ),
     pages = [
         "Home" => "index.md",

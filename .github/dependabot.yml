@@ -5,7 +5,9 @@ updates:
     schedule:
       interval: "monthly"
   - package-ecosystem: "julia"
-    directory: "/"
+    directories:
+      - "/"
+      - "/docs"
     schedule:
       interval: "weekly"
     groups:

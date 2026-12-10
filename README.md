@@ -6,15 +6,15 @@
 [![dev][docs-dev-img]][docs-dev-url]
 [![stable][docs-stable-img]][docs-stable-url]
 
-[license-img]: http://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square
-[ci-img]: https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/workflows/CI/badge.svg
-[ci-url]: https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/actions?query=workflow%3ACI
-[codecov-img]: https://img.shields.io/codecov/c/github/juliadata/XLSX.jl/master.svg?label=codecov&style=flat-square
-[codecov-url]: http://codecov.io/github/TimG1964/OpenDocumentSpreadsheets.jl?branch=master
+[license-img]: https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square
+[ci-img]: https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/actions/workflows/CI.yml/badge.svg?branch=master&event=push
+[ci-url]: https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/actions/workflows/CI.yml?query=branch%3Amaster
+[codecov-img]: https://img.shields.io/codecov/c/github/TimG1964/OpenDocumentSpreadsheets.jl/master.svg?label=codecov&style=flat-square
+[codecov-url]: https://codecov.io/gh/TimG1964/OpenDocumentSpreadsheets.jl
 [docs-dev-img]: https://img.shields.io/badge/docs-dev-blue.svg?style=flat-square
 [docs-dev-url]: https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/dev
 [docs-stable-img]: https://img.shields.io/badge/docs-stable-blue.svg?style=flat-square
-[docs-stable-url]:https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/stable
+[docs-stable-url]: https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/stable
 
 
 Read, write and edit OpenDocument spreadsheets (`.ods`, `.fods`, `.ots`), the format of
@@ -48,8 +48,10 @@ page says what that covers.
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/TimG1964/OpenDocumentSpreadsheets.jl")
+Pkg.add("OpenDocumentSpreadsheets")
 ```
+
+or, at the REPL's package prompt (press `]`), `add OpenDocumentSpreadsheets`.
 
 ## Example
 

@@ -76,6 +76,10 @@ jobs:
       - run: sed -i 's/^Parsers = "2.8, 3"$/Parsers = "2.8"/' Project.toml && grep '^Parsers = "2.8"$' Project.toml
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
+        with:
+          # On Dependabot and CompatHelper branches julia-runtest otherwise forces the newest
+          # compatible test dependencies, and CSV 1 needs Parsers 3, so nothing would resolve.
+          force_latest_compatible_version: false
 
   test-libreoffice:
     # The tests that check files against LibreOffice are skipped where it is absent;

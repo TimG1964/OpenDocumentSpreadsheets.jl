@@ -27,8 +27,10 @@ as Apache OpenOffice, Microsoft Excel or Google Sheets, are read by the standard
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/TimG1964/OpenDocumentSpreadsheets.jl")
+Pkg.add("OpenDocumentSpreadsheets")
 ```
+
+or, at the REPL's package prompt (press `]`), `add OpenDocumentSpreadsheets`.
 
 OpenDocumentSpreadsheets supports Julia 1.10 and later.
 
