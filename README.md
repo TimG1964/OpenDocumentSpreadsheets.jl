@@ -1,20 +1,20 @@
 # OpenDocumentSpreadsheets.jl
 
-[![License][license-img]](LICENSE)
 [![CI][ci-img]][ci-url]
 [![codecov][codecov-img]][codecov-url]
-[![dev][docs-dev-img]][docs-dev-url]
 [![stable][docs-stable-img]][docs-stable-url]
+[![dev][docs-dev-img]][docs-dev-url]
+[![License][license-img]](LICENSE)
 
-[license-img]: https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square
-[ci-img]: https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/actions/workflows/CI.yml/badge.svg?branch=master&event=push
+[ci-img]: https://img.shields.io/github/actions/workflow/status/TimG1964/OpenDocumentSpreadsheets.jl/CI.yml?branch=master&event=push&style=flat-square&logo=githubactions&logoColor=white&labelColor=475569&label=CI
 [ci-url]: https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/actions/workflows/CI.yml?query=branch%3Amaster
-[codecov-img]: https://img.shields.io/codecov/c/github/TimG1964/OpenDocumentSpreadsheets.jl/master.svg?label=codecov&style=flat-square
+[codecov-img]: https://img.shields.io/codecov/c/github/TimG1964/OpenDocumentSpreadsheets.jl/master?style=flat-square&logo=codecov&logoColor=white&labelColor=475569&label=codecov
 [codecov-url]: https://codecov.io/gh/TimG1964/OpenDocumentSpreadsheets.jl
-[docs-dev-img]: https://img.shields.io/badge/docs-dev-blue.svg?style=flat-square
-[docs-dev-url]: https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/dev
-[docs-stable-img]: https://img.shields.io/badge/docs-stable-blue.svg?style=flat-square
+[docs-stable-img]: https://img.shields.io/badge/docs-stable-16A34A?style=flat-square&logo=gitbook&logoColor=white&labelColor=475569
 [docs-stable-url]: https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/stable
+[docs-dev-img]: https://img.shields.io/badge/docs-dev-D97706?style=flat-square&logo=gitbook&logoColor=white&labelColor=475569
+[docs-dev-url]: https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/dev
+[license-img]: https://img.shields.io/badge/license-MIT-0284C7?style=flat-square&logo=readme&logoColor=white&labelColor=475569
 
 
 Read, write and edit OpenDocument spreadsheets (`.ods`, `.fods`, `.ots`), the format of
