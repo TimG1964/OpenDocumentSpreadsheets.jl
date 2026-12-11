@@ -401,6 +401,10 @@ on `sheet` (a name or a number), or of a sheet-qualified reference such as
 readdata("budget.ods", "Costs", "B2:B4")   # a 3×1 matrix: 50.0, 100.0, 150.0
 readdata("budget.ods", "Costs.B2")         # 50.0
 ```
+
+A range is returned as its cells are: a `Matrix{Any}`, in which a header row is just another row.
+For a table, with its first row as column labels and a type for each column, use
+[`readtable`](@ref): `DataFrame(readtable("budget.ods", "Costs", "A1:C4"))`.
 """
 function readdata(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer}, ref)
     # a workbook name is stored after all the sheets: then the whole file is read

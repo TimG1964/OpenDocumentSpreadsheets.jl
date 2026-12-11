@@ -1,11 +1,18 @@
 # Changelog
 
-## [Unreleased]
+## [v0.2.0](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.2.0) - 2026-12-12
 
 Preparing the shared core (`SheetCore`) for use by XLSX.jl too. Where the two packages
 differed on the core's types, the core now behaves as XLSX.jl does (sorting references by
 position is kept), so that XLSX.jl's users see as little change as possible when it adopts the
 core.
+
+### Added
+
+- **A table can be read from a cell range.** `readtable`, `gettable` and `eachtablerow` accept a
+  cell range such as `"A6:F21"` where they take columns, and read only its rows: the first is the
+  header (with `header=true`), the last is the last row read. This reads one of several tables
+  on a sheet ([#14](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/issues/14)).
 
 ### Changed
 
@@ -22,6 +29,12 @@ core.
 
 ### Fixed
 
+- A cell range given as a table's columns (`readtable(file, sheet, "A6:F21")`) kept its columns
+  and ignored its rows, so it read the first table on the sheet without a warning
+  ([#14](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/issues/14)).
+- The docs say when to use `readdata` (the cells as they are, a header row included) and when
+  `readtable` (column names from the header, a type for each column): in their docstrings, the
+  Tutorial and the Cookbook ([#15](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/issues/15)).
 - A quoted sheet name containing a comma (`'Q1, Q2'!B2,'Q1, Q2'!B4`) is read as one name in an
   Excel-style list of ranges.
 - `length` of a whole sheet's range no longer overflows on 32-bit Julia.

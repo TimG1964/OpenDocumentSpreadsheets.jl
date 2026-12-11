@@ -6,6 +6,10 @@
 # Tavares and other contributors. `table_name` reads a table: LibreOffice's database range.
 
 const TABLE_READ_KEYWORDS_DOC = """
+`columns` can also be a cell range, such as `"A6:F21"`: then the table is read from those
+rows only. Its first row is the table's first row (its header, if `header=true`), and its
+last row is the last row read. Use this to read one of several tables on a sheet.
+
 Use `first_row` to give the first row of the table (its header, if `header=true`). Without
 it, the table starts at the first row with data in its first column.
 
@@ -34,8 +38,8 @@ first and the last row of the table."""
                  [normalizenames], [missing_strings]) -> TableRowIterator
 
 An iterator of the rows of the table in `sheet`, each a `TableRow` (index it with a column
-number or label: `r[1]`, `r[:name]`). `columns` is a column range such as `"B:E"`; without
-it, the columns are the first run of consecutive non-empty cells in the table's first row.
+number or label: `r[1]`, `r[:name]`). `columns` is a column range such as `"B:E"`, or a cell
+range such as `"B6:E21"`; without it, the columns are the first run of consecutive non-empty cells in the table's first row.
 
 $TABLE_READ_KEYWORDS_DOC
 """
@@ -71,10 +75,14 @@ Read a table, a block of rows under a header row, from a file path or `IO`: the 
 name or number; the first sheet if not given), as [`gettable`](@ref) reads it. The sheet is read
 row by row and not kept in memory.
 
+The first row gives the column labels, and each column gets the element type of its values. To get
+the cells as they are instead, a header row included, use [`readdata`](@ref).
+
 ```julia
 using DataFrames
 df = DataFrame(readtable("budget.ods", "Income"))
 readtable("budget.ods", "Income", "A:B")          # only columns A and B
+readtable("budget.ods", "Income", "A1:C7")        # the header in row 1, then Jan to Jun only
 ```
 
 $TABLE_READ_KEYWORDS_DOC
