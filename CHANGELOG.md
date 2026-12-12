@@ -23,6 +23,15 @@
 - The README's *Alternative Packages* is renamed *Related Packages*, and also links ODSDecrypt.jl.
   The docs' home page gets the same section, as XLSX.jl's has.
 
+### Fixed
+
+- **Number formats with a padding `_c` show correctly in LibreOffice.** A padding is written as
+  the spaces LibreOffice gives the width of `c` (two for `_0`, one for `_)`), as LibreOffice
+  writes it. It was always one space, and LibreOffice reads the code back from those spaces, so
+  `#,##0_0` showed a stray `"` or `_0` in LibreOffice Calc.
+- A padding in LibreOffice's own forms reads back with the text around it: `-_-` and `_-£` in
+  one text (they read as `_-`), and several paddings in a row, such as `_0_0`.
+
 ## [v0.2.0](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.2.0) - 2026-12-12
 
 Preparing the shared core (`SheetCore`) for use by XLSX.jl too. Where the two packages

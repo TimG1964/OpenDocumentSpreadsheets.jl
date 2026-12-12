@@ -17,6 +17,21 @@ const _FMT_COLOR_HEX = Dict("black" => "#000000", "blue" => "#0000ff", "cyan" =>
 
 _needs_loext(styles::StyleIndex) = (sh = styles.sheet[1]; sh !== nothing && sh.needs_loext)
 
+# The padding `_c` is the text of a `<number:text loext:blank-width-char="c">`: as many spaces as
+# LibreOffice gives the width of c, from the table of `InsertBlanks` (svl/source/numbers/zformat.cxx),
+# for the characters from space to ~, and 2 for any other. LibreOffice reads the code back from
+# those spaces, so another count shows as stray characters (0_0 written with one space reads back
+# as _0\"). Measured from LibreOffice 26.8.3.1 (test/data/core/blank_widths_libreoffice.tsv).
+const _LO_BLANK_WIDTHS = (
+    1, 1, 1, 2, 2, 3, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1,     #   ! " # $ % & ' ( ) * + , - . /
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2,     # 0 1 2 3 4 5 6 7 8 9 : ; < = > ?
+    3, 2, 2, 2, 2, 2, 2, 3, 2, 1, 2, 2, 2, 3, 3, 3,     # @ A B C D E F G H I J K L M N O
+    2, 3, 2, 2, 2, 2, 2, 3, 2, 2, 2, 1, 1, 1, 2, 2,     # P Q R S T U V W X Y Z [ \ ] ^ _
+    1, 2, 2, 2, 2, 2, 1, 2, 2, 1, 1, 2, 1, 3, 2, 2,     # ` a b c d e f g h i j k l m n o
+    2, 2, 1, 2, 1, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2,        # p q r s t u v w x y z { | } ~
+)
+_lo_blank_width(c::Char) = ' ' <= c <= '~' ? _LO_BLANK_WIDTHS[c - ' ' + 1] : 2
+
 
 # One section as a data style: its element, attributes, children, and whether it uses
 # LibreOffice's `loext:` attributes.
@@ -201,7 +216,8 @@ function _odf_section(sec, raw::AbstractString)
             print(lit, t.text)
         elseif t.kind === :pad
             flush_text(); loext = true
-            print(io, "<number:text loext:blank-width-char=\"", _xattr(t.text), "\"> </number:text>")
+            print(io, "<number:text loext:blank-width-char=\"", _xattr(t.text), "\">",
+                  " "^_lo_blank_width(first(t.text)), "</number:text>")
         elseif t.kind === :fill
             flush_text(); print(io, "<number:fill-character>", _xtext(t.text), "</number:fill-character>")
         elseif t.kind === :text
@@ -324,6 +340,42 @@ function _code_literal(s::AbstractString, datelike::Bool)
     all(c -> c in _PLAIN_LITERAL || (datelike && c in ('.', ',')), s) && return s
     length(s) == 1 && return "\\" * s
     return "\"" * replace(s, "\"" => "\\\"") * "\""
+end
+
+# The code of a `<number:text>` with the text `s` and `loext:blank-width-char` `b`. `b` is one or
+# more characters separated by `_`, each followed by the position in `s` of its padding when that
+# is not 0 (LibreOffice writes `"-1"` and the text "- " for -_-, `"-"` and " £" for _-£, and
+# `"0_02"` and four spaces for _0_0). The padding of c is the spaces `_lo_blank_width(c)` gives
+# it, and the rest of `s` is literal. A text that does not have those spaces gives the paddings
+# alone, as the code once was read.
+function _blank_code(b::AbstractString, s::AbstractString, datelike::Bool)
+    pads = Tuple{Int,Char}[]
+    cs = collect(b)
+    i = 1
+    while i <= length(cs)
+        c = cs[i]
+        j = i + 1
+        while j <= length(cs) && isdigit(cs[j])
+            j += 1
+        end
+        pos = j > i + 1 ? something(tryparse(Int, String(cs[i+1:j-1])), -1) : 0
+        push!(pads, (pos, c))
+        i = j < length(cs) && cs[j] == '_' ? j + 1 : j   # the separator before the next one
+    end
+    sort!(pads; by = first)
+    chars = collect(s)
+    out = IOBuffer()
+    at = 0                                    # the characters of `s` already consumed
+    for (pos, c) in pads
+        n = _lo_blank_width(c)
+        if pos < at || pos + n > length(chars) || any(!=(' '), chars[pos+1:pos+n])
+            return join(("_" * c for (_, c) in pads))
+        end
+        print(out, _code_literal(String(chars[at+1:pos]), datelike), "_", c)
+        at = pos + n
+    end
+    print(out, _code_literal(String(chars[at+1:end]), datelike))
+    return String(take!(out))
 end
 
 _attrs_dict(c) = Dict{String,String}(String(k) => String(v) for (k, v) in XML.eachattribute!(c))
@@ -449,8 +501,8 @@ function _style_code(xml::AbstractString)
         elseif t == "number:text"
             s = txt()
             b = get(a, "loext:blank-width-char", nothing)
-            if b !== nothing
-                print(io, "_", first(b, 1))
+            if b !== nothing && !isempty(b)
+                print(io, _blank_code(b, s, datelike))
             elseif tag == "number:percentage-style" && occursin('%', s)   # the percent sign itself
                 print(io, join((_code_literal(p, datelike) for p in split(s, '%')), "%"))
             else
