@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **`writetable` takes `anchor_cell` when writing several sheets**
+  ([#18](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/issues/18)). Give one cell to start
+  every table there (`writetable("report.ods", "A" => t1, "B" => t2; anchor_cell = "A3")`), or a
+  vector or tuple with one cell per sheet. This works for `"Sheet" => table` pairs, a vector of
+  `(sheetname, data, columnnames)` tuples, and the keyword form. Before, the pair form refused
+  the keyword, and the others placed only the first table at `anchor_cell` and the rest at A1.
+  With `streaming=true`, every anchor must still be A1. XLSX.jl gets the same change.
+
 ## [v0.2.0](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.2.0) - 2026-12-12
 
 Preparing the shared core (`SheetCore`) for use by XLSX.jl too. Where the two packages

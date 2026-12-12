@@ -196,6 +196,20 @@ _sheetname_string(name) = throw(SpreadsheetError(
     "Sheet name must be an `AbstractString` or `Symbol`, got `$(typeof(name))`. " *
     "Write sheets as `\"Sheet1\" => table` or `:Sheet1 => table`."))
 
+# The top-left cell of each of `n` sheets written by a multi-sheet `writetable`: one cell
+# (`"A3"` or a `CellRef`) for every sheet, or a vector or tuple with one per sheet.
+_anchor_ref(a::CellRef) = a
+_anchor_ref(a::AbstractString) = CellRef(String(a))
+_anchor_ref(a) = throw(SpreadsheetError(
+    "`anchor_cell` must be a cell such as `\"A3\"`, or a vector or tuple of them (one per sheet), got `$(typeof(a))`."))
+_sheet_anchors(a::Union{AbstractString,CellRef}, n::Integer) = fill(_anchor_ref(a), n)
+function _sheet_anchors(a::Union{AbstractVector,Tuple}, n::Integer)
+    length(a) == n || throw(SpreadsheetError(
+        "`anchor_cell` gives $(length(a)) cells for $n sheets: give one cell for every sheet, or one per sheet."))
+    return CellRef[_anchor_ref(x) for x in a]
+end
+_sheet_anchors(a, ::Integer) = _anchor_ref(a)    # throws
+
 # Returns `nothing` if `t` is a usable `(sheetname, data, columnnames)` spec,
 # otherwise a phrase describing why it isn't. Shared by `_is_sheet_spec_vector`
 # and `_shape_hint` so the guard and the diagnostic can never disagree.
