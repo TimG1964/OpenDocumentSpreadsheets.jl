@@ -126,6 +126,12 @@ end
         # a column range is unchanged: the first table
         @test Tables.getcolumn(read_table("A:C"), :Place) == [2, 3, 4]
     end
+    # a `CellRange` as well as its string
+    cr = OpenDocumentSpreadsheets.CellRange("A6:C21")
+    @test Tables.getcolumn(readtable(f, "Summaries", cr), :Score) == 10 .* (7:21)
+    @test Tables.getcolumn(gettable(readods(f)["Summaries"], cr), :Score) == 10 .* (7:21)
+    @test length(collect(eachtablerow(readods(f)["Summaries"], cr))) == 15
+    @test readto(f, "Summaries", cr, Tables.columntable).Score == 10 .* (7:21)
     it = eachtablerow(readods(f)["Summaries"], "A6:C21")
     rows = collect(it)
     @test length(rows) == 15 && rows[end][:Score] == 210

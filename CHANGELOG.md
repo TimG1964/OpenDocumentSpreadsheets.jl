@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- `readtable`, `readto`, `gettable` and `eachtablerow` take a `CellRange` object, as well as its
+  string, for a table's cell range, as XLSX.jl's do.
+
 ## [v0.2.0](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.2.0) - 2026-12-12
 
 Preparing the shared core (`SheetCore`) for use by XLSX.jl too. Where the two packages
