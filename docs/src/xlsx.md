@@ -142,7 +142,9 @@ clearConditionalFormats
   hashed as LibreOffice hashes them (SHA-1 of the UTF-16 text), so any text works, not only 15
   ASCII characters. LibreOffice has no permission to format, sort, insert hyperlinks or edit
   objects and scenarios on a protected sheet, and no window protection: asking for them is an
-  error.
+  error. Password-encrypted files are handled by
+  [ODSDecrypt.jl](https://github.com/TimG1964/ODSDecrypt.jl), as XLSXDecrypt.jl handles them for
+  XLSX.jl ([Password-encrypted files](features.md#Password-encrypted-files)).
 - **Printing** ([`setPageSetup`](@ref), [`setPageMargins`](@ref), [`setPrintOptions`](@ref),
   [`setPrintArea`](@ref), [`setPrintTitles`](@ref), [`setHeaderFooter`](@ref) and their getters)
   takes XLSX.jl's arguments, Excel's header codes included, and stores everything as

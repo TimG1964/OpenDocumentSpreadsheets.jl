@@ -364,6 +364,34 @@ end
     @test_throws ODSError writetable(tmp("tx.ods"), nt; streaming = true, anchor_cell = "B2")
 end
 
+@testset "writetable: anchor_cell with several sheets (issue 18)" begin
+    nt = (x = [1.5, 2.5], y = ["p", "q"])
+    nt2 = (z = [true, false],)
+    # one cell for every sheet, in each multi-sheet form
+    r = readods(writetable(tmp("a1.ods"), "A" => nt, :B => nt2; anchor_cell = "A3"))
+    @test r["A"]["A3:B5"] == Any["x" "y"; 1.5 "p"; 2.5 "q"] && vec(r["B"]["A3:A5"]) == Any["z", true, false]
+    @test all(ismissing, r["A"]["A1:B2"]) && all(ismissing, r["B"]["A1:A2"])
+    r = readods(writetable(tmp("a2.ods"), ["A" => nt, "B" => nt2]; anchor_cell = SheetCore.CellRef("C2")))
+    @test r["A"]["C2"] == "x" && r["B"]["C3"] == true
+    r = readods(writetable(tmp("a3.ods"); anchor_cell = "B2", S1 = (Any[[1, 2]], ["k"]), S2 = (Any[["v"]], ["w"])))
+    @test sheetnames(r) == ["S1", "S2"] && vec(r["S1"]["B2:B4"]) == Any["k", 1, 2] && r["S2"]["B3"] == "v"
+    r = readods(writetable(tmp("a4.ods"), [("first", Any[[1, 2]], ["k"]), ("second", Any[["x"]], ["v"])]; anchor_cell = "D4"))
+    @test r["first"]["D5"] == 1 && r["second"]["D4"] == "v"
+    # one per sheet, as a vector or tuple
+    r = readods(writetable(tmp("a5.ods"), "A" => nt, "B" => nt2; anchor_cell = ["A3", SheetCore.CellRef("B5")]))
+    @test r["A"]["A3"] == "x" && r["B"]["B5"] == "z" && ismissing(r["B"]["A3"])
+    r = readods(writetable(tmp("a6.ods"), "A" => nt, "B" => nt2; anchor_cell = ("C1", "A2"), as_table = true))
+    @test r["A"]["C1"] == "x" && r["B"]["A2"] == "z"
+    # wrong count, bad value, streaming
+    p7, p8 = tmp("a7.ods"), tmp("a8.ods")
+    @test_throws ODSError writetable(p7, "A" => nt, "B" => nt2; anchor_cell = ["A3"])
+    @test_throws ODSError writetable(p8, "A" => nt, "B" => nt2; anchor_cell = 3)
+    @test !isfile(p7) && !isfile(p8)
+    @test_throws ODSError writetable(tmp("a9.ods"), "A" => nt, "B" => nt2; anchor_cell = "A3", streaming = true)
+    p = writetable(tmp("a10.ods"), "A" => nt, "B" => nt2; anchor_cell = ["A1", "A1"], streaming = true)
+    @test readods(p)["B"]["A1"] == "z"
+end
+
 @testset "streamods" begin
     p = streamods(tmp("s.ods")) do s
         sh = addsheet!(s, "one"; columns = ["n", "sq", "when"])

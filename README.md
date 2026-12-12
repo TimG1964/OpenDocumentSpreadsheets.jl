@@ -99,8 +99,11 @@ Contributions are always welcome!
 To contribute, fork the project on [GitHub](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl)
 and send a Pull Request.
 
-## Alternative Packages
+## Related Packages
 
 * [ODSFiles.jl](https://github.com/ritulahkar/ODSFiles.jl/)
 
 * [OdsIO.jl](https://github.com/sylvaticus/OdsIO.jl)
+
+* [ODSDecrypt.jl](https://github.com/TimG1964/ODSDecrypt.jl): read and write password-encrypted
+  `.ods` files, with OpenDocumentSpreadsheets.jl.

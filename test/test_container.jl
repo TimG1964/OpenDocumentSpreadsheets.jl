@@ -178,6 +178,15 @@ end
     i = findfirst(codeunits("office:spreadsheet"), b)
     b[first(i)] = UInt8('O')
     @test_throws ArgumentError read_xml(open_container(b), :content)
+    # encrypted with a password, by ODF 1.2 encryption and by LibreOffice 24.2+ (the whole package)
+    for f in ("lo-encrypted-odf12.ods", "lo-encrypted-wholesome.ods")
+        p = joinpath(DATA, "encrypted", f)
+        @test_throws ArgumentError open_container(p)
+        e = try readods(p); nothing catch err; err end
+        @test e isa OpenDocumentSpreadsheets.ODSError
+        msg = sprint(showerror, e)
+        @test occursin("encrypted with a password", msg) && occursin("ODSDecrypt", msg) && occursin(f, msg)
+    end
 end
 
 @testset "reader: flat document with BOM and CRLF line ends" begin

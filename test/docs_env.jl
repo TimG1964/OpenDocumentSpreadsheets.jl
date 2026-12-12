@@ -108,6 +108,8 @@ function run_docs_page(p::AbstractString, dir::AbstractString; after = (m, k, sh
     end
     for (k, (b, shots)) in enumerate(blocks)
         occursin("Pkg.add", b) && continue
+        # ODSDecrypt.jl (Supported features): another package, and an encrypted file the docs don't make
+        occursin("using OpenDocumentSpreadsheets, ODSDecrypt", b) && continue
         # a plot made with CairoMakie (the Examples page): only where it is installed and asked for,
         # as for that page's screenshot (docs/screenshots/README.md)
         occursin("using CairoMakie", b) && get(ENV, "ODS_DOCS_MAKIE", "") != "true" && continue

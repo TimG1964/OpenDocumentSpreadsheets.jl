@@ -4,8 +4,24 @@
 
 ### Added
 
+- **`writetable` takes `anchor_cell` when writing several sheets**
+  ([#18](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/issues/18)). Give one cell to start
+  every table there (`writetable("report.ods", "A" => t1, "B" => t2; anchor_cell = "A3")`), or a
+  vector or tuple with one cell per sheet. This works for `"Sheet" => table` pairs, a vector of
+  `(sheetname, data, columnnames)` tuples, and the keyword form. Before, the pair form refused
+  the keyword, and the others placed only the first table at `anchor_cell` and the rest at A1.
+  With `streaming=true`, every anchor must still be A1. XLSX.jl gets the same change.
 - `readtable`, `readto`, `gettable` and `eachtablerow` take a `CellRange` object, as well as its
   string, for a table's cell range, as XLSX.jl's do.
+- **Password-encrypted files are recognised.** Opening one is an error that says the file is
+  encrypted and suggests [ODSDecrypt.jl](https://github.com/TimG1964/ODSDecrypt.jl), as XLSX.jl
+  suggests XLSXDecrypt.jl. Before, such a file failed with an error about its missing
+  `content.xml` or its XML. Both of LibreOffice's schemes are recognised: ODF 1.2 encryption, and
+  the whole-package encryption of LibreOffice 24.2 and later. The docs (Supported features,
+  Tutorial, Protecting sheets, Coming from XLSX.jl) show how to read and write these files with
+  ODSDecrypt.jl.
+- The README's *Alternative Packages* is renamed *Related Packages*, and also links ODSDecrypt.jl.
+  The docs' home page gets the same section, as XLSX.jl's has.
 
 ## [v0.2.0](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.2.0) - 2026-12-12
 

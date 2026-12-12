@@ -188,9 +188,9 @@ end
 """
     writetable(filename, data, columnnames; overwrite=false, sheetname="", anchor_cell="A1", streaming=false, kw...)
     writetable(filename, table; overwrite=false, sheetname="", anchor_cell="A1", streaming=false, kw...)
-    writetable(filename, "Sheet1" => table1, "Sheet2" => table2, ...; overwrite=false, streaming=false, kw...)
-    writetable(filename, [(sheetname, data, columnnames), ...]; overwrite=false, streaming=false, kw...)
-    writetable(filename; overwrite=false, streaming=false, Sheet1=(data, columnnames), ...)
+    writetable(filename, "Sheet1" => table1, "Sheet2" => table2, ...; overwrite=false, anchor_cell="A1", streaming=false, kw...)
+    writetable(filename, [(sheetname, data, columnnames), ...]; overwrite=false, anchor_cell="A1", streaming=false, kw...)
+    writetable(filename; overwrite=false, anchor_cell="A1", streaming=false, Sheet1=(data, columnnames), ...)
 
 Write tables to a new file (a path or an `IO`), one per sheet, each with a header row.
 The format follows the file's extension (`.ods`, `.ots`, `.fods`). An existing file is only
@@ -199,6 +199,14 @@ in bounded memory ([`streamods`](@ref)); `anchor_cell`, `totals` and `freeze_hea
 not available. `display_text=false` leaves out the display text of number, date, time and
 boolean cells (smaller files, faster writes; see [`writeods`](@ref)). `column_widths` and
 `column_formats` lay out every sheet's columns, as in [`writetable!`](@ref).
+
+`anchor_cell` is the top-left cell of each table. With several sheets, one cell (`"A3"`) places
+every table there; a vector or tuple gives one per sheet (`["A3", "B2"]`). In the keyword form,
+`anchor_cell` (like `overwrite` and the other options) is taken as the option, not a sheet name.
+
+`writetable` always writes a new file. To add a sheet to an existing one, open it with
+`openods(filename; mode="rw")`, add the sheet with [`addsheet!`](@ref) and fill it with
+[`writetable!`](@ref).
 
 `as_table=true` makes each written range a table, as [`writetable!`](@ref) does (also streamed).
 A single table is named `table_name`, with its `totals`; with several sheets, each table is
@@ -210,6 +218,9 @@ writetable("sales.ods", sales; sheetname = "Sales", overwrite = true)
 
 writetable("report.ods", "Sales" => sales, "Costs" => (Item = ["Rent"], Amount = [800]);
            overwrite = true)                       # one sheet per table
+
+writetable("report.ods", "Sales" => sales, "Costs" => (Item = ["Rent"], Amount = [800]);
+           anchor_cell = "A3", overwrite = true)   # both tables start at A3
 ```
 """
 function writetable(filename::Union{AbstractString,IO}, data, columnnames; overwrite::Bool = false,
@@ -222,13 +233,13 @@ function writetable(filename::Union{AbstractString,IO}, data, columnnames; overw
 end
 
 function writetable(filename::Union{AbstractString,IO}, x; overwrite::Bool = false, sheetname::AbstractString = "",
-                    anchor_cell::Union{AbstractString,CellRef} = CellRef("A1"), streaming::Bool = false,
+                    anchor_cell = CellRef("A1"), streaming::Bool = false,
                     display_text::Bool = true, column_widths = nothing, column_formats = nothing,
                     as_table::Bool = false, table_name::AbstractString = "", table_style = nothing,
                     totals::Union{Nothing,AbstractVector{<:Pair}} = nothing, freeze_header::Bool = false)
     if SheetCore._is_sheet_spec_vector(x)
-        return _write_sheets(filename, SheetCore._normalize_sheet_specs(x); overwrite, streaming, display_text, column_widths,
-                             column_formats, as_table, table_style, freeze_header, names_from_sheets = true)
+        return _write_sheets(filename, SheetCore._normalize_sheet_specs(x); overwrite, streaming, anchor_cell, display_text,
+                             column_widths, column_formats, as_table, table_style, freeze_header, names_from_sheets = true)
     end
     data, names = SheetCore._table_to_arrays(x)
     return _write_sheets(filename, [(String(sheetname), data, names)]; overwrite, streaming, anchor_cell, display_text,
@@ -236,20 +247,21 @@ function writetable(filename::Union{AbstractString,IO}, x; overwrite::Bool = fal
 end
 
 function writetable(filename::Union{AbstractString,IO}, tables::Pair...; overwrite::Bool = false, streaming::Bool = false,
-                    display_text::Bool = true, column_widths = nothing, column_formats = nothing,
+                    anchor_cell = CellRef("A1"), display_text::Bool = true, column_widths = nothing, column_formats = nothing,
                     as_table::Bool = false, table_style = nothing, freeze_header::Bool = false)
     specs = Tuple{String,Vector{Any},Vector{Any}}[]
     for p in tables
         data, names = SheetCore._table_to_arrays(p.second)
         push!(specs, (SheetCore._sheetname_string(p.first), Any[c for c in data], Any[n for n in names]))
     end
-    return _write_sheets(filename, specs; overwrite, streaming, display_text, column_widths, column_formats, as_table,
-                         table_style, freeze_header, names_from_sheets = true)
+    return _write_sheets(filename, specs; overwrite, streaming, anchor_cell, display_text, column_widths, column_formats,
+                         as_table, table_style, freeze_header, names_from_sheets = true)
 end
 writetable(filename::Union{AbstractString,IO}, tables::AbstractVector{<:Pair}; kw...) = writetable(filename, tables...; kw...)
 
 function writetable(filename::Union{AbstractString,IO}; overwrite::Bool = false, streaming::Bool = false,
-                    display_text::Bool = true, as_table::Bool = false, table_style = nothing, kw...)
+                    anchor_cell = CellRef("A1"), display_text::Bool = true, as_table::Bool = false,
+                    table_style = nothing, kw...)
     isempty(kw) && throw(ODSError("No tables to write: give them as `sheetname = (data, columnnames)`."))
     specs = Tuple{String,Any,Any}[]
     for (name, spec) in kw
@@ -257,7 +269,8 @@ function writetable(filename::Union{AbstractString,IO}; overwrite::Bool = false,
             "Keyword `$name` must be a `(data, columnnames)` tuple, got `$(typeof(spec))`. To write a Tables.jl table, use `writetable(filename, :$name => table)`."))
         push!(specs, (String(name), spec[1], spec[2]))
     end
-    return _write_sheets(filename, specs; overwrite, streaming, display_text, as_table, table_style, names_from_sheets = true)
+    return _write_sheets(filename, specs; overwrite, streaming, anchor_cell, display_text, as_table, table_style,
+                         names_from_sheets = true)
 end
 
 # A table's name from its sheet's (XLSX.jl's `_table_name_from_sheet`): made a valid name, with a
@@ -281,10 +294,11 @@ function _write_sheets(filename, specs; overwrite::Bool, streaming::Bool, anchor
                        column_widths = nothing, column_formats = nothing, as_table::Bool = false, table_name::AbstractString = "",
                        table_style = nothing, totals = nothing, freeze_header::Bool = false, names_from_sheets::Bool = false)
     isempty(specs) && throw(ODSError("No tables to write."))     # `specs[1]` below threw BoundsError
+    anchors = SheetCore._sheet_anchors(anchor_cell, length(specs))
     _check_overwrite(filename, overwrite)
     as_table && _check_table_style(table_style)
     if streaming
-        (anchor_cell == CellRef("A1") || anchor_cell == "A1") ||
+        all(==(CellRef("A1")), anchors) ||
             throw(ODSError("`anchor_cell` can't be used with `streaming=true`: streamed sheets start at A1."))
         totals === nothing || throw(ODSError("`streaming=true` can't write a totals row: use `as_table=true` and add totals with `settotals!` after opening the file with `mode=\"rw\"`."))
         freeze_header && throw(ODSError("`freeze_header` can't be used with `streaming=true`: a streamed file has no view settings."))
@@ -312,7 +326,7 @@ function _write_sheets(filename, specs; overwrite::Bool, streaming::Bool, anchor
     for (k, (name, data, names)) in enumerate(specs)
         ws = k == 1 ? xf[1] : addsheet!(xf, name)
         tn = !as_table ? "" : names_from_sheets ? _table_name_from_sheet(Set(uppercase(t.name) for t in tables(xf)), ws.name) : table_name
-        writetable!(ws, data, names; anchor_cell = k == 1 ? anchor_cell : CellRef("A1"), column_widths, column_formats,
+        writetable!(ws, data, names; anchor_cell = anchors[k], column_widths, column_formats,
                     as_table, table_name = tn, table_style, totals, freeze_header)
     end
     return writeods(filename, xf; overwrite, display_text)
