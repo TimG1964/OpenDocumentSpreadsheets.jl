@@ -9,7 +9,7 @@
 #
 # The Excel functions are copied from XLSX.jl 0.13.4 (src/cell.jl),
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors.
-# Changes: XLSXError → SheetCoreError. The epoch functions are new.
+# Changes: XLSXError → SpreadsheetError. The epoch functions are new.
 
 const EXCEL_DATE_OFFSET_1904 = 695056
 const EXCEL_DATE_OFFSET_1900 = 693594
@@ -19,7 +19,7 @@ const NANOSECONDS_PER_DAY    = Int64(86_400) * Int64(1_000_000_000)
 # x must be in [0, 1), where 1 represents one full day.
 # The decimal part of a floating point number represents the time fraction of a day.
 function excel_value_to_time(x::Float64)::Dates.Time
-    0.0 <= x < 1.0 || throw(SheetCoreError("A value must be in [0, 1) to be converted to time. Got $x"))
+    0.0 <= x < 1.0 || throw(SpreadsheetError("A value must be in [0, 1) to be converted to time. Got $x"))
     return Dates.Time(Dates.Nanosecond(round(Int64, x * NANOSECONDS_PER_DAY)))
 end
 
@@ -39,7 +39,7 @@ end
 # Converts Excel number to DateTime.
 # The integer part represents the Date, the decimal part the Time.
 function excel_value_to_datetime(x::Float64, is1904::Bool)::Dates.DateTime
-    x >= 0 || throw(SheetCoreError("Cannot have a datetime value < 0. Got $x"))
+    x >= 0 || throw(SpreadsheetError("Cannot have a datetime value < 0. Got $x"))
     dt_part = trunc(Int64, x)
     # Round to nearest second to absorb float precision drift. Added as a period, not
     # a `Time`, so a value that rounds up to midnight moves on to the next day.
@@ -90,6 +90,6 @@ function datetime_to_serial(dt::Dates.DateTime, epoch::Dates.Date = DEFAULT_NULL
 end
 
 function serial_to_datetime(x::Real, epoch::Dates.Date = DEFAULT_NULL_DATE)::Dates.DateTime
-    isfinite(x) || throw(SheetCoreError("Cannot convert $x to a date and time."))
+    isfinite(x) || throw(SpreadsheetError("Cannot convert $x to a date and time."))
     return Dates.DateTime(epoch) + Dates.Millisecond(round(Int64, Float64(x) * 86_400_000))
 end

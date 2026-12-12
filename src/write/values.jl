@@ -119,6 +119,8 @@ function _duration_ns(p::Dates.CompoundPeriod)
     return Int64(total)
 end
 
+const _EXACT_INT = Int64(2)^53     # integers a Float64 holds exactly
+
 """
     encode_value(value, style::Int32, pool::TextPool; colspan=1, rowspan=1, covered=false) -> Union{CellData, Nothing}
 
@@ -128,7 +130,6 @@ and `-Inf`, which ODF can't hold as numbers: they are stored as the text `"NaN"`
 and `"-Inf"`; dates, date-times,
 times and durations, booleans and strings as their ODF types.
 """
-const _EXACT_INT = Int64(2)^53     # integers a Float64 holds exactly
 function encode_value(v, style::Int32, pool::TextPool; colspan::Integer = 1, rowspan::Integer = 1, covered::Bool = false)
     flags = covered ? F_COVERED : 0x00
     mk(kind, bits, text = nothing; extra = 0x00) =

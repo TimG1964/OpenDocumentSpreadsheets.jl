@@ -13,8 +13,9 @@
 #     instead of an XLSX `Worksheet` with its cache, stream or value rows
 #   - `resume` (XLSX's pre-fetched first row) is dropped; the header row is found by
 #     iterating the source again
-#   - `TableRow.cell_values` is `Vector{Any}` (values are `CellConcreteType`)
-#   - XLSXError → SheetCoreError; the sheet name for messages is passed in
+#   - `TableRow.cell_values` is `Vector{Any}` (values are `CellConcreteType`, which
+#     `eltype(TableRow)` declares, as in XLSX.jl)
+#   - XLSXError → SpreadsheetError; the sheet name for messages is passed in
 
 #
 # The row protocol. A row source is anything iterable (and re-iterable from the start)
@@ -59,7 +60,7 @@ struct Index # for TableRowIterator - based on DataFrames.jl
     function Index(column_range::Union{ColumnRange,AbstractString}, column_labels)
         syms = [Symbol(i) for i in column_labels]
         column_range = column_range isa ColumnRange ? column_range : ColumnRange(column_range)
-        length(unique(syms)) == length(syms) || throw(SheetCoreError("Column labels must be unique."))
+        length(unique(syms)) == length(syms) || throw(SpreadsheetError("Column labels must be unique."))
         lookup = Dict{Symbol,Int}(n => i for (i, n) in enumerate(syms))
         return new(lookup, syms, collect(column_range.start:column_range.stop))
     end
@@ -78,7 +79,14 @@ struct TableRowIterator{I}
     stop_in_row_function::Union{Nothing,Function}
     keep_empty_rows::Bool
     missing_strings::Set{String}
+    last_row::Int                   # the last sheet row read (`typemax(Int)`: no limit)
 end
+
+# Without `last_row`, as before it was added: a back end that builds the iterator itself keeps working.
+TableRowIterator(itr, index::Index, first_data_row::Int, stop_in_empty_row::Bool,
+                 stop_in_row_function::Union{Nothing,Function}, keep_empty_rows::Bool, missing_strings::Set{String}) =
+    TableRowIterator(itr, index, first_data_row, stop_in_empty_row, stop_in_row_function, keep_empty_rows,
+                     missing_strings, typemax(Int))
 
 """
     TableRow
@@ -138,7 +146,7 @@ for their worksheets. `columns` is a `ColumnRange` or a string such as `"B:E"`; 
 the table's columns are the first run of consecutive non-empty cells in its first row.
 `sheetname` is used in messages.
 """
-function eachtablerow(rows, cols::Union{ColumnRange,AbstractString};
+function eachtablerow(rows, cols::Union{ColumnRange,CellRange,AbstractString};
         sheetname::AbstractString = "",
         first_row::Union{Nothing,Int} = nothing,
         column_labels = nothing,
@@ -150,9 +158,22 @@ function eachtablerow(rows, cols::Union{ColumnRange,AbstractString};
         missing_strings::Union{AbstractString,AbstractVector{<:AbstractString},Nothing} = nothing)
 
     ms = _missing_string_set(missing_strings)
+    last_row = typemax(Int)
+    if cols isa AbstractString && is_valid_cellrange(cols)
+        cols = CellRange(cols)
+    end
+    if cols isa CellRange
+        # a cell range gives the rows too: its first row starts the table, its last ends it
+        start_row = row_number(cols.start)
+        first_row === nothing || first_row == start_row ||
+            throw(SpreadsheetError("`first_row` ($first_row) and the first row of the range $cols ($start_row) differ: give one of them."))
+        first_row = start_row
+        last_row = row_number(cols.stop)
+        cols = ColumnRange(column_number(cols.start), column_number(cols.stop))
+    end
     column_range = cols isa ColumnRange ? cols : ColumnRange(cols)
     if column_labels !== nothing && length(column_labels) != length(column_range)
-        throw(SheetCoreError("`column_range` (length=$(length(column_range))) and `column_labels` (length=$(length(column_labels))) must have the same length."))
+        throw(SpreadsheetError("`column_range` (length=$(length(column_range))) and `column_labels` (length=$(length(column_labels))) must have the same length."))
     end
     first_row === nothing && (first_row = _find_first_row_with_data(rows, column_range.start, sheetname))
 
@@ -160,7 +181,7 @@ function eachtablerow(rows, cols::Union{ColumnRange,AbstractString};
     if column_labels === nothing
         if header
             hr = _find_row(rows, first_row)
-            hr === nothing && throw(SheetCoreError("Row $first_row not found in sheet $sheetname."))
+            hr === nothing && throw(SpreadsheetError("Row $first_row not found in sheet $sheetname."))
             for c in column_range.start:column_range.stop
                 v = table_row_value(hr, c)
                 push_unique!(col_lab, ismissing(v) ? "#Empty" : v isa AbstractString ? String(v) : string(v))
@@ -175,7 +196,7 @@ function eachtablerow(rows, cols::Union{ColumnRange,AbstractString};
                               Symbol.(column_labels === nothing ? col_lab : column_labels)
     first_data_row = header ? first_row + 1 : first_row
     index = Index(column_range, labels)
-    return TableRowIterator(rows, index, first_data_row, stop_in_empty_row, stop_in_row_function, keep_empty_rows, ms)
+    return TableRowIterator(rows, index, first_data_row, stop_in_empty_row, stop_in_row_function, keep_empty_rows, ms, last_row)
 end
 
 function eachtablerow(rows; sheetname::AbstractString = "", first_row::Union{Nothing,Int} = nothing,
@@ -190,7 +211,7 @@ function eachtablerow(rows; sheetname::AbstractString = "", first_row::Union{Not
         column_range = _detect_column_range(r, cols, ci)
         return eachtablerow(rows, column_range; sheetname, first_row = row_number(r), keep_empty_rows, kw...)
     end
-    throw(SheetCoreError("Couldn't find a table in sheet $sheetname"))
+    throw(SpreadsheetError("Couldn't find a table in sheet $sheetname"))
 end
 
 # The contiguous columns from `cols[ci]` whose cells are not empty.
@@ -209,7 +230,7 @@ function _find_first_row_with_data(rows, column::Int, sheetname::AbstractString)
     for r in rows
         ismissing(table_row_value(r, column)) || return row_number(r)
     end
-    throw(SheetCoreError("Column $(encode_column_number(column)) has no data."))
+    throw(SpreadsheetError("Column $(encode_column_number(column)) has no data."))
 end
 
 function _find_row(rows, n::Int)
@@ -230,15 +251,15 @@ function TableRow(table_row::Int, index::Index, sheet_row, ms::Set{String})
 end
 
 getdata(r::TableRow, n::Int) = r.cell_values[n]
-getdata(r::TableRow, ns::Union{AbstractVector{<:Integer},UnitRange{<:Integer}}) = Any[r.cell_values[x] for x in ns]
+getdata(r::TableRow, ns::Union{AbstractVector{<:Integer},UnitRange{<:Integer}}) = CellConcreteType[r.cell_values[x] for x in ns]
 function getdata(r::TableRow, label::Symbol)
     i = get(r.index.lookup, label, 0)
-    i == 0 && throw(SheetCoreError("Invalid column label: $label."))
+    i == 0 && throw(SpreadsheetError("Invalid column label: $label."))
     return r.cell_values[i]
 end
 Base.getindex(r::TableRow, x) = getdata(r, x)
 Base.length(r::TableRow) = table_columns_count(r)
-Base.eltype(::Type{TableRow}) = Any
+Base.eltype(::Type{TableRow}) = CellConcreteType   # as XLSX.jl: `collect(r)` is a Vector{CellConcreteType}
 function Base.iterate(r::TableRow, st = 1)
     st > length(r.cell_values) && return nothing
     return r.cell_values[st], st + 1
@@ -289,6 +310,7 @@ end
 # all-missing row kept by `keep_empty_rows`), or `nothing` at the end of the table.
 function _table_step(itr::TableRowIterator, state::TableRowIteratorState)
     table_row_index = state.table_row_index + 1
+    state.sheet_row_index >= itr.last_row && return nothing
     if state.missing_rows > 0
         return nothing, _table_state(itr, table_row_index, state.sheet_row_index + 1,
                                      state.sheet_row_iterator_state, state.missing_rows - 1, state.row_pending)
@@ -303,6 +325,7 @@ function _table_step(itr::TableRowIterator, state::TableRowIteratorState)
         sheet_row, st = next
     end
     actual = row_number(sheet_row)
+    actual > itr.last_row && return nothing
     expected = state.sheet_row_index + 1
     if actual > expected
         result = _handle_gap(itr, table_row_index, expected, actual, sheet_row, st)
@@ -311,6 +334,7 @@ function _table_step(itr::TableRowIterator, state::TableRowIteratorState)
     result = _skip_empty_rows(itr, sheet_row, st)
     result === nothing && return nothing
     sheet_row, st = result
+    row_number(sheet_row) > itr.last_row && return nothing
     return sheet_row, _table_state(itr, table_row_index, row_number(sheet_row), st, 0, nothing)
 end
 

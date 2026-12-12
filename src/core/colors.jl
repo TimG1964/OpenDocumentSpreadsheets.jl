@@ -5,7 +5,7 @@
 # Adapted from XLSX.jl 0.13.4 (src/xlsx-colors.jl: `get_colorant`, `get_color`),
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors.
 # See records/provenance.md. Changes from XLSX.jl:
-#   - XLSXError → SheetCoreError; the error message no longer offers theme colours, which
+#   - XLSXError → SpreadsheetError; the error message no longer offers theme colours, which
 #     are Excel's (XLSX.jl keeps its `SchemeColor` handling on its side)
 #   - new: `odf_color` and `parse_odf_color`
 
@@ -35,7 +35,7 @@ function get_color(str::AbstractString)::String
     occursin(r"^[0-9A-F]{6}$"i, h) && return "FF" * uppercase(h)   # RRGGBB, opaque
     s = replace(lowercase(str), "grey" => "gray")
     c = get_colorant(s)
-    isnothing(c) && throw(SheetCoreError(
+    isnothing(c) && throw(SpreadsheetError(
         "Invalid color specified: $str. Give a color name from Colors.jl, a hex " *
         "color as RRGGBB or AARRGGBB (with or without a leading #), or a Colors.jl `Colorant`."))
     return c

@@ -87,13 +87,13 @@ function _plain_ref(ref::AbstractString)
     return replace(ref, "\$" => "")
 end
 
-_is_list(ref::AbstractString) = length(SheetCore._split_unquoted(ref, ('~', ','))) > 1
+_is_list(ref::AbstractString) = length(_split_unquoted(ref, ('~', ','))) > 1
 
 # A list of areas on `ws`; areas may leave the sheet out (`A1:A4,C1`, `A1~C1`).
 function _nc_on_sheet(ws::Worksheet, ref::AbstractString)::NonContiguousRange
     areas = Vector{Union{CellRef,CellRange}}()
-    for it in SheetCore._split_unquoted(ref, ('~', ','))
-        s, x = SheetCore._odf_parse_area(it)
+    for it in _split_unquoted(ref, ('~', ','))
+        s, x = _odf_parse_area(it)
         s === nothing || do_sheet_names_match(ws, s)
         x isa Union{CellRef,CellRange} ||
             throw(ODSError("`$ref`: a list of ranges holds cells and cell ranges only."))
@@ -401,6 +401,10 @@ on `sheet` (a name or a number), or of a sheet-qualified reference such as
 readdata("budget.ods", "Costs", "B2:B4")   # a 3×1 matrix: 50.0, 100.0, 150.0
 readdata("budget.ods", "Costs.B2")         # 50.0
 ```
+
+A range is returned as its cells are: a `Matrix{Any}`, in which a header row is just another row.
+For a table, with its first row as column labels and a type for each column, use
+[`readtable`](@ref): `DataFrame(readtable("budget.ods", "Costs", "A1:C4"))`.
 """
 function readdata(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer}, ref)
     # a workbook name is stored after all the sheets: then the whole file is read

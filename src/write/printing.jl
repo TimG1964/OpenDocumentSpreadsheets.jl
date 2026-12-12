@@ -501,7 +501,7 @@ function setPrintArea(ws::Worksheet, rng::Union{AbstractString,CellRange})
                 push!(parts, r isa SheetCellRef ? r.cellref : r isa SheetCellRange ? r.rng : r)
             end
         else
-            for it in SheetCore._split_unquoted(String(rng), (',', '~'))
+            for it in _split_unquoted(String(rng), (',', '~'))
                 q = replace(strip(it), "\$" => "")
                 is_valid_cellname(q) ? push!(parts, CellRef(q)) : is_valid_cellrange(q) ? push!(parts, CellRange(q)) :
                     throw(ODSError("A print area is made of cells, such as `A1:F40`. Found `$it`."))

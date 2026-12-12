@@ -31,9 +31,9 @@ end
     @test _line(_D.getFormat(sh, "B1")) == "CellFormat(\"General\")"
 end
 
-@testset "errors show the name users catch" begin
-    @test _line(_D.ODSError("boom")) == "ODSError(\"boom\")"
-    @test startswith(sprint(showerror, try newods()["nope"] catch e; e end), "ODSError: ")
+@testset "errors show the name shared with XLSX.jl" begin
+    @test _line(_D.ODSError("boom")) == "SpreadsheetError(\"boom\")"
+    @test startswith(sprint(showerror, try newods()["nope"] catch e; e end), "SpreadsheetError: ")
 end
 
 @testset "getters' rows print as plain NamedTuples" begin

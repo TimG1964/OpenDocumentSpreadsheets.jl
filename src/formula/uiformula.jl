@@ -116,7 +116,7 @@ const _UI_REF_RX = Regex("^(?:" *
 
 # A UI reference as OpenFormula: in brackets, each end without a sheet marked with ".".
 function _odf_reference(ref::AbstractString)
-    ends = SheetCore._split_unquoted(ref, (':',))
+    ends = _split_unquoted(ref, (':',))
     parts = map(ends) do e
         hassheet = occursin(r"^(?:'(?:[^']|'')*'#)?\$?(?:'(?:[^']|'')*'|[\p{L}_][\p{L}\p{N}_]*)\.", e) ||
                    occursin('#', e)

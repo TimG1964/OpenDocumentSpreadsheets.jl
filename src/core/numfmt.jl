@@ -599,7 +599,8 @@ function _render_fraction(toks::Vector{_FmtToken}, islash::Int, x::Float64, auto
     end
     io = IOBuffer()
     x < 0 && auto_minus && (whole > 0 || num > 0) && print(io, '-')
-    intdigits = whole == 0 ? "" : string(round(Int, whole))
+    # Past 1e18 the whole part is no Int64 (InexactError): a BigInt (from XLSX.jl, after 0.13.4)
+    intdigits = whole == 0 ? "" : string(abs(whole) < 1e18 ? round(Int64, whole) : round(BigInt, whole))
     numph = numstart:islash-1
     if hasint && whole == 0 && num == 0
         intdigits = "0"                   # Excel shows the zero rather than nothing
@@ -687,7 +688,10 @@ end
 
 function _render_date(toks::Vector{_FmtToken}, x::Float64, date1904::Bool, for_width::Bool;
                       epoch::Union{Nothing,Dates.Date}=nothing, lo::Bool=false)::String
-    x < 0 && epoch === nothing && return "#"^11      # Excel can't show a negative date or time
+    # Excel can't show a negative date or time, or one after 9999-12-31 (from XLSX.jl, after
+    # 0.13.4). With an `epoch` (ODF's null date) or as LibreOffice, neither limit applies.
+    epoch === nothing && !lo && (x < 0 || x >= (date1904 ? 2957004 : 2958466)) && return "#"^11
+    x < 0 && epoch === nothing && return "#"^11
     # LibreOffice shows a negative elapsed time (a duration) with its sign in front
     lo && x < 0 && any(t -> t.kind == :elapsed, toks) && return "-" * _render_date(toks, -x, date1904, for_width; epoch, lo)
     # The digits of a second shown: up to 9 in LibreOffice, 3 in Excel (whose further

@@ -297,7 +297,7 @@ function setSheetView(ws::Worksheet; kw...)
             elseif sel isa CellRange
                 push!(rngs, sel)
             elseif sel isa AbstractString
-                for p in SheetCore._split_unquoted(String(sel), (',', '~'))
+                for p in _split_unquoted(String(sel), (',', '~'))
                     q = replace(strip(p), "\$" => "")
                     is_valid_cellname(q) ? push!(rngs, CellRange(CellRef(q), CellRef(q))) :
                     is_valid_cellrange(q) ? push!(rngs, CellRange(q)) :

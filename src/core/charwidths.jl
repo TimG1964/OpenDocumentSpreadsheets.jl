@@ -6,7 +6,7 @@
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors.
 # See records/provenance.md. Changes from XLSX.jl:
 #   - left out: `_style_font` and `autofitColumns`, which read XLSX styles and set widths
-#   - XLSXError → SheetCoreError
+#   - XLSXError → SpreadsheetError
 #
 # The widths were measured from Excel 365 (Windows, 144 dpi). Turning a text width into a
 # column width is the back end's job: Excel counts columns in widths of the default
@@ -77,10 +77,10 @@ function _autofit_columns(s::AbstractString)
             r = ColumnRange(part)
             union!(cols, r.start:r.stop)
         else
-            is_valid_column_name(part) || throw(SheetCoreError("Invalid column: `$part`. Give columns as letters (`\"B\"`, `\"B:D\"`), numbers or `:`."))
+            is_valid_column_name(part) || throw(SpreadsheetError("Invalid column: `$part`. Give columns as letters (`\"B\"`, `\"B:D\"`), numbers or `:`."))
             push!(cols, decode_column_number(part))
         end
     end
     return cols
 end
-_autofit_columns(cols) = throw(SheetCoreError("Columns are given as `:`, a number, a range or vector of numbers, or letters such as `\"B:D\"`, not `$(typeof(cols))`."))
+_autofit_columns(cols) = throw(SpreadsheetError("Columns are given as `:`, a number, a range or vector of numbers, or letters such as `\"B:D\"`, not `$(typeof(cols))`."))

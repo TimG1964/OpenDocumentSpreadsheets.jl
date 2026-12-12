@@ -53,6 +53,25 @@ df = DataFrame(readtable("report.ods", "Sales", "A:B"; first_row = 1))
 `missing_strings = ["NA"]` reads such cells as `missing`; empty cells are `missing` already. See the
 Tutorial's [Reading a table](tutorial/tutorial.md#Reading-a-table).
 
+### How do I read one of several tables on a sheet?
+
+Give the table's cell range, with its header row first. Here a sheet holds two tables, one under
+the other with an empty row between them:
+
+```julia
+ods = newods("Summary")
+s = ods["Summary"]
+writetable!(s, (team = ["North", "South"], score = [140, 160]); anchor_cell = "A1")   # rows 1 to 3
+writetable!(s, (name = ["Ann", "Bo", "Cy"], points = [13, 16, 4]); anchor_cell = "A5")  # rows 5 to 8
+writeods("results.ods", ods; overwrite = true)
+
+teams   = DataFrame(readtable("results.ods", "Summary", "A1:B3"))   # 2 rows: team, score
+players = DataFrame(readtable("results.ods", "Summary", "A5:B8"))   # 3 rows: name, points
+```
+
+Only the rows in the range are read. Use [`readdata`](@ref) when you want the cells as they are, in a
+`Matrix{Any}` with the header as its first row.
+
 ### How do I write a DataFrame into an existing file, below other cells?
 
 ```julia

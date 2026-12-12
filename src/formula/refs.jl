@@ -169,7 +169,7 @@ function parse_ref(inner::AbstractString)
             k = nextind(inner, k)
         end
     end
-    parts = SheetCore._split_unquoted(inner, (':',))
+    parts = _split_unquoted(inner, (':',))
     length(parts) > 2 && return nothing
     ends = RefEnd[]
     for p in parts

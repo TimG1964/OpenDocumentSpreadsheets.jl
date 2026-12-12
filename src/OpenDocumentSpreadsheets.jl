@@ -21,14 +21,13 @@ using Base64: base64encode, base64decode
 # The format-independent core, shared in future with XLSX.jl. OpenDocumentSpreadsheets uses it by
 # qualified name (`SheetCore.CellRef`), or through the names imported below.
 include("core/SheetCore.jl")
-using .SheetCore: SheetCoreError, readentry_string, readentry_prefix, CellRange, ColumnRange, RowRange,
+using .SheetCore: SpreadsheetError, readentry_string, readentry_prefix, CellRange, ColumnRange, RowRange,
     is_valid_cellname, is_valid_cellrange, is_valid_column_range, is_valid_row_range
+# LibreOffice's reference notation (ODFStyle), added to the core's reference types.
+include("io/odfrefs.jl")
 # The core's public names (CellRef, getdata, DataTable, SheetCellRef, ODSError, …), bound here with
 # this package's own documentation.
 include("corenames.jl")
-
-# Errors show as `ODSError: …`, the name users catch.
-__init__() = (SheetCore.ERROR_NAME[] = "ODSError"; nothing)
 
 # container I/O
 include("io/xmltext.jl")

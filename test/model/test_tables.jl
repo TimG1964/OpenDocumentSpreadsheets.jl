@@ -64,6 +64,8 @@ end
     @test r isa OpenDocumentSpreadsheets.TableRow && row_number(r) == 1
     @test r[1] == 1 && r[:name] == "a" && r[:day] == Date(2024, 1, 1)
     @test isequal(collect(r), Any[1, "a", 1.5, Date(2024, 1, 1), true])
+    @test eltype(collect(r)) == OpenDocumentSpreadsheets.SheetCore.CellConcreteType   # as XLSX.jl
+    @test getdata(r, 1:2) isa Vector{OpenDocumentSpreadsheets.SheetCore.CellConcreteType} && getdata(r, [3, 1]) == [1.5, 1]
     @test length(r) == 5
     @test_throws ODSError r[:nope]
     @test Tables.istable(eachtablerow(ws))
@@ -89,6 +91,47 @@ end
     @test readto(f, "Table", Tables.columntable).id == [1, 2, 3, 4]
     @test readto(f, Tables.columntable).name[1] == "a"
     @test readto(f, "Table", "B:C", Tables.columntable) |> keys == (:id, :name)
+end
+
+# Issue #14: two tables on one sheet, each read by its cell range. A cell range used to be read
+# as its columns only, so both reads gave the first table.
+@testset "readtable with a cell range (issue #14)" begin
+    ods = newods("Summaries")
+    ws = ods["Summaries"]
+    for (c, h) in enumerate(("Team", "Quiz", "Place")); ws[1, c] = h; end
+    for r in 2:4; ws[r, 1] = "team $r"; ws[r, 2] = "q"; ws[r, 3] = r; end
+    # row 5 empty
+    for (c, h) in enumerate(("Quizzer", "Team", "Score")); ws[6, c] = h; end
+    for r in 7:21; ws[r, 1] = "quizzer $r"; ws[r, 2] = "t"; ws[r, 3] = 10r; end
+    ws[22, 1] = "Total"; ws[22, 2] = "-"; ws[22, 3] = 0      # just past the second range
+    f = joinpath(mktempdir(), "two-tables.ods")
+    writeods(f, ods)
+
+    for read_table in ((r; kw...) -> readtable(f, "Summaries", r; kw...),
+                       (r; kw...) -> gettable(readods(f)["Summaries"], r; kw...))
+        t1 = read_table("A1:C4")
+        @test Tables.columnnames(t1) == [:Team, :Quiz, :Place]
+        @test Tables.getcolumn(t1, :Place) == [2, 3, 4]
+        t2 = read_table("A6:C21")
+        @test Tables.columnnames(t2) == [:Quizzer, :Team, :Score]
+        @test Tables.getcolumn(t2, :Score) == 10 .* (7:21)               # stops at row 21, not 22
+        @test Tables.getcolumn(read_table("A6:C10"), :Score) == [70, 80, 90, 100]
+        @test Tables.columnnames(read_table("B6:C21")) == [:Team, :Score]
+        # the other keywords still apply inside the range
+        t3 = read_table("A1:C8"; stop_in_empty_row = false, keep_empty_rows = true)
+        @test length(Tables.getcolumn(t3, 1)) == 7 && ismissing(Tables.getcolumn(t3, 1)[4])
+        @test Tables.getcolumn(read_table("A6:C21"; stop_in_row_function = r -> r[:Score] == 100), :Score) == [70, 80, 90]
+        @test Tables.getcolumn(read_table("A6:C21"; first_row = 6), :Score) == 10 .* (7:21)
+        @test_throws ODSError read_table("A6:C21"; first_row = 7)
+        # a column range is unchanged: the first table
+        @test Tables.getcolumn(read_table("A:C"), :Place) == [2, 3, 4]
+    end
+    it = eachtablerow(readods(f)["Summaries"], "A6:C21")
+    rows = collect(it)
+    @test length(rows) == 15 && rows[end][:Score] == 210
+    # a back end that builds the iterator without `last_row` (XLSX.jl's) reads with no row limit
+    it7 = OpenDocumentSpreadsheets.SheetCore.TableRowIterator(it.itr, it.index, it.first_data_row, true, nothing, false, Set{String}())
+    @test length(collect(it7)) == 16 && collect(it7)[end][:Quizzer] == "Total"
 end
 
 # DataFrames, the most common sink and source (the docs' examples use it): to and from a file.

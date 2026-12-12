@@ -182,6 +182,7 @@ _group("speed", "speed paths") do
 end
 _group("docs", "docs") do
     @testfile "examples, wording, pictures" "test_docs.jl"
+    @testfile "docstrings attached" "test_docstrings.jl"
 end
 _group("api", "public API only") do
     @testfile "no internals used" "test_public_api.jl"

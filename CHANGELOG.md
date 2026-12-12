@@ -1,6 +1,45 @@
 # Changelog
 
-## [Unreleased]
+## [v0.2.0](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.2.0) - 2026-12-12
+
+Preparing the shared core (`SheetCore`) for use by XLSX.jl too. Where the two packages
+differed on the core's types, the core now behaves as XLSX.jl does (sorting references by
+position is kept), so that XLSX.jl's users see as little change as possible when it adopts the
+core.
+
+### Added
+
+- **A table can be read from a cell range.** `readtable`, `gettable` and `eachtablerow` accept a
+  cell range such as `"A6:F21"` where they take columns, and read only its rows: the first is the
+  header (with `header=true`), the last is the last row read. This reads one of several tables
+  on a sheet ([#14](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/issues/14)).
+
+### Changed
+
+- **Errors show as `SpreadsheetError`.** `ODSError` is still the type to catch (`e isa
+  ODSError`, `@test_throws ODSError` work as before), but it prints as `SpreadsheetError: …`, a
+  name it will share with XLSX.jl's `XLSXError`.
+- **Column letters are read in either case**, as in XLSX.jl: `row["b"]` is column B (it was an
+  error).
+- **A single row past the last** given where a row range is expected (`"1048577"`) is an error
+  that says so, as in XLSX.jl, rather than an invalid reference.
+- `collect` on a table row gives a `Vector` of the cell value types (`eltype` of a `TableRow`
+  is no longer `Any`), and so does `getdata(row, cols)` for several columns (it was a
+  `Vector{Any}`).
+
+### Fixed
+
+- A cell range given as a table's columns (`readtable(file, sheet, "A6:F21")`) kept its columns
+  and ignored its rows, so it read the first table on the sheet without a warning
+  ([#14](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/issues/14)).
+- The docs say when to use `readdata` (the cells as they are, a header row included) and when
+  `readtable` (column names from the header, a type for each column): in their docstrings, the
+  Tutorial and the Cookbook ([#15](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/issues/15)).
+- A quoted sheet name containing a comma (`'Q1, Q2'!B2,'Q1, Q2'!B4`) is read as one name in an
+  Excel-style list of ranges.
+- `length` of a whole sheet's range no longer overflows on 32-bit Julia.
+- In Excel's display rules, a date after 9999-12-31 shows as `###########`, and a fraction's
+  whole part past 10¹⁸ no longer throws.
 
 ## [v0.1.1](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.1.1) - 2026-12-11
 

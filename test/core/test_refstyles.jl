@@ -2,7 +2,7 @@
 # notation. The ODF renderings are LibreOffice's own.
 
 const XL = SheetCore.ExcelStyle
-const OD = SheetCore.ODFStyle
+const OD = OpenDocumentSpreadsheets.ODFStyle   # defined by OpenDocumentSpreadsheets, not the core
 
 @testset "no style-less constructors" begin
     # the core must always be told which notation is meant
@@ -70,7 +70,7 @@ end
     @test string(P("\$'My sheet'.\$A\$1:'My sheet'.\$B\$2")) == "'My sheet'.A1:B2"
     @test string(P("Sheet1!A1,Sheet1!B2:C3")) == "Sheet1.A1~Sheet1.B2:C3"
     # errors
-    E = SheetCore.SheetCoreError
+    E = SheetCore.SpreadsheetError
     @test_throws E P("A1")                                    # no sheet
     @test_throws E P(".A1")
     @test_throws E P("'Open.A1")                              # unbalanced quote
@@ -93,8 +93,8 @@ end
     @test P("Sheet1!A1,Sheet1!B2:C3") isa SheetCore.NonContiguousRange{XL}
     @test P("Sheet1!\$A\$1") == P("Sheet1!A1")
     # LibreOffice's form is not Excel's
-    @test_throws SheetCore.SheetCoreError P("Sheet1.A1")
-    @test_throws SheetCore.SheetCoreError SheetCore.SheetCellRef{XL}("Sheet1.A1")
+    @test_throws SheetCore.SpreadsheetError P("Sheet1.A1")
+    @test_throws SheetCore.SpreadsheetError SheetCore.SheetCellRef{XL}("Sheet1.A1")
 end
 
 @testset "styles are presentation only" begin

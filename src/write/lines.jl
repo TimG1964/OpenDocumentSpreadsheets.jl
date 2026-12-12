@@ -648,7 +648,7 @@ end
 # columns; cells and ranges ("A3:B5") give their rows or columns; a defined name its range's.
 function _lines_of(ws::Worksheet, axis::Int, s::AbstractString)
     out = UnitRange{Int}[]
-    for part in SheetCore._split_unquoted(strip(String(s)), (',', '~'))
+    for part in _split_unquoted(strip(String(s)), (',', '~'))
         p = replace(strip(part), "\$" => "")
         if axis == 1 && (m = match(r"^(\d+)(?::(\d+))?$", p)) !== nothing
             a = _row_digits(m.captures[1]); b = m.captures[2] === nothing ? a : _row_digits(m.captures[2])
@@ -718,7 +718,7 @@ function _sheet_and_lines(xf::ODSFile, ref::AbstractString)
     s = String(ref)
     i = something(findlast(c -> c == '!', s), Some(nothing))
     if i === nothing
-        parts = SheetCore._split_unquoted(s, ('.',))
+        parts = _split_unquoted(s, ('.',))
         length(parts) >= 2 || throw(ODSError("`$ref` names no sheet (`\"Sheet1.5\"` or `\"Sheet1!5\"`)."))
         sheet = join(parts[1:end-1], "."); rest = parts[end]
     else

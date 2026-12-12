@@ -65,6 +65,10 @@ readdata("budget.ods", "Costs", "B2:B4")
 readdata("budget.ods", "Costs.B2:B4")       # the sheet named in the reference
 ```
 
+`readdata` returns the cells as they are: a range is a `Matrix{Any}`, and a header row is just
+another row of it. For a table, with column names from its first row and a type for each column,
+use [`readtable`](@ref), below.
+
 [Addressing cells and ranges](../concepts/addressing.md) covers every form a reference can take, and
 [Values and types](../concepts/values.md) what each kind of cell reads as.
 
@@ -85,6 +89,15 @@ df = DataFrame(readtable("budget.ods", "Income"))    # 12 rows: Month, Amount, S
 Without further keywords, the table starts at the first row with data and spans the first run of
 non-empty header cells. Columns, the first row, labels and the handling of empty rows can all be
 chosen: see [`readtable`](@ref).
+
+A cell range reads only the rows it names. Its first row is the header:
+
+```julia
+DataFrame(readtable("budget.ods", "Income", "A1:C7"))   # Jan to Jun
+```
+
+This is also how to read one of several tables on a sheet: see "How do I read one of several tables
+on a sheet?" in the [Cookbook](../cookbook.md).
 
 ## Rows
 
