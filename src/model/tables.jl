@@ -6,7 +6,7 @@
 # Tavares and other contributors. `table_name` reads a table: LibreOffice's database range.
 
 const TABLE_READ_KEYWORDS_DOC = """
-`columns` can also be a cell range, such as `"A6:F21"`: then the table is read from those
+`columns` can also be a cell range, such as `"A6:F21"` (or a `CellRange`): then the table is read from those
 rows only. Its first row is the table's first row (its header, if `header=true`), and its
 last row is the last row read. Use this to read one of several tables on a sheet.
 
@@ -43,7 +43,7 @@ range such as `"B6:E21"`; without it, the columns are the first run of consecuti
 
 $TABLE_READ_KEYWORDS_DOC
 """
-eachtablerow(ws::Worksheet, cols::Union{ColumnRange,AbstractString}; kw...) =
+eachtablerow(ws::Worksheet, cols::Union{ColumnRange,CellRange,AbstractString}; kw...) =
     SheetCore.eachtablerow(eachrow(ws), cols; sheetname = ws.name, kw...)
 eachtablerow(ws::Worksheet; kw...) =
     SheetCore.eachtablerow(eachrow(ws); sheetname = ws.name, kw...)
@@ -59,7 +59,7 @@ table's columns are found as in [`eachtablerow`](@ref).
 
 $TABLE_READ_KEYWORDS_DOC
 """
-function gettable(ws::Worksheet, cols::Union{ColumnRange,AbstractString}; infer_eltypes::Bool = true, kw...)
+function gettable(ws::Worksheet, cols::Union{ColumnRange,CellRange,AbstractString}; infer_eltypes::Bool = true, kw...)
     return SheetCore.gettable(eachtablerow(ws, cols; kw...); infer_eltypes)
 end
 function gettable(ws::Worksheet; infer_eltypes::Bool = true, kw...)
@@ -96,7 +96,7 @@ given, from the whole file. The range's cells are its own, so `columns`, `first_
 An `enable_cache` keyword is accepted, and has no effect.
 """
 function readtable(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer},
-                   cols::Union{ColumnRange,AbstractString}; enable_cache::Bool = false,
+                   cols::Union{ColumnRange,CellRange,AbstractString}; enable_cache::Bool = false,
                    table_name::Union{Nothing,AbstractString} = nothing, kw...)
     table_name === nothing || throw(ODSError("Give `columns` or `table_name`, not both: a table's range is its own."))
     xf = _open_through(source, sheet)
@@ -132,5 +132,5 @@ readto(source::Union{AbstractString,IO}, sink; kw...) = sink(Tables.CopiedColumn
 readto(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer}, sink; kw...) =
     sink(Tables.CopiedColumns(readtable(source, sheet; kw...)))
 readto(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer},
-       cols::Union{ColumnRange,AbstractString}, sink; kw...) =
+       cols::Union{ColumnRange,CellRange,AbstractString}, sink; kw...) =
     sink(Tables.CopiedColumns(readtable(source, sheet, cols; kw...)))

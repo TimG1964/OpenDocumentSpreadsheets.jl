@@ -84,8 +84,8 @@ open_container(bytes::AbstractVector{UInt8}) = open_container(Vector{UInt8}(byte
 function _open_zip(bytes::Vector{UInt8})
     zr = ZipArchives.ZipReader(bytes)
     names = ZipArchives.zip_names(zr)
-    manifest = "META-INF/manifest.xml" in names ?
-        parse_manifest(_ns_canonical(readentry_string(zr, "META-INF/manifest.xml"))) : ManifestEntry[]
+    mxml = "META-INF/manifest.xml" in names ? _ns_canonical(readentry_string(zr, "META-INF/manifest.xml")) : nothing
+    manifest = mxml === nothing ? ManifestEntry[] : parse_manifest(mxml)
     mt = if "mimetype" in names
         strip(String(ZipArchives.zip_readentry(zr, "mimetype")))
     else
@@ -96,9 +96,19 @@ function _open_zip(bytes::Vector{UInt8})
     end
     mt in SPREADSHEET_MEDIATYPES || throw(ArgumentError(
         "not an OpenDocument spreadsheet: the media type is $(repr(mt))"))
+    _is_encrypted(names, mxml) && throw(ArgumentError(
+        "it is encrypted with a password, and OpenDocumentSpreadsheets does not read password-encrypted files. " *
+        "Consider using ODSDecrypt.jl to decrypt it first."))
     "content.xml" in names || throw(ArgumentError("the package has no content.xml"))
     ODFContainer(mt == MEDIATYPE_OTS ? :ots : :ods, String(mt), zr, nothing, manifest)
 end
+
+# Whether a zipped package is encrypted with a password. The `mimetype` entry and the manifest
+# never are. LibreOffice 24.2 and later encrypt the whole package as one entry,
+# `encrypted-package`; ODF 1.2 encryption encrypts each part, and gives each one
+# `manifest:encryption-data` in the manifest (`mxml`, with the usual prefixes, or `nothing`).
+_is_encrypted(names, mxml::Union{Nothing,AbstractString}) =
+    "encrypted-package" in names || (mxml !== nothing && occursin("<manifest:encryption-data", mxml))
 
 # The root element of `xml`, its name and its `office:mimetype` attribute as written.
 function _flat_root(xml::String)

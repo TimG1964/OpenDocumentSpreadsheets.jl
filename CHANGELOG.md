@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [v0.2.1](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.2.1) - 2026-12-16
 
 ### Added
 
@@ -11,6 +11,26 @@
   `(sheetname, data, columnnames)` tuples, and the keyword form. Before, the pair form refused
   the keyword, and the others placed only the first table at `anchor_cell` and the rest at A1.
   With `streaming=true`, every anchor must still be A1. XLSX.jl gets the same change.
+- `readtable`, `readto`, `gettable` and `eachtablerow` take a `CellRange` object, as well as its
+  string, for a table's cell range, as XLSX.jl's do.
+- **Password-encrypted files are recognised.** Opening one is an error that says the file is
+  encrypted and suggests [ODSDecrypt.jl](https://github.com/TimG1964/ODSDecrypt.jl), as XLSX.jl
+  suggests XLSXDecrypt.jl. Before, such a file failed with an error about its missing
+  `content.xml` or its XML. Both of LibreOffice's schemes are recognised: ODF 1.2 encryption, and
+  the whole-package encryption of LibreOffice 24.2 and later. The docs (Supported features,
+  Tutorial, Protecting sheets, Coming from XLSX.jl) show how to read and write these files with
+  ODSDecrypt.jl.
+- The README's *Alternative Packages* is renamed *Related Packages*, and also links ODSDecrypt.jl.
+  The docs' home page gets the same section, as XLSX.jl's has.
+
+### Fixed
+
+- **Number formats with a padding `_c` show correctly in LibreOffice.** A padding is written as
+  the spaces LibreOffice gives the width of `c` (two for `_0`, one for `_)`), as LibreOffice
+  writes it. It was always one space, and LibreOffice reads the code back from those spaces, so
+  `#,##0_0` showed a stray `"` or `_0` in LibreOffice Calc.
+- A padding in LibreOffice's own forms reads back with the text around it: `-_-` and `_-£` in
+  one text (they read as `_-`), and several paddings in a row, such as `_0_0`.
 
 ## [v0.2.0](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.2.0) - 2026-12-12
 

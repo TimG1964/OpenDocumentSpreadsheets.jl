@@ -38,6 +38,35 @@ CurrentModule = OpenDocumentSpreadsheets
   charts, histograms and chart sheets), and sparkline groups ([Charts](charts/overview.md)).
 - **Speed:** large sheets are read and written quickly, and can be streamed in bounded memory.
 
+## Password-encrypted files
+
+OpenDocumentSpreadsheets doesn't read files encrypted with a password (LibreOffice's *Save with
+password*): opening one is an error that says so. To read or write them, consider using
+[ODSDecrypt.jl](https://github.com/TimG1964/ODSDecrypt.jl) with OpenDocumentSpreadsheets:
+
+```julia
+using Pkg
+Pkg.add("ODSDecrypt")
+```
+
+`decrypt_ods` returns the decrypted file as an `IOBuffer`, which [`openods`](@ref) and
+[`readods`](@ref) take as they take a file, and `encrypt_ods` encrypts what [`writeods`](@ref)
+writes to an `IO`. The file is never written to disk unencrypted:
+
+```julia
+using OpenDocumentSpreadsheets, ODSDecrypt
+
+ods = openods(decrypt_ods("protected.ods", "secret"); mode = "rw")
+ods[1]["A1"] = "Checked"
+
+buf = IOBuffer()
+writeods(buf, ods)
+encrypt_ods(buf, "protected.ods", "secret")
+```
+
+Sheet and structure protection ([Protecting sheets](sheets/protection.md)) is different: it
+stops cells or sheets being changed in LibreOffice, but doesn't encrypt the file.
+
 ## Files from other programs
 
 OpenDocumentSpreadsheets is tested against LibreOffice Calc: its test files were made in

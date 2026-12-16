@@ -255,3 +255,49 @@ end
         @test O.SheetCore._display_text(x, f; libreoffice = lo) == t
     end
 end
+
+@testset "padding _c as LibreOffice writes it" begin
+    O = OpenDocumentSpreadsheets
+    # the spaces of each padding, as LibreOffice writes them (it reads the code back from them)
+    inner(code) = numfmt_to_odf(code)[2].inner
+    blank(c, n) = "loext:blank-width-char=\"$(O._xattr(string(c)))\">$(" "^n)</number:text>"
+    for l in eachline(joinpath(DATA, "core", "blank_widths_libreoffice.tsv"))
+        startswith(l, '#') && continue
+        ch, n = split(l, '\t')
+        c = only(chop(ch; head = 1, tail = 1))
+        @test (c, O._lo_blank_width(c)) == (c, parse(Int, n))
+        @test (c, occursin(blank(c, parse(Int, n)), inner("0_" * c))) == (c, true)
+    end
+    @test occursin(blank('0', 2), inner("#,##0.0?_0")) && occursin(blank(')', 1), inner("0_)"))
+
+    # LibreOffice's own forms: a position after the character, and literal text around the padding
+    code(body) = first(O._style_code("<number:number-style style:name=\"N\">$body</number:number-style>"))
+    t(b, s) = "<number:text loext:blank-width-char=\"$b\">$s</number:text>"
+    @test code(t("-1", "- ")) == "-_-"
+    @test code(t("-", " £")) == "_-\\£"
+    @test code(t("0", "  ")) == "_0"
+    @test code(t(")", " ") * "<number:text>%</number:text>") == "_)\\%"   # a literal %, not a percentage
+    @test code(t("-_)1", "  ")) == "_-_)"                # two paddings in one text
+    @test code(t("0_02", "    ")) == "_0_0"
+    @test code(t("0", " ")) == "_0"                       # too few spaces: the padding alone
+
+    # codes with paddings come back from a file, and from LibreOffice's copy of it unchanged (it
+    # read 0_0 written with one space as _0\")
+    codes = ["0_0", "#,##0.0?_0", "#,##0_0_0", "_(0_)", "0_)_-", "_-* #,##0.00_-"]
+    dir = mktempdir()
+    p = joinpath(dir, "pads.ods")
+    xf = newods(); s = xf[1]
+    for (k, c) in enumerate(codes)
+        s[k, 1] = 1.5
+        setFormat(s, k, 1; format = c)
+    end
+    writeods(p, xf)
+    back = readods(p)[1]
+    @test [fmtcode(getFormat(back, k, 1)) for k in eachindex(codes)] == codes
+    if lo_ok(LO_FIXTURE_MAJOR; what = "the padding oracle")
+        out = joinpath(dir, "lo")
+        lo_convert(p, "ods"; outdir = out, profile = lo_profile_url(joinpath(dir, "profile")))
+        lo = readods(joinpath(out, "pads.ods"))[1]
+        @test [fmtcode(getFormat(lo, k, 1)) for k in eachindex(codes)] == codes
+    end
+end

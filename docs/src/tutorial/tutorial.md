@@ -72,6 +72,10 @@ use [`readtable`](@ref), below.
 [Addressing cells and ranges](../concepts/addressing.md) covers every form a reference can take, and
 [Values and types](../concepts/values.md) what each kind of cell reads as.
 
+If you need to read or write a file encrypted with a password (LibreOffice's *Save with
+password*), consider using [ODSDecrypt.jl](https://github.com/TimG1964/ODSDecrypt.jl) with
+OpenDocumentSpreadsheets ([Password-encrypted files](../features.md#Password-encrypted-files)).
+
 ## Reading a table
 
 Here a *table* is any block of rows under a header row, which is how most sheets hold their data. It

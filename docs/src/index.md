@@ -65,3 +65,12 @@ writetable("costs.ods", dt; sheetname = "Costs", overwrite = true)   # write it 
 - The [API reference](api.md) documents every function.
 - Moving code from [XLSX.jl](https://github.com/JuliaData/XLSX.jl)? Its functions are here with the
   same names and arguments, and [Coming from XLSX.jl](@ref) lists the differences.
+
+## Related Packages
+
+* [ODSFiles.jl](https://github.com/ritulahkar/ODSFiles.jl/)
+
+* [OdsIO.jl](https://github.com/sylvaticus/OdsIO.jl)
+
+* [ODSDecrypt.jl](https://github.com/TimG1964/ODSDecrypt.jl): read and write password-encrypted
+  `.ods` files, with OpenDocumentSpreadsheets.jl.

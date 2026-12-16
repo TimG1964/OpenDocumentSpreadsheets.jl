@@ -8,6 +8,10 @@ LibreOffice's Tools ▸ Protect Sheet stops a sheet's cells being changed, excep
 protection is turned off (Format ▸ Cells ▸ Cell Protection). Tools ▸ Protect Spreadsheet Structure
 stops sheets being added, deleted, moved or renamed.
 
+Neither encrypts the file: anyone can still read its cells. To encrypt a file with a password,
+consider using [ODSDecrypt.jl](https://github.com/TimG1964/ODSDecrypt.jl)
+([Password-encrypted files](../features.md#Password-encrypted-files)).
+
 ```julia
 using OpenDocumentSpreadsheets
 
