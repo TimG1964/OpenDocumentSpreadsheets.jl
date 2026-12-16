@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [v0.2.1](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.2.1) - 2026-12-16
 
 ### Added
 
