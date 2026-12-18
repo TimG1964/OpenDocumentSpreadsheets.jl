@@ -370,6 +370,12 @@ Base.setindex!(ws::Worksheet, v, ::Colon) = setdata!(ws, :, v)
 Write a formula into a cell, or into every cell of a range (the same formula in each).
 `val` is in LibreOffice's notation, as [`getFormula`](@ref) gives it:
 `"=SUM(B1:B3,'My sheet'.A1)"`. It is stored as OpenFormula (`of:=SUM([.B1:.B3];['My sheet'.A1])`).
+
+A formula can refer to a table by name (`"=SUM(Sales[Qty])"`, `"=COUNTA(Sales[#All])"`), and, in a
+cell of the table, without it: `"=[@Qty]*[@Price]"`, where `@` is the formula's own row. These are
+stored as ranges (`[\$Data.\$B\$2:.\$B\$5]`), as LibreOffice saves them, and are the table's cells as
+they are now: rows added later with [`appendtable!`](@ref) are not in them.
+
 With `raw=true`, `val` is stored as given, and must be a stored formula such as
 `"of:=[.A1]*2"`.
 
@@ -392,6 +398,7 @@ setFormula(sh, "E2:E4"; val = "=A2:A4*B2:B4", array = true)  # one formula, thre
 function setFormula(ws::Worksheet, ref::CellRef; val::AbstractString, raw::Bool = false, array::Bool = false,
                     spill = nothing)
     _require_writable(ws, "write a formula")
+    raw || ((val, _) = _structured_refs(val, ws, CellRange(ref, ref)))
     f = _stored_formula(val, raw, spill)
     r, c = row_number(ref), column_number(ref)
     array ? _set_array_formula!(ws, r:r, c:c, f) : _set_formula_cell!(ws, r, c, f)
@@ -401,15 +408,21 @@ setFormula(ws::Worksheet, row::Integer, col::Integer; kw...) = setFormula(ws, Ce
 function setFormula(ws::Worksheet, rng::CellRange; val::AbstractString, raw::Bool = false, array::Bool = false,
                     spill = nothing)
     _require_writable(ws, "write a formula")
-    f = _stored_formula(val, raw, spill)
     rows = row_number(rng.start):row_number(rng.stop)
+    tabs = !raw && occursin('[', val) ? _all_tables(get_odsfile(ws)) : Table[]
+    given = val
+    thisrow = false
+    raw || ((val, thisrow) = _structured_refs(given, ws, rng; tabs))
+    f = _stored_formula(val, raw, spill)
+    # one to its own row of a table differs from row to row: each is made before any is written
+    fs = thisrow && !array ? [_stored_formula(first(_structured_refs(given, ws, rng, r; tabs)), raw, spill) for r in rows] : nothing
     cols = column_number(rng.start):column_number(rng.stop)
     if array
         _set_array_formula!(ws, rows, cols, f)
     else
         _clear_block_arrays!(ws, rows, cols)
         for c in cols, r in rows
-            _set_formula_cell!(ws, r, c, f)
+            _set_formula_cell!(ws, r, c, fs === nothing ? f : fs[r-first(rows)+1])
         end
     end
     return nothing

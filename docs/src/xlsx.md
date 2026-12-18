@@ -111,7 +111,8 @@ clearConditionalFormats
   [`deleteRows`](@ref), [`deleteColumns`](@ref)) take XLSX.jl's arguments and behave as
   LibreOffice does: a deleted reference is stored as `#REF!` without its sheet, 3-D references
   follow, new rows copy the formatting of the row above (borders included), and new columns
-  that of the column to their left, with the width of the column they push right.
+  that of the column to their left, with the width of the column they push right. Inserting inside
+  or just after a pivot table, or deleting any of one, is an error, as in LibreOffice.
 - **Sheet operations** ([`renamesheet!`](@ref), [`deletesheet!`](@ref), [`copysheet!`](@ref),
   [`movesheet!`](@ref)) take XLSX.jl's arguments and behave as LibreOffice does; a copy repoints only
   references whose sheet name is relative, and a name already in use is an error.
@@ -179,6 +180,10 @@ clearConditionalFormats
   totals cell's setting is read from its formula, written as LibreOffice saves a structured
   reference (`SUBTOTAL(109,$Sheet.$B$2:$B$5)`). As in LibreOffice, a table's name is formed as a
   defined name's but is apart from them, tables may overlap, and a table may be its header alone.
+  Formulas with table references (`Sales[Qty]`, `[@Qty]`) are stored as the cell ranges LibreOffice
+  saves them as, so they read back as ranges and don't grow with [`appendtable!`](@ref).
+  LibreOffice has no calculated columns, so XLSX.jl's `setcalculatedcolumn!` and
+  `getcalculatedcolumn` aren't here.
 - **AutoFilters** ([`setAutoFilter`](@ref), [`getAutoFilter`](@ref), [`deleteAutoFilter`](@ref)) take
   XLSX.jl's arguments and criteria, stored in the sheet's anonymous database range as LibreOffice
   stores them. Rows are hidden as LibreOffice's Refresh Range hides them, not as Excel does: text

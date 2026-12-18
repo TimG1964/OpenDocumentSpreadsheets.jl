@@ -1,5 +1,26 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Formulas can refer to tables by name**, in `setFormula` and in a defined name's formula:
+  `=SUM(Sales[Qty])`, `=SUM(Sales[[Qty]:[Total]])`, `=COUNTA(Sales[#All])`, and, in a cell of the
+  table, `=[@Qty]*[@Price]`. They are stored as cell ranges, as LibreOffice saves them. An unknown
+  table or column is an error, and so is `[@Qty]` outside a table. Before, the text was stored as
+  given, and LibreOffice showed an error. `settotals!`'s custom formulas take the same references.
+
+### Changed
+
+- **Inserting rows or columns inside a pivot table or just after it, and deleting any of one, are
+  errors**, as in LibreOffice, and leave the file unchanged. Before, the edit was made, and left the
+  pivot table damaged.
+
+### Fixed
+
+- A pivot table's buttons follow it when it moves or its sheet is renamed, and a pivot table goes
+  with its sheet when the sheet is deleted, as in LibreOffice.
+
 ## [v0.2.1](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.2.1) - 2026-12-16
 
 ### Added

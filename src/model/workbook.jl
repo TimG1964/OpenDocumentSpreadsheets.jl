@@ -115,6 +115,7 @@ Base.@kwdef mutable struct ODSFile
     hasdraw::Union{Nothing,Bool} = nothing   # whether the content holds any `<draw:` element, once known
     valedits::ValEdits = ValEdits()          # validation rules read and added
     dbedits::DBEdits = DBEdits()             # database ranges (tables) read, added and changed
+    pivots::Union{Nothing,Vector{PivotPlace}} = nothing  # the file's pivot tables, and where they are now
     chartobjs::Dict{String,ChartObj} = Dict{String,ChartObj}()  # charts added or edited, by object name
     # what failed part-way through a structural edit, which leaves the model half-changed: the
     # file can still be read, but not edited or saved

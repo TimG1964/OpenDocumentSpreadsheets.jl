@@ -60,7 +60,13 @@ deletetable!(t)
 - A totals row's settings are read from its cells' formulas, which are written as LibreOffice
   writes them (`SUBTOTAL(109,$Sales.$C$2:$C$7)`).
 
+- Formulas can refer to a range by name (`Sales[Revenue]`): see
+  [Formulas](formulas.md#Formulas-that-refer-to-a-table).
+
 ## Not available
 
 LibreOffice has no styles for database ranges: format their cells instead. `style` (and
 `writetable`'s `table_style`) can only be `nothing` or `"None"`; any other style is an error.
+
+LibreOffice has no calculated columns: a formula isn't filled into rows added to a range. Write it
+into the new rows with [`setFormula`](@ref).

@@ -472,7 +472,8 @@ end
 
 _col_letters(c::Int) = SheetCore.encode_column_number(c)
 # A column's data rows as an absolute reference, as LibreOffice saves a structured one.
-function _data_ref(t::Table, c::Int; a::Int = _first_data_row(t), b::Int = _last_data_row(t))
+function _data_ref(t::Table, c::Int)
+    a, b = _first_data_row(t), _last_data_row(t)
     q = "\$" * SheetCore.quoteit(t.sheet.name) * "."
     x = "\$" * _col_letters(c) * "\$"
     return a == b ? q * x * string(a) : q * x * string(a) * ":" * x * string(b)
@@ -498,67 +499,101 @@ function _totals_setting(t::Table, c::Int)
     return ok ? _TOTALS_BY_CODE[code] : :custom
 end
 
-# Structured references to table `t` in a formula (`Sales[Revenue]`, `Sales[[#All],[Revenue]]`,
-# `Sales[#Data]`, …) as the absolute ranges LibreOffice saves them as.
-function _structured_refs(f::AbstractString, t::Table)
-    out = IOBuffer()
-    s = String(f)
-    i = 1
-    n = ncodeunits(s)
-    rx = Regex("(?<![\\w.\$])" * replace(t.name, r"([\\^$.|?*+()\[\]{}])" => s"\\\1") * "\\[", "i")
-    while (m = findnext(rx, s, i)) !== nothing
-        print(out, SubString(s, i, prevind(s, first(m))))
-        j = last(m) + 1                                  # after the `[`
-        depth = 1; k = j
-        while k <= n && depth > 0
-            ch = s[k]
-            if ch == '\''
-                k = nextind(s, k)                        # an escaped character
-            elseif ch == '['
-                depth += 1
-            elseif ch == ']'
-                depth -= 1
-            end
-            depth > 0 && (k = nextind(s, k))
-        end
-        depth == 0 || throw(ODSError("Unclosed structured reference in `$f`."))
-        print(out, _structured_range(t, SubString(s, j, prevind(s, k)), f))
-        i = nextind(s, k)
-    end
-    print(out, SubString(s, i))
-    return String(take!(out))
+# In a formula: a string or a quoted sheet's name, to skip, or bracketed text with any name before it.
+const _STRUCT_RX = Regex("\"(?:[^\"]|\"\")*\"|'(?:[^']|'')*'|" *
+    "(?<table>(?<![\\p{L}\\p{N}_.\$])[\\p{L}_][\\p{L}\\p{N}_.]*)?(?<spec>(?<br>\\[(?:[^\\[\\]']|'.|(?&br))*\\]))", "s")
+
+# The structured references of the formula `f`, for a cell in row `row` of the cells `rng` of `ws`
+# (`Sales[Revenue]`, `[@Revenue]`, `Sales[[#All],[Revenue]]`, …), as the ranges LibreOffice saves them
+# as: absolute, but for the row of a `#This Row` one. One without a name is to the table `rng` is in. A
+# reference in stored form (`[.A1]`) is left as it is. Also whether any is to the cell's own row. With
+# `rng` nothing, the formula is a defined name's, which is in no table and no row.
+function _structured_refs(f::AbstractString, ws::Worksheet, rng::Union{Nothing,CellRange},
+                          row::Int = rng === nothing ? 0 : row_number(rng.start);
+                          tabs::Vector{Table} = occursin('[', f) ? _all_tables(get_odsfile(ws)) : Table[])
+    occursin('[', f) || return String(f), false
+    thisrow = false
+    out = replace(String(f), _STRUCT_RX => function (x)
+        m = match(_STRUCT_RX, x)
+        spec = m[:spec]
+        spec === nothing && return x
+        name = m[:table]
+        inner = String(chop(spec; head = 1, tail = 1))
+        name === nothing && parse_ref(inner) !== nothing && return x
+        t = name === nothing ? _table_around(ws, rng, tabs, x) : _named_table(tabs, name, x)
+        own, r = _structured_range(t, inner, x, row)
+        thisrow |= own
+        return r
+    end)
+    return out, thisrow
 end
 
-function _structured_range(t::Table, inner::AbstractString, f)
-    items = startswith(inner, '[') ? [String(m.captures[1]) for m in eachmatch(r"\[((?:[^\]']|'.)*)\]", inner)] : [String(inner)]
-    area = "#Data"; col = nothing
+function _named_table(tabs::Vector{Table}, name::AbstractString, x)
+    i = findfirst(t -> uppercase(t.name) == uppercase(name), tabs)
+    i === nothing && throw(ODSError("The formula refers to `$x`, but the file has no table `$name`."))
+    return tabs[i]
+end
+
+# The table that the cells `rng` are in, for the reference `x`, which doesn't name one.
+function _table_around(ws::Worksheet, rng::Union{Nothing,CellRange}, tabs::Vector{Table}, x)
+    rng === nothing && throw(ODSError("A defined name's formula must name the table it refers to, as in `Sales$x`: got `$x`."))
+    found = [t for t in tabs if t.sheet === ws && issubset(rng, t.ref)]
+    at = rng.start == rng.stop ? rng.start : rng
+    isempty(found) && throw(ODSError("The formula refers to `$x` without naming a table, so it must be in one, and `$at` isn't. Name the table, as in `Sales$x`."))
+    length(found) > 1 && throw(ODSError("The formula refers to `$x` without naming a table, and `$at` is in several: $(join((t.name for t in found), ", ")). Name one of them."))
+    return found[1]
+end
+
+# The cells of table `t` that the structured reference `x` is to, for a cell in row `row`: `inner` is what
+# its brackets hold. With it, whether it is to the cell's own row.
+function _structured_range(t::Table, inner::String, x, row::Int)
+    s = strip(inner)
+    own = startswith(s, '@')
+    own && (s = strip(chop(s; head = 1, tail = 0)))
+    items = startswith(s, '[') ? [String(strip(m.captures[1])) for m in eachmatch(r"\[((?:[^\[\]']|'.)*)\]"s, s)] : isempty(s) ? String[] : [String(s)]
+    areas = String[]; cols = Int[]
     for it in items
         if startswith(it, '#')
-            area = it
+            push!(areas, lowercase(it))
         elseif !isempty(it)
-            col = replace(it, r"'(.)" => s"\1")
+            col = replace(it, r"'(.)"s => s"\1")
+            k = findfirst(c -> uppercase(c) == uppercase(col), t.columns)
+            k === nothing && throw(ODSError("Table `$(t.name)` has no column `$col`, which the formula refers to as `$x`. Its columns are: $(join(t.columns, ", "))."))
+            push!(cols, _col0(t) + k - 1)
         end
     end
-    a, b = if lowercase(area) == "#data"
-        _first_data_row(t), _last_data_row(t)
-    elseif lowercase(area) == "#all"
-        row_number(t.ref.start), row_number(t.ref.stop)
-    elseif lowercase(area) == "#headers"
-        t.has_header_row || throw(ODSError("Table `$(t.name)` has no header row, for `$f`."))
-        row_number(t.ref.start), row_number(t.ref.start)
-    elseif lowercase(area) == "#totals"
-        t.has_totals_row || throw(ODSError("Table `$(t.name)` has no totals row, for `$f`."))
-        row_number(t.ref.stop), row_number(t.ref.stop)
+    "#this row" in areas && (own = true)
+    top, bottom = row_number(t.ref.start), row_number(t.ref.stop)
+    a, b = if own
+        row == 0 && throw(ODSError("A defined name's formula isn't in a row, so it can't refer to `$x`."))
+        all(==("#this row"), areas) || throw(ODSError("`$x` can't join the formula's own row to another part of the table."))
+        top <= row <= bottom || throw(ODSError("The formula refers to `$x`, its own row of table `$(t.name)`, but row $row isn't one of the table's ($top to $bottom)."))
+        row, row
     else
-        throw(ODSError("Unknown part `$area` in a structured reference of `$f`: give `#Data`, `#All`, `#Headers` or `#Totals`."))
+        isempty(areas) && push!(areas, "#data")
+        "#headers" in areas && "#totals" in areas && !("#data" in areas) && throw(ODSError("`$x` can't join a table's header and totals without its data."))
+        parts = map(areas) do area
+            if area == "#data"
+                _table_data_rows(t)
+            elseif area == "#all"
+                top, bottom
+            elseif area == "#headers"
+                t.has_header_row || throw(ODSError("Table `$(t.name)` has no header row, for `$x`."))
+                top, top
+            elseif area == "#totals"
+                t.has_totals_row || throw(ODSError("Table `$(t.name)` has no totals row, for `$x`."))
+                bottom, bottom
+            else
+                throw(ODSError("Unknown part `$area` in the structured reference `$x`: give `#Data`, `#All`, `#Headers`, `#Totals` or `#This Row`."))
+            end
+        end
+        minimum(first, parts), maximum(last, parts)
     end
-    if col === nothing
-        q = "\$" * SheetCore.quoteit(t.sheet.name) * "."
-        return q * "\$" * _col_letters(column_number(t.ref.start)) * "\$" * string(a) * ":\$" * _col_letters(column_number(t.ref.stop)) * "\$" * string(b)
-    end
-    k = findfirst(c -> uppercase(c) == uppercase(col), t.columns)
-    k === nothing && throw(ODSError("Table `$(t.name)` has no column `$col`, in `$f`. Its columns are: $(join(t.columns, ", "))."))
-    return _data_ref(t, _col0(t) + k - 1; a, b)
+    c1, c2 = isempty(cols) ? (_col0(t), column_number(t.ref.stop)) : extrema(cols)
+    ra, rb = own ? (string(a), string(b)) : ("\$$a", "\$$b")
+    q = "\$" * SheetCore.quoteit(t.sheet.name) * ".\$"
+    first_ = q * _col_letters(c1) * ra
+    return own, a == b && c1 == c2 ? first_ : first_ * ":\$" * _col_letters(c2) * rb
 end
 
 function _set_totals_cell!(t::Table, c::Int, value)
@@ -572,7 +607,7 @@ function _set_totals_cell!(t::Table, c::Int, value)
         setFormula(ws, CellRef(r, c); val = "=SUBTOTAL($(TOTALS_FUNCTIONS[value]),$(_data_ref(t, c)))")
     elseif value isa Tuple{Symbol,<:AbstractString}
         value[1] === :custom || throw(ODSError("Tuple totals setting for column `$col` must be `(:custom, formula)`; got `(:$(value[1]), ...)`."))
-        f = _structured_refs(value[2], t)
+        f = value[2]
         setFormula(ws, CellRef(r, c); val = startswith(f, '=') ? f : "=" * f)
     elseif value isa AbstractString
         _set_cell!(ws, r, c, String(value))
@@ -595,8 +630,8 @@ last, which must be empty, and the table grows by it (LibreOffice's *Contains to
 
 A function is written as the formula LibreOffice saves for it: `SUBTOTAL(109,…)` over the column's
 data rows, as an absolute range. A custom formula is
-in LibreOffice's notation; structured references to the table in it (`Sales[Revenue]`,
-`Sales[[#All],[Revenue]]`) are written as ranges too. The file must be writable.
+in LibreOffice's notation; references to a table in it (`Sales[Revenue]`,
+`Sales[[#All],[Revenue]]`) are written as ranges too, as by [`setFormula`](@ref). The file must be writable.
 """
 settotals!(t::Table, settings::Pair...) = _settotals!(_resolve(t), settings...)
 settotals!(t::Table; kwargs...) = _settotals!(_resolve(t), (String(k) => v for (k, v) in kwargs)...)

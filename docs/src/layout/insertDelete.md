@@ -43,3 +43,13 @@ References follow the lines they point to, as they do in LibreOffice:
 Merged cells, formats, hidden lines, groups, notes, pictures and charts move with their cells. An
 inserted row takes the cell formats of the row above, and an inserted column those of the column to
 its left, with the width of the column it pushes right.
+
+## Pivot tables
+
+A pivot table moves with its cells, and the range it summarises follows its data. As in LibreOffice,
+these are errors, which leave the file as it was:
+- inserting lines inside a pivot table, or just after it;
+- deleting any line it is in, even all of them. Delete the pivot table in LibreOffice first.
+
+The results a pivot table shows are the ones LibreOffice last saved. To update them after changing
+the data, use Data ▸ Pivot Table ▸ Refresh in LibreOffice.

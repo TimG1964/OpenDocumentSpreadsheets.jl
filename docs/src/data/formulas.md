@@ -42,6 +42,30 @@ getFormula(sh, "C5"; raw = true)    # "of:=SUM([.C2:.C4])"
 `getFormula` and the getters on other pages are public but not exported: import them by name, as
 above, or write `OpenDocumentSpreadsheets.getFormula`.
 
+## Formulas that refer to a table
+
+A formula can refer to a [database range](tables.md) by the names of the range and its columns:
+
+```julia
+sh["F1:H1"] = ["Fruit" "Qty" "Cost"]
+sh["F2:G3"] = ["Apple" 10; "Pear" 4]
+addtable!(sh, "F1:H3"; name = "Fruit")
+setFormula(sh, "H2:H3"; val = "=[@Qty]*2")              # each row's own Qty
+setFormula(sh, "J1"; val = "=SUM(Fruit[Qty])")          # the whole column
+
+getFormula(sh, "J1")                # "=SUM($Prices.$G$2:$G$3)"
+getFormula(sh, "H3")                # "=$Prices.$G3*2"
+```
+
+- `Fruit[Qty]` is a column's data, `Fruit[[Qty]:[Cost]]` several columns', and `Fruit[#All]`,
+  `Fruit[#Headers]`, `Fruit[#Data]` and `Fruit[#Totals]` a part of the range.
+- `[@Qty]` is the cell in the formula's own row. A formula in the range can leave its name out;
+  elsewhere, write `Fruit[@Qty]`.
+- They are stored as cell references, as LibreOffice saves them. A reference follows inserted and
+  deleted rows as any other does, but doesn't take in rows that [`appendtable!`](@ref) adds at the
+  end: write the formula again after adding them.
+- An unknown range or column is an error.
+
 ## Array formulas
 
 An array formula is one formula over a range, whose results fill the range: in LibreOffice, it is
@@ -50,20 +74,20 @@ entered by selecting the range and pressing Ctrl+Shift+Enter. `array = true` wri
 ```julia
 using OpenDocumentSpreadsheets: getArrayFormulas
 
-sh["F1"] = "Items"
-setFormula(sh, "F2:F4"; val = "=SORT(A2:A4)", array = true)            # Cake, Soup, Tea
-setFormula(sh, "G2:G4"; val = "=B2:B4*1.2", array = true)              # one formula, three results
-setFormula(sh, "G5"; val = "=SUM(B2:B4*(B2:B4>4))", array = true)    # one result: 10.25
+sh["L1"] = "Items"
+setFormula(sh, "L2:L4"; val = "=SORT(A2:A4)", array = true)            # Cake, Soup, Tea
+setFormula(sh, "M2:M4"; val = "=B2:B4*1.2", array = true)              # one formula, three results
+setFormula(sh, "M5"; val = "=SUM(B2:B4*(B2:B4>4))", array = true)    # one result: 10.25
 
-getFormula(sh, "G3")                # "{=B2:B4*1.2}": every cell of the range shows it in braces
-getArrayFormulas(sh)                # [F2:F4, G2:G4, G5:G5]
+getFormula(sh, "M3")                # "{=B2:B4*1.2}": every cell of the range shows it in braces
+getArrayFormulas(sh)                # [L2:L4, M2:M4, M5:M5]
 ```
 
 - **The range is fixed.** LibreOffice fills the range it is given and doesn't spill into the cells
   next to it. Give a range the size of the results: in a larger one, LibreOffice shows `#N/A` in the
   cells left over, and a smaller one shows only part of the results.
 - **Its cells change together**, as in LibreOffice: writing to part of an array formula is an
-  error, and writing over all of it replaces it (`sh["G2:G4"] = missing` deletes it).
+  error, and writing over all of it replaces it (`sh["M2:M4"] = missing` deletes it).
 - **Rows and columns** can be inserted before or after it, and it moves. LibreOffice doesn't insert
   them inside it, or at its first row or column when it has more than one, and doesn't delete part
   of it: each of these is an error.

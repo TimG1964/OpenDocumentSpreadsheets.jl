@@ -253,6 +253,74 @@ end
     @test _dbx(read(_tpath(p), String)) == before
 end
 
+# The table `Sales` (B3:E7, with totals) of experiment 051.
+function _refsheet()
+    xf = newods("Data"); ws = xf[1]
+    ws["B3:E3"] = ["Item" "Qty" "Unit Price" "Total"]
+    for r in 4:6
+        ws["B$r"] = "i$r"; ws["C$r"] = r; ws["D$r"] = 2r; ws["E$r"] = 3r
+    end
+    O_T.settotals!(O_T.addtable!(ws, "B3:E6"; name = "Sales"), "Total" => :sum)
+    O_T.addsheet!(xf, "Other")
+    return xf, ws
+end
+
+@testset "formulas that refer to tables" begin
+    # as LibreOffice saves them
+    xf, ws = _refsheet()
+    rows = [split(l, '\t') for l in readlines(_dbd("lo-table-refs.tsv"))[2:end]]
+    @test length(rows) == 24
+    for (sheet, cell, typed, saved) in rows
+        setFormula(xf[sheet], cell; val = typed)
+        @test O_T.getFormula(xf[sheet], cell) == saved
+    end
+    back = readods(_tpath(xf, "ods"))
+    @test all(O_T.getFormula(back[sheet], cell) == saved for (sheet, cell, _, saved) in rows)
+    # `@` is `#This Row`, and a formula in the table can leave its name out
+    setFormula(ws, "E4:E6"; val = "=[@Qty]*[@[Unit Price]]")
+    @test [O_T.getFormula(ws, "E$r") for r in 4:6] == ["=\$Data.\$C$r*\$Data.\$D$r" for r in 4:6]
+    setFormula(ws, "H4"; val = "=SUM(Sales[@[Qty]:[Total]])")
+    @test O_T.getFormula(ws, "H4") == "=SUM(\$Data.\$C4:\$E4)"
+    setFormula(ws, "C7"; val = "=SUM([Qty])")
+    @test O_T.getFormula(ws, "C7") == "=SUM(\$Data.\$C\$4:\$C\$6)"
+    # one formula over a range, the same in each cell but for an own-row reference
+    setFormula(ws, "H4:I5"; val = "=A1+Sales[@Qty]")
+    @test [O_T.getFormula(ws, c) for c in ("H4", "I4", "H5", "I5")] == ["=A1+\$Data.\$C4", "=A1+\$Data.\$C4", "=A1+\$Data.\$C5", "=A1+\$Data.\$C5"]
+    setFormula(ws, "J4:J6"; val = "=Sales[Qty]*2", array = true)
+    @test O_T.getFormula(ws, "J5") == "{=\$Data.\$C\$4:\$C\$6*2}"
+    # text, stored references and raw formulas are left alone
+    setFormula(ws, "K1"; val = "=\"Nope[Qty]\"&\"a\"\"[x]\"")
+    @test O_T.getFormula(ws, "K1") == "=\"Nope[Qty]\"&\"a\"\"[x]\""
+    setFormula(ws, "K2"; val = "of:=SUM(Nope[Qty])", raw = true)
+    @test O_T.getFormula(ws, "K2"; raw = true) == "of:=SUM(Nope[Qty])"
+    # refused, with nothing written
+    for (cell, f) in (("L4", "=[@Qty]"), ("L4", "=SUM(Sales[Nope])"), ("L4", "=SUM(Nope[Qty])"), ("L4", "=Sales[#Nope]"),
+                      ("L4", "=COUNTA(Sales[[#Headers],[#Totals]])"), ("L1", "=Sales[@Qty]"), ("L6:L9", "=Sales[@Qty]"), ("D6:F6", "=[@Qty]"))
+        before = O_T.getFormula(ws, first(split(cell, ':')))
+        @test_throws ODSError setFormula(ws, cell; val = f)
+        @test O_T.getFormula(ws, first(split(cell, ':'))) == before
+    end
+    O_T.addtable!(ws, "B3:C6"; name = "Inner")
+    @test_throws ODSError setFormula(ws, "C5"; val = "=[@Item]")    # in two tables
+    O_T.deletetable!(ws, "Inner")
+    O_T.deletetotals!(O_T.table(ws, "Sales"))
+    @test_throws ODSError setFormula(ws, "L4"; val = "=Sales[#Totals]")
+    # column names with special characters, and a sheet name in quotes
+    xf = newods("My Data"); ws = xf[1]
+    ws["A1:C1"] = ["a]b" "it's" "#n"]; ws["A2:C2"] = [1 2 3]
+    O_T.addtable!(ws, "A1:C2"; name = "Odd")
+    for (f, c) in (("=Odd[a']b]", "A"), ("=Odd[it''s]", "B"), ("=Odd['#n]", "C"))
+        setFormula(ws, "F1"; val = f)
+        @test O_T.getFormula(ws, "F1") == "=\$'My Data'.\$$c\$2"
+    end
+    # a defined name's formula
+    O_T.addDefinedName(xf, "Total", "=SUM(Odd[a']b])")
+    @test only(O_T.getDefinedNames(xf)).value == "=SUM(\$'My Data'.\$A\$2)"
+    @test_throws ODSError O_T.addDefinedName(xf, "Own", "=Odd[@[it''s]]")
+    @test_throws ODSError O_T.addDefinedName(xf, "Own", "=SUM([it''s])")
+    @test length(O_T.getDefinedNames(xf)) == 1
+end
+
 @testset "writetable and readtable with tables" begin
     dir = mktempdir()
     cols = Any[[1, 2, 3], ["a", "b", "c"]]; nm = ["id", "name"]
@@ -319,8 +387,12 @@ end
         O_T.appendtable!(p["Tables"], "Scores", [[5, 50]])
         O_T.addtable!(p["Plain"], "A1:D13"; name = "Mine")
         c = writeods(joinpath(dir, "own.fods"), p)
+        xr, wr = _refsheet()
+        setFormula(wr, "E4:E6"; val = "=[@Qty]*[@[Unit Price]]")
+        setFormula(wr, "G1"; val = "=SUM(Sales[Total])")
+        e = writeods(joinpath(dir, "refs.ods"), xr)
         d = writetable(joinpath(dir, "stream.ods"), "S" => (x = [1, 2], y = [3, 4]); as_table = true, streaming = true)
-        lo_convert([a, b, c, d], "fods"; outdir = joinpath(dir, "lo"), profile = profile)
+        lo_convert([a, b, c, d, e], "fods"; outdir = joinpath(dir, "lo"), profile = profile)
         # LibreOffice writes its ranges sorted by name
         seen(x) = sort!([(t.name, t.sheet.name, t.ref, t.has_header_row, t.has_totals_row, t.filterButtons) for t in tables(x)])
         for (f, orig) in (("new.fods", xf), ("newflat.fods", xf), ("own.fods", p))
@@ -331,6 +403,8 @@ end
         tot = O_T.gettotals(lo["T"], "Sales")
         @test tot.Num.setting === :sum && tot.Num.value == 200 && tot.When.value == 5 && tot.Name.value == "Total"   # LibreOffice computed them
         @test O_T.gettotals(readods(joinpath(dir, "lo", "own.fods"))["Tables"], "Scores").Score.value == 150
+        refs = readods(joinpath(dir, "lo", "refs.fods"))["Data"]
+        @test refs["E4:E7"] == [32; 50; 72; 154;;] && refs["G1"] == 154
         @test seen(readods(joinpath(dir, "lo", "stream.fods"))) == [("S", "S", O_T.CellRange("A1:B3"), true, false, true)]
     end
 end
