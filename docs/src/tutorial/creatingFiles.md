@@ -56,6 +56,9 @@ saveods(ods)                                      # back to plan.ods
 writeods("plan-copy.ods", ods; overwrite = true)  # or to another file
 ```
 
+If the file has formulas, their saved results may now be out of date:
+see [Results that go out of date](../data/formulas.md#Results-that-go-out-of-date).
+
 ## Writing a table
 
 [`writetable`](@ref) writes any Tables.jl source (a DataFrame, a named tuple of vectors, …) with its

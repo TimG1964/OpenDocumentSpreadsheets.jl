@@ -23,6 +23,7 @@ const _RO_SHEET_CALLS = [
     "addsheet!" => (xf, ws) -> addsheet!(xf, "New"),
     "addtable!" => (xf, ws) -> addtable!(ws, "A1:B3"),
     "autofitColumns" => (xf, ws) -> autofitColumns(ws),
+    "clearFormulaValues" => (xf, ws) -> clearFormulaValues(ws),
     "copysheet!" => (xf, ws) -> copysheet!(ws),
     "deleteAllDefinedNames" => (xf, ws) -> deleteAllDefinedNames(xf),
     "deleteAutoFilter" => (xf, ws) -> deleteAutoFilter(ws),

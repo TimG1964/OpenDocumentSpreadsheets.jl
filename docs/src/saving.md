@@ -42,6 +42,23 @@ writeods("budget-again.ods", readods("budget.fods"); overwrite = true)  # flat â
   picture, which LibreOffice makes again, and a dialog, a custom toolbar, a digital signature or a
   part another program added. A warning names any of the last four, and the original file still has them.
 
+## Files with formulas
+
+OpenDocumentSpreadsheets doesn't calculate formulas, and LibreOffice shows many of the results saved in
+a file without calculating them again. After editing a file that has formulas, call
+[`clearFormulaValues`](@ref) before saving, so that LibreOffice calculates them all when it opens it:
+
+```julia
+using OpenDocumentSpreadsheets
+
+ods = openods("budget.ods"; mode = "rw")
+ods[1]["B2"] = 950
+clearFormulaValues(ods)
+writeods("budget-new.ods", ods; overwrite = true)
+```
+
+See [Results that go out of date](data/formulas.md#Results-that-go-out-of-date).
+
 ## Smaller files: `display_text=false`
 
 `display_text=false` makes a file of numbers about half the size, and faster to write. It leaves out

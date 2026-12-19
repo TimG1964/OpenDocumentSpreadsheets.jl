@@ -70,6 +70,10 @@ clearConditionalFormats
   results fill. XLSX.jl's `spill` is an error. [`getFormula`](@ref) shows the formula in braces on
   every cell of its range, as LibreOffice's formula bar does, and
   [`getArrayFormulas`](@ref) lists the ranges.
+- **Results of formulas** can go out of date after an edit, as in XLSX.jl, and [`clearFormulaValues`](@ref)
+  takes the same arguments. It matters more here: Excel calculates every formula when it opens a file,
+  but LibreOffice shows many of the old results
+  ([Results that go out of date](data/formulas.md#Results-that-go-out-of-date)).
 - **Durations:** a time cell of 24 hours or more, or a negative one, reads as a
   `Dates.CompoundPeriod`, not a `Time`.
 - **Cells:** a [`Cell`](@ref) holds its decoded value, its ODF value type as a symbol, its style's

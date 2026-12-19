@@ -18,6 +18,8 @@ CurrentModule = OpenDocumentSpreadsheets
   ([Saving and large files](saving.md)).
 - **Formulas**, array formulas included, in the notation LibreOffice's formula bar shows, and **named ranges and
   expressions** ([Formulas](data/formulas.md), [Named ranges](data/namedRanges.md)).
+  Formulas are not calculated: LibreOffice does that when it opens the file, once old results are
+  cleared ([Results that go out of date](data/formulas.md#Results-that-go-out-of-date)).
 - **Database ranges** with totals rows, **AutoFilters** that filter and sort as LibreOffice does,
   and **Validity** rules with drop-down lists ([Database ranges](data/tables.md),
   [AutoFilter and sorting](data/autoFilter.md), [Validity](data/validity.md)).

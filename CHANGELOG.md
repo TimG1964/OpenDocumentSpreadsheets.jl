@@ -4,6 +4,9 @@
 
 ### Added
 
+- **`clearFormulaValues`** removes the results saved with formulas, in a file, a sheet or some cells, and
+  returns how many formulas had one. After an edit, LibreOffice shows many of the old results when it
+  opens the file; without them, it calculates the formulas. It takes XLSX.jl's arguments.
 - **Formulas can refer to tables by name**, in `setFormula` and in a defined name's formula:
   `=SUM(Sales[Qty])`, `=SUM(Sales[[Qty]:[Total]])`, `=COUNTA(Sales[#All])`, and, in a cell of the
   table, `=[@Qty]*[@Price]`. They are stored as cell ranges, as LibreOffice saves them. An unknown

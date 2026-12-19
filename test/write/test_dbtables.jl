@@ -9,6 +9,8 @@ using OpenDocumentSpreadsheets: ODSError, Table, tables, table
 const DBD = joinpath(@__DIR__, "..", "data", "dbranges")
 _dbd(f) = joinpath(DBD, f)
 _tpath(xf, ext = "fods") = writeods(joinpath(mktempdir(), "t." * ext), xf)
+# The file saved, without its creation time, which differs between two saves.
+_untimed(xf) = replace(read(_tpath(xf), String), r"<meta:creation-date>[^<]*" => "")
 _dbx(s) = (i = findfirst("<table:database-ranges", s); i === nothing ? "" : s[first(i):last(findnext("</table:database-ranges>", s, last(i)))])
 
 # A sheet with a small table's cells: Name, Num, When in A1:C5.
@@ -81,7 +83,7 @@ end
     @test_throws ODSError O_T.addtable!(ws, "nonsense")
     @test_throws ODSError O_T.addtable!(readods(_dbd("lo-tables-own.fods"))["T"], "A1:C5")   # read-only
     # stored as LibreOffice stores them
-    x = _dbx(read(_tpath(xf), String))
+    x = _dbx(_untimed(xf))
     @test occursin("<table:database-range table:name=\"One\" table:target-range-address=\"T.A1:T.C5\" table:display-filter-buttons=\"true\"/>", x)
     @test occursin("<table:database-range table:name=\"Hdr\" table:target-range-address=\"T.E1:T.F1\" table:contains-header=\"false\" table:display-filter-buttons=\"true\"/>", x)
     xf2, ws2 = _tsheet()
@@ -105,7 +107,7 @@ end
     @test [t.name for t in tables(ws)] == ["One", "Three"] && ws["B3"] == 30         # the cells stay
     O_T.deletetable!(ws, 2)
     O_T.deletetable!(table(ws, "One"))
-    @test isempty(tables(xf)) && _dbx(read(_tpath(xf), String)) == ""
+    @test isempty(tables(xf)) && _dbx(_untimed(xf)) == ""
     @test_throws KeyError O_T.deletetable!(ws, "One")
     # the file's: removed with its line, the others kept as they were
     p = openods(_dbd("lo-dbranges-xlsx-import.fods"); mode = "rw")
@@ -166,7 +168,7 @@ end
     O_T.settotals!(t3, "Num" => :average)
     r = readods(_tpath(xf))
     @test O_T.gettotals(r["T"], "Sales").Num.setting === :average && table(r, "Sales").ref == O_T.CellRange("A1:C6")
-    @test occursin("calcext:contains-footer=\"true\"", _dbx(read(_tpath(xf), String)))
+    @test occursin("calcext:contains-footer=\"true\"", _dbx(_untimed(xf)))
 end
 
 @testset "appendtable!, gettable, gettablerange" begin
@@ -416,11 +418,11 @@ end
     @testset "refused, with nothing changed" begin
         xf, ws = _refsheet()
         ws["F7"] = "x"; ws["D9"] = "below"
-        before = read(_tpath(xf), String)
+        before = _untimed(xf)
         for r in ("B3:E3", "B4:E7", "B2:E7", "G3:H7", "B3:F7", "B3:E9", "nonsense")
             @test_throws ODSError resizetable!(ws, "Sales", r)
         end
-        @test read(_tpath(xf), String) == before
+        @test _untimed(xf) == before
         @test_throws ODSError resizetable!(readods(_tpath(xf))["Data"], "Sales", "B3:E8")
     end
 end
@@ -441,13 +443,13 @@ end
     setFormula(ws, "I4"; val = "=1")
     @test_throws "I4 isn't empty" addtablecolumn!(ws, "Sales", "X")
     ws["I4"] = missing
-    before = read(_tpath(xf), String)
+    before = _untimed(xf)
     for (name, kw) in (("qty", (;)), ("", (;)), ("a\x01", (;)), ("X", (; values = [1, 2])), ("X", (; values = 5)), ("X", (; values = [1, 2, 3], formula = "=1")),
                        ("X", (; formula = "=[@Nope]")), ("X", (; formula = "=")))
         @test_throws ODSError addtablecolumn!(ws, "Sales", name; kw...)
     end
     @test_throws Exception addtablecolumn!(ws, "Sales", "X"; values = [1, 2, sin])
-    @test read(_tpath(xf), String) == before
+    @test _untimed(xf) == before
     # a formula can use the new column's own name, and a table of one row or its header alone
     xf = newods("One"); ws = xf[1]
     ws["A1:B1"] = ["a" "b"]; ws["A2"] = 5
