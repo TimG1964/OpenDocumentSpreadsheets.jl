@@ -359,6 +359,7 @@ LibreOffice misreads those.
 function set_row_formats!(ws::Worksheet, rows::UnitRange{Int}; style::Union{Nothing,AbstractString} = nothing,
                           visibility::Union{Nothing,AbstractString} = nothing, cover::Integer = 0)
     isempty(rows) && return ws
+    visibility === nothing || (get_odsfile(ws).rowshidden = true)
     _check_block(rows, 1:max(1, cover))
     f = sheet_formats(ws)
     set_formats!(f.rows, first(rows), last(rows)) do r

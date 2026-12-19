@@ -149,7 +149,7 @@ end
         out = joinpath(dir, "content-only.ods")
         xf = openods(joinpath(NSDIR, "lo-tables-swap.ods"); mode = "rw")
         setdata!(xf[1], "H20", 1)
-        writeods(out, xf; overwrite = true)
+        writeods(out, xf; overwrite = true, keep_results = true)
         z0 = ZipArchives.ZipReader(read(joinpath(NSDIR, "lo-tables-swap.ods")))
         z1 = ZipArchives.ZipReader(read(out))
         @test ZipArchives.zip_readentry(z1, "styles.xml") == ZipArchives.zip_readentry(z0, "styles.xml")

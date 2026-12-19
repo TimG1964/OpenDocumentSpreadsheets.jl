@@ -91,6 +91,7 @@ function _resizetable!(t::Table, ref::CellRange; name::Union{Nothing,String} = n
     ws = t.sheet
     xf = get_odsfile(ws)
     _require_writable(ws, "resize a table")
+    xf.changed = true                # a formula can use the table's name
     top, bottom = row_number(ref.start), row_number(ref.stop)
     left, right = column_number(ref.start), column_number(ref.stop)
     c0, c9, old = _col0(t), column_number(t.ref.stop), row_number(t.ref.stop)

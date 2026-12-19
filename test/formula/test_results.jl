@@ -1,5 +1,5 @@
 # `clearFormulaValues`: the results of formulas removed from cells, sheets and files; what stays; saved
-# and patched; and that LibreOffice then calculates them, where it is installed.
+# and patched; edited files saved without results that may be out of date (`keep_results`); and that LibreOffice then calculates them, where it is installed.
 
 using OpenDocumentSpreadsheets: ODSError, CellRange, SheetCore, getFormula, getArrayFormulas, getcell, getFont, getComment,
     getMergedCells, getDataValidation, insertRows
@@ -96,7 +96,7 @@ end
     setFont(s, "B1"; bold = true); setFont(s, "C9"; bold = true); addComment(s, "B1", "a note")
     OpenDocumentSpreadsheets.addDataValidation(s, "B1"; type = :whole, operator = :greaterThan, formula1 = 1)
     mergeCells(s, "B5:B6"); s["A1"] = 50
-    base = writeods(joinpath(mktempdir(), "b.fods"), xf)
+    base = writeods(joinpath(mktempdir(), "b.fods"), xf; keep_results = true)
     for ext in ("fods", "ods"), display_text in (true, false)
         x = openods(base; mode = "rw")
         n = clearFormulaValues(x)
@@ -117,10 +117,66 @@ end
     # before and after rows are inserted; and in a new file, saved whole
     x = cfv(); s = x["S"]
     clearFormulaValues(s, "B1"); insertRows(s, 1); @test clearFormulaValues(s, "C2") == 1
-    t = readods(writeods(joinpath(mktempdir(), "e.ods"), x))["S"]
+    t = readods(writeods(joinpath(mktempdir(), "e.ods"), x; keep_results = true))["S"]
     @test ismissing(t["B2"]) && ismissing(t["C2"]) && getFormula(t, "C2") == "=B2+1" && t["B8"] === Int64(2)
     x = newods("N"); setFormula(x["N"], "A1:A3"; val = "=1")
     @test clearFormulaValues(x) == 0
+end
+
+# the results a saved file holds: S!B1, S!C10 (an array formula's) and T!A1
+_saved(xf; ext = "ods", kw...) = (r = readods(writeods(joinpath(mktempdir(), "s." * ext), xf; kw...)); (r[1]["B1"], r[1]["C10"], r[2]["A1"]))
+const CFV_OLD = (Int64(4), Int64(8), Int64(2))
+const CFV_NONE = (missing, missing, missing)
+
+@testset "an edited file is saved without old results" begin
+    edits = ["value" => x -> (x["S"]["A1"] = 50), "other sheet" => x -> (x["T"]["C5"] = "x"), "removed" => x -> (x["S"]["A1"] = missing),
+             "formula" => x -> setFormula(x["S"], "F1"; val = "=1"), "insertRows" => x -> insertRows(x["S"], 12),
+             "deleteColumns" => x -> deleteColumns(x["S"], "E"), "addDefinedName" => x -> addDefinedName(x, "nm", "S.A1"),
+             "merge" => x -> mergeCells(x["S"], "A1:A2"), "movesheet!" => x -> (addsheet!(x, "U"); movesheet!(x, "U"; before = "T"); movesheet!(x, "T"; before = "U")),
+             "writetable!" => x -> writetable!(x["T"], (a = [1], b = [2]); anchor_cell = "D1"),
+             "sort" => x -> (x["T"]["H1"] = "h"; x["T"]["H2"] = 2; x["T"]["H3"] = 1; setAutoFilter(x["T"], "H1:H3"; sort = 1))]
+    for (name, f) in edits, ext in ("ods", "fods")
+        x = cfv(); f(x)
+        n = length(x["S"].dirty)
+        @test isequal((name, _saved(x; ext)), (name, CFV_NONE))
+        # the file open still has them, and so does a save that keeps them
+        @test (x["S"]["B1"], x["S"]["C10"], x["T"]["A1"]) === CFV_OLD && length(x["S"].dirty) == n
+        @test (name, _saved(x; ext, keep_results = true)) === (name, CFV_OLD)
+    end
+    # nothing that could change a result
+    others = ["none" => identity, "font" => x -> setFont(x["S"], "B1"; bold = true), "note" => x -> addComment(x["S"], "A1", "n"),
+              "addsheet!" => x -> addsheet!(x, "U"), "renamesheet!" => x -> renamesheet!(x["T"], "V"), "width" => x -> setColumnWidth(x["S"], "A"; width = 20),
+              "hidden" => x -> setRowHidden(x["S"], 2)]
+    for (name, f) in others
+        x = cfv(); f(x)
+        @test (name, _saved(x)) === (name, CFV_OLD)
+    end
+    # hidden rows matter to SUBTOTAL and AGGREGATE
+    x = openods(IOBuffer(replace(CFV_FILE, "of:=[.B1]+1" => "of:=SUBTOTAL(109;[.A1:.A9])")); mode = "rw")
+    setFont(x["S"], "A1"; bold = true); @test _saved(x) === CFV_OLD
+    setRowHidden(x["S"], 2); @test isequal(_saved(x), CFV_NONE)
+
+    # formulas, formats, errors and the rest of the model are as they were after a save
+    x = cfv(); s = x["S"]; foreach(c -> setFont(s, c; bold = true), ("B1", "C10")); s["A1"] = 50
+    all_of(s) = [(getcell(s, r, c), getFormula(s, r, c), getFont(s, r, c)) for r in 1:11, c in 1:4]
+    before = string(all_of(s)); kept() = read(writeods(joinpath(mktempdir(), "k.fods"), x; keep_results = true), String)
+    k = kept(); a = read(writeods(joinpath(mktempdir(), "k.fods"), x), String)
+    @test string(all_of(s)) == before && kept() == k != a && iserror(s, "C3")
+    r = readods(IOBuffer(a))["S"]
+    @test haskey(getFont(r, "C10").font, "b") && getFormula(r, "C10") == getFormula(s, "C10") && !iserror(r, "C3") && r["A1"] === Int64(50)
+    # a failed save puts them back too
+    @test_throws Exception writeods(joinpath(mktempdir(), "no", "such", "folder.ods"), x)
+    @test string(all_of(s)) == before
+
+    # saveods, and the do-block form
+    p = writeods(joinpath(mktempdir(), "f.ods"), cfv())
+    x = openods(p; mode = "rw"); x["S"]["A1"] = 3; saveods(x; keep_results = true)
+    @test readods(p)["S"]["B1"] === Int64(4)
+    openods(x -> (x["S"]["A1"] = 4), p; mode = "rw")
+    @test ismissing(readods(p)["S"]["B1"])
+    io = IOBuffer(); write(io, read(writeods(joinpath(mktempdir(), "g.ods"), cfv()))); seekstart(io)
+    x = openods(io; mode = "rw"); x["S"]["A1"] = 3; saveods(x)
+    @test ismissing(readods(IOBuffer(take!(copy(io))))["S"]["B1"])
 end
 
 if lo_ok(; what = "the check that LibreOffice calculates cleared results")
@@ -130,18 +186,20 @@ if lo_ok(; what = "the check that LibreOffice calculates cleared results")
         # LibreOffice keeps the saved results of cells with formats of their own, and calculates plain number cells
         foreach(c -> setFont(x["S"], c; bold = true), ("B1", "C1"))
         src = writeods(joinpath(dir, "src.ods"), x)
-        files = map(("old", "one", "cleared")) do name
+        files = map(("old", "one", "cleared", "saved")) do name
             x = openods(src; mode = "rw"); x["S"]["A1"] = 50
             name == "one" && clearFormulaValues(x["S"], "B1")
             name == "cleared" && clearFormulaValues(x)
-            writeods(joinpath(dir, name * ".fods"), x)
+            writeods(joinpath(dir, name * ".fods"), x; keep_results = name != "saved")
         end
         lo_convert(collect(files), "ods"; outdir = joinpath(dir, "lo"), profile)
-        old, one, new = (readods(joinpath(dir, "lo", n * ".ods")) for n in ("old", "one", "cleared"))
+        old, one, new, saved = (readods(joinpath(dir, "lo", n * ".ods")) for n in ("old", "one", "cleared", "saved"))
         @test old["S"]["B1"] === Int64(4) && old["S"]["C1"] === Int64(5)       # why the function is there
         @test one["S"]["B1"] === Int64(100) && one["S"]["C1"] === Int64(5)     # why to clear the whole file
-        s = new["S"]
-        @test s["B1"] === Int64(100) && s["C1"] === Int64(101) && s["B2"] == "a" && new["T"]["A1"] === Int64(50)
-        @test geterror(s, "C3") == "#DIV/0!" && s["B8"] === Int64(50) && s["B9:C10"] == [50 100; 150 200]
+        for x in (new, saved)                                                  # cleared by hand, and by the save
+            s = x["S"]
+            @test s["B1"] === Int64(100) && s["C1"] === Int64(101) && s["B2"] == "a" && x["T"]["A1"] === Int64(50)
+            @test geterror(s, "C3") == "#DIV/0!" && s["B8"] === Int64(50) && s["B9:C10"] == [50 100; 150 200]
+        end
     end
 end

@@ -171,7 +171,7 @@ end
     for (i, seq) in enumerate(seqs), ext in (".fods", ".ods")
         xf = openods(joinpath(SHIFT, "lo-shift-before" * ext); mode = "rw")
         seq(xf)
-        back = openods(writeods(joinpath(dir, "seq$i$ext"), xf))
+        back = openods(writeods(joinpath(dir, "seq$i$ext"), xf; keep_results = true))
         @test sheetnames(back) == sheetnames(xf)
         for ws in _sheets(xf)
             @test isequal(back[ws.name][:], ws[:])

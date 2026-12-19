@@ -316,6 +316,7 @@ function _add_name!(x::Union{ODSFile,Worksheet}, name::AbstractString, value; ab
     name = String(name)
     _check_defined_name(name)
     xf = x isa ODSFile ? x : get_odsfile(x)
+    xf.changed = true
     names = _names_of(x)
     _find_name(names, name) === nothing ||
         throw(ODSError(x isa ODSFile ? "$(xf.source) already has a defined name `$name`." :
@@ -386,6 +387,7 @@ addDefinedName(ws::Worksheet, name::AbstractString, value; absolute::Union{Bool,
 
 function _delete_names!(x::Union{ODSFile,Worksheet}, targets::Vector{String})
     _require_writable(x, "delete a defined name")
+    isempty(targets) || ((x isa ODSFile ? x : get_odsfile(x)).changed = true)
     names = _names_of(x)
     where_ = x isa ODSFile ? (x::ODSFile).source : "the sheet `$((x::Worksheet).name)`"
     found = NameDef[]

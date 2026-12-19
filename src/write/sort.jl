@@ -206,6 +206,7 @@ function _sort_rows!(ws::Worksheet, r1::Int, c1::Int, r2::Int, c2::Int, keys::Ve
     end
     now = _sort_now(ws, s, f, rows, r1, r2, c1, c2, perm, inv, moved, formats, cache, over)
     # everything is read: the changes
+    get_odsfile(ws).changed = true
     _all_or_nothing(get_odsfile(ws), "sorting `$(ws.name)`") do
         _sort_move_cells!(ws, s, f, rows, c1, c2, perm, moved, formats, now)
         _sort_move_objects!(ws, rows, r1, c1, c2, perm, inv, moved, now)

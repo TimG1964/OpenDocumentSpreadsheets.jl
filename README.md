@@ -26,7 +26,7 @@ other Tables.jl source.
 
 - **Reading and writing** `.ods`, flat `.fods` and `.ots` files: typed values, tables
   (Tables.jl), formulas, whole files or rows as they stream. An edited file keeps everything not
-  changed exactly as it was.
+  changed exactly as it was, except formulas' results, which LibreOffice calculates again.
 - **Formatting:** fonts, fills, borders, alignment, number formats, named styles, merges,
   widths, heights, and conditional formats.
 - **Sheets and settings:**

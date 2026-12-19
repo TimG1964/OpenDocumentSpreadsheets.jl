@@ -44,17 +44,17 @@ writeods("budget-again.ods", readods("budget.fods"); overwrite = true)  # flat â
 
 ## Files with formulas
 
-OpenDocumentSpreadsheets doesn't calculate formulas, and LibreOffice shows many of the results saved in
-a file without calculating them again. After editing a file that has formulas, call
-[`clearFormulaValues`](@ref) before saving, so that LibreOffice calculates them all when it opens it:
+OpenDocumentSpreadsheets doesn't calculate formulas. When an edit may have put the results saved in a
+file out of date, they are left out of the saved file, and LibreOffice calculates them when it opens it.
+Until LibreOffice has saved the file again, its formulas read as `missing`. `keep_results=true` keeps the
+old results, for a change that no formula uses:
 
 ```julia
 using OpenDocumentSpreadsheets
 
 ods = openods("budget.ods"; mode = "rw")
-ods[1]["B2"] = 950
-clearFormulaValues(ods)
-writeods("budget-new.ods", ods; overwrite = true)
+ods["Budget"]["A2"] = "Groceries"
+writeods("budget-new.ods", ods; keep_results = true, overwrite = true)
 ```
 
 See [Results that go out of date](data/formulas.md#Results-that-go-out-of-date).

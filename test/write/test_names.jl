@@ -209,7 +209,7 @@ end
     xf = openods(src; mode = "rw")
     deleteDefinedName(xf, "NR")
     addDefinedName(xf, "Added", "Data.B2:C3")
-    out = read(writeods(joinpath(dir, "a.fods"), xf), String)
+    out = read(writeods(joinpath(dir, "a.fods"), xf; keep_results = true), String)
     added = "<table:named-range table:name=\"Added\" table:base-cell-address=\"\$Data.\$A\$1\" table:cell-range-address=\"\$Data.\$B\$2:.\$C\$3\"/>"
     k = findlast("</table:named-expressions>", orig)
     want = replace(orig[1:prevind(orig, first(k))], nr => "") * added * orig[first(k):end]
@@ -217,18 +217,18 @@ end
     # the only local name deleted: its element goes
     xf = openods(src; mode = "rw")
     deleteDefinedName(xf["Data"], "LocalN")
-    out = read(writeods(joinpath(dir, "b.fods"), xf), String)
+    out = read(writeods(joinpath(dir, "b.fods"), xf; keep_results = true), String)
     @test out == replace(orig, localel => "")
     # a local name added beside it
     xf = openods(src; mode = "rw")
     addDefinedName(xf["Data"], "LAdd", 7)
-    out = read(writeods(joinpath(dir, "c.fods"), xf), String)
+    out = read(writeods(joinpath(dir, "c.fods"), xf; keep_results = true), String)
     la = "<table:named-expression table:name=\"LAdd\" table:base-cell-address=\"\$Data.\$A\$1\" table:expression=\"7\"/>"
     @test out == replace(orig, localel => replace(localel, "</table:named-expressions>" => la * "</table:named-expressions>"))
     # all of them
     xf = openods(src; mode = "rw")
     deleteAllDefinedNames(xf)
-    out = read(writeods(joinpath(dir, "d.fods"), xf), String)
+    out = read(writeods(joinpath(dir, "d.fods"), xf; keep_results = true), String)
     wbel = only_match(r"<table:named-expressions>\s*<table:named-expression table:name=\"NExpr\".*?</table:named-expressions>"s, orig)
     @test out == replace(orig, localel => "", wbel => "")
     @test isempty(getAllDefinedNames(readods(joinpath(dir, "d.fods"))))
@@ -236,7 +236,7 @@ end
     xf = openods(joinpath(DATA, "lo-values.fods"); mode = "rw")
     @test isempty(getAllDefinedNames(xf))
     addDefinedName(xf, "V_one", 5)
-    out = read(writeods(joinpath(dir, "v.fods"), xf), String)
+    out = read(writeods(joinpath(dir, "v.fods"), xf; keep_results = true), String)
     vo = read(joinpath(DATA, "lo-values.fods"), String)
     base = "\$" * OpenDocumentSpreadsheets.SheetCore.quoteit(OpenDocumentSpreadsheets.sheetnames(xf)[1]) * ".\$A\$1"
     @test out == replace(vo, "<table:named-expressions/>" => "<table:named-expressions><table:named-expression table:name=\"V_one\" " *

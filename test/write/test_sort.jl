@@ -6,7 +6,7 @@ const O_S = OpenDocumentSpreadsheets
 using OpenDocumentSpreadsheets: ODSError, setAutoFilter, getAutoFilter, deleteAutoFilter, isRowHidden, getFormula
 const SD = joinpath(@__DIR__, "..", "data", "sort")
 _sx(s) = (i = findfirst("<table:database-ranges", s); i === nothing ? "" : s[first(i):last(findnext("</table:database-ranges>", s, last(i)))])
-_spath(xf, ext = "ods") = writeods(joinpath(mktempdir(), "s." * ext), xf)
+_spath(xf, ext = "ods"; kw...) = writeods(joinpath(mktempdir(), "s." * ext), xf; kw...)
 
 # A row as the fixture's macro wrote it: columns A..F as LibreOffice's getFormula shows them.
 function _srow(ws, r)
@@ -162,7 +162,7 @@ end
     src = joinpath(SD, "lo-sort-presort.ods")
     a = openods(src; mode = "rw")
     setAutoFilter(a["carry"], "A1:D7"; sort = "Key")
-    s0 = readods(_spath(openods(src; mode = "rw"))).content; s1 = readods(_spath(a)).content     # content.xml
+    s0 = readods(_spath(openods(src; mode = "rw"))).content; s1 = readods(_spath(a; keep_results = true)).content     # content.xml
     t(s, n) = (i = findfirst("<table:table table:name=\"$n\"", s); s[first(i):last(findnext("</table:table>", s, last(i)))])
     @test t(s0, "asc") == t(s1, "asc") && t(s0, "punct") == t(s1, "punct")
 end

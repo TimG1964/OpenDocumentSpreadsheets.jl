@@ -125,6 +125,7 @@ function _set_cell!(ws::Worksheet, row::Int, col::Int, v)
                      covered = (old.flags & F_COVERED) != 0)
     end
     store_set!(s, row, col, d)
+    get_odsfile(ws).changed = true
     _after_cell_edit!(ws, row, col, old, d)
     _mark_dirty!(ws, row, col)
     return v
@@ -453,6 +454,7 @@ function _set_formula_cell!(ws::Worksheet, r::Int, c::Int, f::String)
         (old.style, old.flags & F_COVERED, old.colspan, old.rowspan)
     d = CellData(CK_EMPTY, covered, style, UInt64(0), NO_TEXT, intern!(s.pool, f), cs, rs)
     store_set!(s, r, c, d)
+    get_odsfile(ws).changed = true
     _after_cell_edit!(ws, r, c, old, d)
     _mark_dirty!(ws, r, c)
     return

@@ -120,6 +120,10 @@ Base.@kwdef mutable struct ODSFile
     # what failed part-way through a structural edit, which leaves the model half-changed: the
     # file can still be read, but not edited or saved
     broken::Union{Nothing,String} = nothing
+    # what may have put the saved results of formulas out of date (`_results_out_of_date`): a value, a
+    # formula, a name, or the rows, columns or sheets changed; or only rows hidden or shown
+    changed::Bool = false
+    rowshidden::Bool = false
     # the charts' documents as their getters read them, by object name: (the object's version and the
     # operations so far, the document), parsed once per version
     chartdocs::Dict{String,Any} = Dict{String,Any}()

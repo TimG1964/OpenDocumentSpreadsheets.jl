@@ -560,6 +560,7 @@ columns (`axis == 2`) of `ws`, in the model, and log the operation for saving.
 """
 function shift_lines!(ws::Worksheet, axis::Int, at::Int, n::Int)
     xf = get_odsfile(ws)
+    xf.changed = true
     sheets = _sheets(xf)
     foreach(_cached_store, sheets)
     foreach(_local_names, sheets)

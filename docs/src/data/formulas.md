@@ -104,35 +104,46 @@ from a file gives the result LibreOffice last saved with it.
 ### Results that go out of date
 
 After a change to a cell, the formulas that use it still have their old results, and so do the formulas
-that use those. OpenDocumentSpreadsheets can't correct them, and reads and saves them as they were:
+that use those. OpenDocumentSpreadsheets can't correct them, so it doesn't save them: once a value, a
+formula, a defined name, or the rows, columns or sheets have changed, [`writeods`](@ref) and
+[`saveods`](@ref) leave out **every** formula's result, and LibreOffice calculates them all when it opens
+the file. The formulas and formats stay, and so do all other values.
 
 ```julia
 setFormula(sh, "F5"; val = "=2*B2")     # suppose LibreOffice has saved the file since, with F5's result
 sh["B2"] = 50                           # F5 still reads as the old result
+writeods("new.ods", ods)                # F5 has no result in new.ods, until LibreOffice saves it again
+writeods("old.ods", ods; keep_results = true)   # F5 has its old result in old.ods
+```
+
+!!! warning "An edited file has no results until a spreadsheet program saves it"
+    In the saved file, every formula reads as `missing`, here and in any other program that doesn't
+    calculate, even where its old result was still right. [`readtable`](@ref) may then stop early or
+    leave out rows, where a table's cells are formulas. To have the results, open the file in
+    LibreOffice and save it, or read what you need before editing.
+
+Changes that can't affect a result, such as formats, notes and widths, leave the results as they are.
+
+`keep_results=true` saves the old results. Use it when you know that no formula uses what you
+changed. Otherwise the file is likely to be wrong in LibreOffice, with nothing to show it. Excel
+calculates every formula when it opens the file, but **LibreOffice doesn't**: it calculates
+array formulas and numbers in cells without formatting, but shows the old results of other formulas
+(text, dates, percentages, `TRUE` and `FALSE`, and any cell with formatting of its own).
+
+[`clearFormulaValues`](@ref) removes results from the file open in memory too, so that nothing reads an
+old one:
+
+```julia
 clearFormulaValues(ods)                 # every formula in the file now reads as `missing`
 ```
 
-Excel calculates every formula when it opens the saved file. **LibreOffice doesn't**, unless its
-settings say so: it calculates array formulas and numbers in cells without formatting, but shows the
-old results of other formulas (text, dates, percentages, `TRUE` and `FALSE`, and any cell with
-formatting of its own). A formula saved without a result is always calculated.
-
-So [`clearFormulaValues`](@ref) removes the results, and LibreOffice supplies new ones when it opens
-the file. Call it just before saving. The formulas and formats stay, and so do all other values.
-
 !!! warning "Old results can remain anywhere along a chain of formulas"
-    With `=A1*2` in B1 and `=B1+1` in C1, a change to A1 puts both out of date. If only B1 is
-    cleared, LibreOffice can show the new result in B1 beside the old one in C1, with nothing to
-    tell them apart. `clearFormulaValues(sh, "B1")` and the other forms for some cells don't
-    look for the formulas that use those cells. **After an edit, clear the whole file**, with
-    `clearFormulaValues(ods)`.
+    With `=A1*2` in B1 and `=B1+1` in C1, a change to A1 puts both out of date.
+    `clearFormulaValues(sh, "B1")` leaves the old result in C1: the forms for some cells don't look for
+    the formulas that use those cells. Only `clearFormulaValues(ods)` clears them all.
 
-    This removes results; it doesn't calculate new ones. Until a spreadsheet program has opened and
-    saved the file, the cells read as `missing`, here and in any other program that doesn't
-    calculate. [`readtable`](@ref) may then stop early or leave out rows, where a table's cells are
-    formulas. So read what you need before clearing.
-
-In LibreOffice, a file that has old results can be put right by whoever opens it:
+A file that already has old results, from another program or saved with `keep_results=true`, can be put
+right in LibreOffice by whoever opens it:
 
 - **Ctrl+Shift+F9** calculates every formula in the open file again.
 - **Tools ▸ Options ▸ LibreOffice Calc ▸ Formula**, *Recalculation on File Load*, *ODF spreadsheet*:

@@ -83,6 +83,7 @@ function deletesheet!(ws::Worksheet)
     length(sheets) == 1 && throw(ODSError("Can't delete `$(ws.name)`: it is the only sheet of $(xf.source)."))
     i = findfirst(s -> s === ws, sheets)
     i === nothing && throw(ODSError("The sheet `$(ws.name)` is not in $(xf.source)."))
+    xf.changed = true
     _all_or_nothing(xf, "deleting `$(ws.name)`") do
         op = SheetDelete(ws.name, [s.name for s in sheets])
         deleteat!(xf.sheets, i)
@@ -129,6 +130,7 @@ function movesheet!(xf::ODSFile, sheet; before = nothing, after = nothing)
     ws = _sheet_arg(xf, sheet)
     target = _sheet_arg(xf, something(before, after))
     ws === target && return xf
+    xf.changed = true
     deleteat!(xf.sheets, findfirst(w -> w === ws, xf.sheets))
     t = findfirst(w -> w === target, xf.sheets)
     insert!(xf.sheets, before === nothing ? t + 1 : t, ws)
@@ -316,6 +318,7 @@ Returns the new sheet.
 function copysheet!(ws::Worksheet, name::AbstractString = "")
     _require_writable(ws, "copy a sheet")
     xf = get_odsfile(ws)
+    xf.changed = true
     sheets = _load_all!(xf)
     if isempty(name)
         name = ws.name * " (copy)"

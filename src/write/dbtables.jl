@@ -462,6 +462,7 @@ deletetable!(ws::Worksheet, id::Integer) = _deletetable!(table(ws, id))
 function _deletetable!(t::Table)
     xf = get_odsfile(t.sheet)
     _require_writable(xf, "delete a table")
+    xf.changed = true                # a formula can use the table's name
     _db_remove!(xf, _db_of(t))
     return nothing
 end

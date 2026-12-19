@@ -219,7 +219,7 @@ end
     for name in SHIFT_OPS
         xf = openods(joinpath(SHIFT, "lo-shift-before.fods"); mode = "rw")
         apply_op!(xf, name)
-        path = writeods(joinpath(dir, name * ".fods"), xf)
+        path = writeods(joinpath(dir, name * ".fods"), xf; keep_results = true)
         got = saved_refs(path)
         want = o[name]
         for ((k, a), v) in want
@@ -258,7 +258,7 @@ end
     # rows inserted on Z, below anything the other sheets refer to: the other sheets are byte-identical
     xf = openods(joinpath(SHIFT, "lo-shift-before.fods"); mode = "rw")
     insertRows(xf["Z"], 20)
-    out = read(writeods(joinpath(dir, "z.fods"), xf), String)
+    out = read(writeods(joinpath(dir, "z.fods"), xf; keep_results = true), String)
     for s in ("Data", "Other", "My Sheet")
         @test table(out, s) == table(src, s)
     end
@@ -335,7 +335,7 @@ end
     for (i, seq) in enumerate(seqs), ext in (".fods", ".ods")
         xf = openods(joinpath(SHIFT, "lo-shift-before" * ext); mode = "rw")
         seq(xf)
-        path = writeods(joinpath(dir, "seq$i$ext"), xf)
+        path = writeods(joinpath(dir, "seq$i$ext"), xf; keep_results = true)
         back = openods(path)
         for ws in _sheets(xf)
             b = back[ws.name]

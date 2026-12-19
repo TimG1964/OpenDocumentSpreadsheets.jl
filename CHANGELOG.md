@@ -5,8 +5,7 @@
 ### Added
 
 - **`clearFormulaValues`** removes the results saved with formulas, in a file, a sheet or some cells, and
-  returns how many formulas had one. After an edit, LibreOffice shows many of the old results when it
-  opens the file; without them, it calculates the formulas. It takes XLSX.jl's arguments.
+  returns how many formulas had one. It takes XLSX.jl's arguments.
 - **Formulas can refer to tables by name**, in `setFormula` and in a defined name's formula:
   `=SUM(Sales[Qty])`, `=SUM(Sales[[Qty]:[Total]])`, `=COUNTA(Sales[#All])`, and, in a cell of the
   table, `=[@Qty]*[@Price]`. They are stored as cell ranges, as LibreOffice saves them. An unknown
@@ -18,6 +17,12 @@
 
 ### Changed
 
+- **An edited file is saved without the results of its formulas**, so that LibreOffice calculates them when
+  it opens it. Before, it showed many of the old results (those of text, dates, percentages and
+  `TRUE`/`FALSE`, and in any cell with formatting), though a cell they use had changed. This happens once
+  a value, a formula, a defined name, or the rows, columns or sheets change. **The formulas then read as
+  `missing` in the saved file** until a spreadsheet program has saved it. `writeods` and `saveods` take
+  `keep_results=true` to save the old results as before.
 - **`setFormula` over a range shifts relative references from cell to cell**, as XLSX.jl's does and
   as LibreOffice fills a range: `setFormula(sh, "D2:D4"; val = "=A2*2")` gives `=A2*2`, `=A3*2` and
   `=A4*2`. Before, every cell got `=A2*2`. Write `=A$2*2` for a reference that stays.
