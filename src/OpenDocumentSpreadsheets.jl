@@ -91,6 +91,7 @@ include("write/notes.jl")
 include("write/images.jl")
 include("write/validation.jl")
 include("write/dbtables.jl")
+include("write/tablecolumns.jl")
 include("write/conditional.jl")
 include("write/sparklines.jl")
 include("write/cfrules.jl")
@@ -147,6 +148,7 @@ export
     addImage, deleteImage,
     addDataValidation, deleteDataValidation,
     addtable!, deletetable!, settotals!, gettotals, deletetotals!, appendtable!, gettablerange,
+    renamecolumn!, resizetable!, addtablecolumn!,
     setAutoFilter, deleteAutoFilter,
     setConditionalFormat,
     # sparklines

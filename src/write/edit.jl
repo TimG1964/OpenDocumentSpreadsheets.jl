@@ -367,7 +367,9 @@ Base.setindex!(ws::Worksheet, v, ::Colon) = setdata!(ws, :, v)
     setFormula(sheet, ref; val, raw=false, array=false)
     setFormula(sheet, row, col; val, raw=false, array=false)
 
-Write a formula into a cell, or into every cell of a range (the same formula in each).
+Write a formula into a cell, or into every cell of a range. Over a range, `val` is the first cell's
+formula, and its relative references shift from cell to cell, as when LibreOffice fills a range:
+`"=A2*2"` over `D2:D4` gives `=A2*2`, `=A3*2` and `=A4*2`. Those with `\$` stay (`"=A2*\$B\$1"`).
 `val` is in LibreOffice's notation, as [`getFormula`](@ref) gives it:
 `"=SUM(B1:B3,'My sheet'.A1)"`. It is stored as OpenFormula (`of:=SUM([.B1:.B3];['My sheet'.A1])`).
 
@@ -376,8 +378,8 @@ cell of the table, without it: `"=[@Qty]*[@Price]"`, where `@` is the formula's 
 stored as ranges (`[\$Data.\$B\$2:.\$B\$5]`), as LibreOffice saves them, and are the table's cells as
 they are now: rows added later with [`appendtable!`](@ref) are not in them.
 
-With `raw=true`, `val` is stored as given, and must be a stored formula such as
-`"of:=[.A1]*2"`.
+With `raw=true`, `val` is not translated, and must be a stored formula such as
+`"of:=[.A1]*2"`. Over a range, its references shift too.
 
 With `array=true`, the formula is one array formula over the whole range, as LibreOffice's
 Ctrl+Shift+Enter enters it over a selection: LibreOffice fills the range with its results, for
@@ -391,14 +393,14 @@ The cells' values are left empty: LibreOffice computes them when it opens the fi
 
 ```julia
 setFormula(sh, "D1"; val = "=SUM(A1:A4)")
-setFormula(sh, "D2:D4"; val = "=A2*2")                       # the same formula in each cell
+setFormula(sh, "D2:D4"; val = "=A2*2")                       # =A2*2, =A3*2, =A4*2
 setFormula(sh, "E2:E4"; val = "=A2:A4*B2:B4", array = true)  # one formula, three results
 ```
 """
 function setFormula(ws::Worksheet, ref::CellRef; val::AbstractString, raw::Bool = false, array::Bool = false,
                     spill = nothing)
     _require_writable(ws, "write a formula")
-    raw || ((val, _) = _structured_refs(val, ws, CellRange(ref, ref)))
+    raw || (val = _structured_refs(val, ws, CellRange(ref, ref)))
     f = _stored_formula(val, raw, spill)
     r, c = row_number(ref), column_number(ref)
     array ? _set_array_formula!(ws, r:r, c:c, f) : _set_formula_cell!(ws, r, c, f)
@@ -409,20 +411,21 @@ function setFormula(ws::Worksheet, rng::CellRange; val::AbstractString, raw::Boo
                     spill = nothing)
     _require_writable(ws, "write a formula")
     rows = row_number(rng.start):row_number(rng.stop)
-    tabs = !raw && occursin('[', val) ? _all_tables(get_odsfile(ws)) : Table[]
-    given = val
-    thisrow = false
-    raw || ((val, thisrow) = _structured_refs(given, ws, rng; tabs))
+    if !raw && occursin('[', val)
+        tabs = _all_tables(get_odsfile(ws))
+        given = val
+        val = _structured_refs(given, ws, rng; tabs)
+        # a reference to the formula's own row of a table needs every row to be in the table
+        array || _structured_refs(given, ws, rng, last(rows); tabs)
+    end
     f = _stored_formula(val, raw, spill)
-    # one to its own row of a table differs from row to row: each is made before any is written
-    fs = thisrow && !array ? [_stored_formula(first(_structured_refs(given, ws, rng, r; tabs)), raw, spill) for r in rows] : nothing
     cols = column_number(rng.start):column_number(rng.stop)
     if array
         _set_array_formula!(ws, rows, cols, f)
     else
         _clear_block_arrays!(ws, rows, cols)
         for c in cols, r in rows
-            _set_formula_cell!(ws, r, c, fs === nothing ? f : fs[r-first(rows)+1])
+            _set_formula_cell!(ws, r, c, rewrite_formula(f, CopyMove(r - first(rows), c - first(cols)), RefContext(ws.name)))
         end
     end
     return nothing

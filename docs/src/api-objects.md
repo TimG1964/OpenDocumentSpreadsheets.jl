@@ -75,6 +75,9 @@ gettotals
 deletetotals!
 appendtable!
 gettablerange
+renamecolumn!
+resizetable!
+addtablecolumn!
 ```
 
 ## AutoFilters

@@ -16,9 +16,7 @@ ods = newods("Prices")
 sh = ods["Prices"]
 sh["A1:C1"] = ["Item" "Price" "With VAT"]
 sh["A2:B4"] = ["Tea" 3.5; "Cake" 4.25; "Soup" 6]
-for r in 2:4
-    setFormula(sh, "C$r"; val = "=B$r*1.2")
-end
+setFormula(sh, "C2:C4"; val = "=B2*1.2")      # =B2*1.2, =B3*1.2, =B4*1.2
 setFormula(sh, "C5"; val = "=SUM(C2:C4)")
 setFormula(sh, "D5"; val = "of:=[.C5]/3", raw = true)
 
@@ -30,6 +28,9 @@ getFormula(sh, "C5"; raw = true)    # "of:=SUM([.C2:.C4])"
 <!-- shot: formulas cells=5x6 cursor=C5 bar -->
 ```
 ![LibreOffice with the cursor on C5: the formula bar shows =SUM(C2:C4), and the sheet lists three items with their prices, a With VAT column of formulas, their sum in C5 and a third of it in D5](../images/formulas.png)
+
+Over a range, the formula given is the first cell's, and its relative references shift from cell to
+cell, as when LibreOffice fills a range. A `$` keeps a row or column fixed (`=B2*$E$1`).
 
 ## The notation
 

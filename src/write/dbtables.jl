@@ -506,14 +506,13 @@ const _STRUCT_RX = Regex("\"(?:[^\"]|\"\")*\"|'(?:[^']|'')*'|" *
 # The structured references of the formula `f`, for a cell in row `row` of the cells `rng` of `ws`
 # (`Sales[Revenue]`, `[@Revenue]`, `Sales[[#All],[Revenue]]`, …), as the ranges LibreOffice saves them
 # as: absolute, but for the row of a `#This Row` one. One without a name is to the table `rng` is in. A
-# reference in stored form (`[.A1]`) is left as it is. Also whether any is to the cell's own row. With
-# `rng` nothing, the formula is a defined name's, which is in no table and no row.
+# reference in stored form (`[.A1]`) is left as it is. With `rng` nothing,
+# the formula is a defined name's, which is in no table and no row.
 function _structured_refs(f::AbstractString, ws::Worksheet, rng::Union{Nothing,CellRange},
                           row::Int = rng === nothing ? 0 : row_number(rng.start);
                           tabs::Vector{Table} = occursin('[', f) ? _all_tables(get_odsfile(ws)) : Table[])
-    occursin('[', f) || return String(f), false
-    thisrow = false
-    out = replace(String(f), _STRUCT_RX => function (x)
+    occursin('[', f) || return String(f)
+    return replace(String(f), _STRUCT_RX => function (x)
         m = match(_STRUCT_RX, x)
         spec = m[:spec]
         spec === nothing && return x
@@ -521,11 +520,8 @@ function _structured_refs(f::AbstractString, ws::Worksheet, rng::Union{Nothing,C
         inner = String(chop(spec; head = 1, tail = 1))
         name === nothing && parse_ref(inner) !== nothing && return x
         t = name === nothing ? _table_around(ws, rng, tabs, x) : _named_table(tabs, name, x)
-        own, r = _structured_range(t, inner, x, row)
-        thisrow |= own
-        return r
+        return _structured_range(t, inner, x, row)
     end)
-    return out, thisrow
 end
 
 function _named_table(tabs::Vector{Table}, name::AbstractString, x)
@@ -545,7 +541,7 @@ function _table_around(ws::Worksheet, rng::Union{Nothing,CellRange}, tabs::Vecto
 end
 
 # The cells of table `t` that the structured reference `x` is to, for a cell in row `row`: `inner` is what
-# its brackets hold. With it, whether it is to the cell's own row.
+# its brackets hold.
 function _structured_range(t::Table, inner::String, x, row::Int)
     s = strip(inner)
     own = startswith(s, '@')
@@ -593,7 +589,7 @@ function _structured_range(t::Table, inner::String, x, row::Int)
     ra, rb = own ? (string(a), string(b)) : ("\$$a", "\$$b")
     q = "\$" * SheetCore.quoteit(t.sheet.name) * ".\$"
     first_ = q * _col_letters(c1) * ra
-    return own, a == b && c1 == c2 ? first_ : first_ * ":\$" * _col_letters(c2) * rb
+    return a == b && c1 == c2 ? first_ : first_ * ":\$" * _col_letters(c2) * rb
 end
 
 function _set_totals_cell!(t::Table, c::Int, value)
@@ -650,8 +646,7 @@ function _settotals!(t::Table, settings::Pair...)
         r = row_number(t.ref.stop) + 1
         r > SheetCore.MAX_ROWS && throw(ODSError("Cannot add a totals row to table `$(t.name)`: it already reaches the sheet's last row."))
         for c in _col0(t):column_number(t.ref.stop)
-            v = getdata(ws, r, c)
-            (v === missing || v == "") || throw(ODSError("Cannot add a totals row to table `$(t.name)`: row $r already has content at $(_db_cell(r, c)). Clear that row first, or use `addtable!` with `has_totals_row=true` if this row was always meant to be part of the table."))
+            _is_blank_cell(ws, r, c) || throw(ODSError("Cannot add a totals row to table `$(t.name)`: row $r already has content at $(_db_cell(r, c)). Clear that row first, or use `addtable!` with `has_totals_row=true` if this row was always meant to be part of the table."))
         end
         m = _db_model!(xf, _db_of(t))
         m.r2 = r; m.footer = true
@@ -767,12 +762,11 @@ function _appendtable!(t::Table, data; check_empty::Bool = true)
     stop > SheetCore.MAX_ROWS && throw(ODSError("Appending $n rows to table `$(t.name)` would go past the sheet's last row."))
     if check_empty
         for r in old+1:stop, c in c0:c9
-            v = getdata(ws, r, c)
-            (v === missing || v == "") || throw(ODSError("Cannot append to table `$(t.name)`: cell $(_db_cell(r, c)) is not empty. Clear the rows below the table, or pass `check_empty=false` to overwrite."))
+            _is_blank_cell(ws, r, c) || throw(ODSError("Cannot append to table `$(t.name)`: cell $(_db_cell(r, c)) is not empty. Clear the rows below the table, or pass `check_empty=false` to overwrite."))
         end
     end
     # the totals row's settings and custom formulas, before it is written over
-    totals = t.has_totals_row ? [(c, _totals_setting(t, c), getFormula(ws, old, c; raw = true), getdata(ws, old, c)) for c in c0:c9] : nothing
+    totals = t.has_totals_row ? _read_totals(t) : nothing
     a, b = _first_data_row(t), _last_data_row(t)
     first_new = t.has_totals_row ? old : old + 1
     for (i, row) in enumerate(rows), (j, v) in enumerate(row)
@@ -785,26 +779,41 @@ function _appendtable!(t::Table, data; check_empty::Bool = true)
         for c in c0:c9
             _set_cell!(ws, stop, c, missing)
         end
-        nb = _last_data_row(t)
-        for (c, setting, raw, v) in totals
-            if setting === :none
-            elseif setting === :label
-                _set_cell!(ws, stop, c, v)
-            elseif setting === :custom && raw !== nothing
-                f = raw
-                for x in c0:c9                           # the old data rows of each column, to the new
-                    l = _col_letters(x)
-                    f = replace(f, Regex("(\\\$?$l\\\$?$a:\\.?\\\$?$l\\\$?)$b(?![0-9])") => SubstitutionString("\\g<1>$nb"))
-                end
-                setFormula(ws, CellRef(stop, c); val = f, raw = true)
-            elseif setting === :custom
-                _set_cell!(ws, stop, c, v)
-            else
-                _set_totals_cell!(t, c, setting)
-            end
-        end
+        _write_totals!(t, totals, a, b, c0:c9)
     end
     return _resolve(t)
+end
+
+# The totals row of `t`, to write again elsewhere: each column, its setting, stored formula and value.
+function _read_totals(t::Table)
+    r = row_number(t.ref.stop)
+    return [(c, _totals_setting(t, c), getFormula(t.sheet, r, c; raw = true), getdata(t.sheet, r, c)) for c in _col0(t):column_number(t.ref.stop)]
+end
+
+# Writes `totals` (`_read_totals`) into the totals row `t` has now, whose cells are empty. A function is
+# written over the data rows there are now, and a custom formula's references to all the old ones, rows
+# `a` to `b` of a column of `cols`, are made to end at the new last one.
+function _write_totals!(t::Table, totals, a::Int, b::Int, cols::UnitRange{Int})
+    ws = t.sheet
+    r, nb = row_number(t.ref.stop), _last_data_row(t)
+    for (c, setting, raw, v) in totals
+        if setting === :none
+        elseif setting === :label
+            _set_cell!(ws, r, c, v)
+        elseif setting === :custom && raw !== nothing
+            f = raw
+            for x in cols
+                l = _col_letters(x)
+                f = replace(f, Regex("(\\\$?$l\\\$?$a:\\.?\\\$?$l\\\$?)$b(?![0-9])") => SubstitutionString("\\g<1>$nb"))
+            end
+            setFormula(ws, CellRef(r, c); val = f, raw = true)
+        elseif setting === :custom
+            _set_cell!(ws, r, c, v)
+        else
+            _set_totals_cell!(t, c, setting)
+        end
+    end
+    return
 end
 
 function _table_data_rows(t::Table)

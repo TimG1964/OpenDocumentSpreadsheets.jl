@@ -9,15 +9,23 @@
   table, `=[@Qty]*[@Price]`. They are stored as cell ranges, as LibreOffice saves them. An unknown
   table or column is an error, and so is `[@Qty]` outside a table. Before, the text was stored as
   given, and LibreOffice showed an error. `settotals!`'s custom formulas take the same references.
+- **`renamecolumn!`, `resizetable!` and `addtablecolumn!`** rename a table's column, change the cells a
+  table covers, and add a column at its right, with values or a formula. They take XLSX.jl's
+  arguments and make its checks, except where LibreOffice allows more (a table may overlap others).
 
 ### Changed
 
+- **`setFormula` over a range shifts relative references from cell to cell**, as XLSX.jl's does and
+  as LibreOffice fills a range: `setFormula(sh, "D2:D4"; val = "=A2*2")` gives `=A2*2`, `=A3*2` and
+  `=A4*2`. Before, every cell got `=A2*2`. Write `=A$2*2` for a reference that stays.
 - **Inserting rows or columns inside a pivot table or just after it, and deleting any of one, are
   errors**, as in LibreOffice, and leave the file unchanged. Before, the edit was made, and left the
   pivot table damaged.
 
 ### Fixed
 
+- `settotals!` and `appendtable!` no longer write over a formula below the table that has not been
+  calculated yet: it counted as an empty cell.
 - A pivot table's buttons follow it when it moves or its sheet is renamed, and a pivot table goes
   with its sheet when the sheet is deleted, as in LibreOffice.
 

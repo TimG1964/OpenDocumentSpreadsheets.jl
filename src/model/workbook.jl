@@ -76,7 +76,7 @@ Worksheet(xf, name, index, entry, visible, store, localnames, lock) =
 isnewsheet(ws::Worksheet) = ws.entry === nothing
 
 # A structural edit whose references the save rewrites: `LineShift`, `SheetRename`, `SheetDelete`,
-# `SheetCopy`, `RowMove` (formula/refs.jl).
+# `SheetCopy`, `CopyMove` (formula/refs.jl).
 abstract type RefOp end
 
 """

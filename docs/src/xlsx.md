@@ -174,7 +174,8 @@ clearConditionalFormats
   is an error.
 - **Data validation** ([`addDataValidation`](@ref)) is LibreOffice's Data ▸ Validity, stored as its
   import stores XLSX.jl's. A cell has one rule.
-- **Tables** ([`addtable!`](@ref), [`settotals!`](@ref), [`appendtable!`](@ref), [`table`](@ref),
+- **Tables** ([`addtable!`](@ref), [`settotals!`](@ref), [`appendtable!`](@ref), [`resizetable!`](@ref),
+  [`addtablecolumn!`](@ref), [`renamecolumn!`](@ref), [`table`](@ref),
   `readtable(…; table_name)`, `writetable(…; as_table)` and the rest) are LibreOffice's database
   ranges. LibreOffice has no table styles (`style` is an error) and keeps no totals settings: a
   totals cell's setting is read from its formula, written as LibreOffice saves a structured

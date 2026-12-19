@@ -178,7 +178,7 @@ function _name_def(xf::ODSFile, name::String, scope, value, absolute, home::Stri
         isfinite(x) || throw(ODSError("A defined name's number must be finite: got $value."))
         string(x)
     elseif value isa AbstractString && startswith(value, '=')
-        f = ui_to_openformula(first(_structured_refs(value, getsheet(xf, home), nothing)))
+        f = ui_to_openformula(_structured_refs(value, getsheet(xf, home), nothing))
         String(SubString(f, ncodeunits("of:=") + 1))
     elseif value isa AbstractString
         _check_xml_text(value)

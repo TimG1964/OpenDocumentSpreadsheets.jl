@@ -283,9 +283,9 @@ end
     @test O_T.getFormula(ws, "H4") == "=SUM(\$Data.\$C4:\$E4)"
     setFormula(ws, "C7"; val = "=SUM([Qty])")
     @test O_T.getFormula(ws, "C7") == "=SUM(\$Data.\$C\$4:\$C\$6)"
-    # one formula over a range, the same in each cell but for an own-row reference
+    # over a range, relative references and own-row ones shift
     setFormula(ws, "H4:I5"; val = "=A1+Sales[@Qty]")
-    @test [O_T.getFormula(ws, c) for c in ("H4", "I4", "H5", "I5")] == ["=A1+\$Data.\$C4", "=A1+\$Data.\$C4", "=A1+\$Data.\$C5", "=A1+\$Data.\$C5"]
+    @test [O_T.getFormula(ws, c) for c in ("H4", "I4", "H5", "I5")] == ["=A1+\$Data.\$C4", "=B1+\$Data.\$C4", "=A2+\$Data.\$C5", "=B2+\$Data.\$C5"]
     setFormula(ws, "J4:J6"; val = "=Sales[Qty]*2", array = true)
     @test O_T.getFormula(ws, "J5") == "{=\$Data.\$C\$4:\$C\$6*2}"
     # text, stored references and raw formulas are left alone
@@ -319,6 +319,145 @@ end
     @test_throws ODSError O_T.addDefinedName(xf, "Own", "=Odd[@[it''s]]")
     @test_throws ODSError O_T.addDefinedName(xf, "Own", "=SUM([it''s])")
     @test length(O_T.getDefinedNames(xf)) == 1
+end
+
+@testset "renamecolumn!" begin
+    xf, ws = _refsheet()
+    setFormula(ws, "G1"; val = "=SUM(Sales[Qty])")
+    t = renamecolumn!(table(ws, "Sales"), "Qty" => "Count")
+    @test t isa Table && t.columns == ["Item", "Count", "Unit Price", "Total"] && ws["C3"] == "Count"
+    @test renamecolumn!(ws, "sales", 1 => "Thing").columns[1] == ws["B3"] == "Thing"
+    @test renamecolumn!(ws, 1, "Count" => "COUNT").columns[2] == "COUNT"       # another case of its own name
+    setFormula(ws, "G2"; val = "=SUM(Sales[count])")
+    @test O_T.getFormula(ws, "G1") == O_T.getFormula(ws, "G2") == "=SUM(\$Data.\$C\$4:\$C\$6)"
+    for change in ("Nope" => "x", "COUNT" => "total", "COUNT" => "", "COUNT" => 5, 9 => "x", 1.5 => "x")
+        @test_throws ODSError renamecolumn!(ws, "Sales", change)
+    end
+    @test table(ws, "Sales").columns == ["Thing", "COUNT", "Unit Price", "Total"]
+    @test table(readods(_tpath(xf)), "Sales").columns == ["Thing", "COUNT", "Unit Price", "Total"]
+    O_T.addtable!(ws, "B10:C11"; name = "Bare", has_header_row = false)
+    @test_throws ODSError renamecolumn!(ws, "Bare", 1 => "x")
+    @test_throws ODSError renamecolumn!(table(readods(_tpath(xf)), "Sales"), 1 => "x")
+end
+
+@testset "resizetable!" begin
+    ref(ws) = string(table(ws, "Sales").ref)
+    @testset "rows" begin
+        xf, ws = _refsheet()                                # the totals row moves down
+        O_T.settotals!(ws, "Sales", "Item" => "Sum", "Qty" => (:custom, "SUM(Sales[Qty])*2"))
+        @test resizetable!(table(ws, "Sales"), "B3:E9") isa Table
+        s = readods(_tpath(xf))["Data"]
+        @test ref(s) == "B3:E9" && s["B9"] == "Sum" && all(ismissing, s["B7:E8"])
+        @test O_T.getFormula(s, "E9") == "=SUBTOTAL(109,\$Data.\$E\$4:\$E\$8)" && O_T.getFormula(s, "C9") == "=SUM(\$Data.\$C\$4:\$C\$8)*2"
+        @test O_T.getFormula(s, "E7") === nothing
+        resizetable!(ws, "Sales", "B3:E6")                  # up again: it goes just below
+        @test ref(ws) == "B3:E7" && ws["B7"] == "Sum" && O_T.getFormula(ws, "C7") == "=SUM(\$Data.\$C\$4:\$C\$6)*2"
+        for same in ("B3:E7", "B3:E6")
+            @test string(resizetable!(ws, "Sales", same).ref) == "B3:E7"
+        end
+        @test_throws ODSError resizetable!(ws, "Sales", "B3:E5")                      # row 6 has data
+        setFormula(ws, "C8"; val = "=1")                    # not calculated, but not empty
+        @test_throws "C8, which isn't empty" resizetable!(ws, "Sales", "B3:E9")
+        @test_throws ODSError O_T.appendtable!(ws, "Sales", [["x", 1, 1, 1]])
+        @test ref(ws) == "B3:E7" && ws["B7"] == "Sum" && O_T.getFormula(ws, "C8") == "=1"
+        O_T.deletetotals!(ws, "Sales")
+        setFormula(ws, "C7"; val = "=2")
+        @test_throws ODSError O_T.settotals!(ws, "Sales", "Qty" => :sum)
+        resizetable!(ws, "Sales", O_T.CellRange("B3:E8"))    # taken in
+        @test ref(ws) == "B3:E8" && O_T.getFormula(ws, "C8") == "=1"
+        resizetable!(ws, "Sales", "B3:E4")                  # left out, and kept
+        @test ref(ws) == "B3:E4" && ws["B6"] == "i6" && ws["E6"] == 18
+        @test string(resizetable!(ws, "Sales", "B3:E3").ref) == "B3:E3"              # its header alone
+    end
+    @testset "columns" begin
+        for (f3, name) in (("Note", "Note"), (missing, "Column1"), ("qty", "qty2"), (2024, "2024"))
+            xf, ws = _refsheet()
+            ws["F3"] = f3; ws["F5"] = "keep"
+            t = resizetable!(ws, "Sales", "B3:F7")
+            @test last(t.columns) == name && ws["F3"] == (f3 === 2024 ? f3 : name) && ws["F5"] == "keep"
+            @test O_T.getFormula(ws, "E7") == "=SUBTOTAL(109,\$Data.\$E\$4:\$E\$6)"
+        end
+        xf, ws = _refsheet()
+        t = resizetable!(ws, "Sales", "A3:G9")               # both sides and down at once
+        @test t.columns == ["Column1", "Item", "Qty", "Unit Price", "Total", "Column2", "Column3"]
+        @test O_T.getFormula(ws, "E9") == "=SUBTOTAL(109,\$Data.\$E\$4:\$E\$8)"
+        t = resizetable!(ws, "Sales", "C3:D6")               # left out, with its total
+        @test t.columns == ["Qty", "Unit Price"] && string(t.ref) == "C3:D7"
+        @test ws["B3"] == "Item" && ws["E4"] == 12 && O_T.getFormula(ws, "E7") === O_T.getFormula(ws, "E9") === nothing
+        # a header that is a formula not yet calculated stays one
+        setFormula(ws, "E3"; val = "=\"x\"&1")
+        resizetable!(ws, "Sales", "C3:E7")
+        @test O_T.getFormula(ws, "E3") == "=\"x\"&1"
+    end
+    @testset "filters and sorts" begin
+        cond(i) = "<table:filter-condition table:field-number=\"$i\" table:value=\"$i\" table:operator=\"=\"/>"
+        sets = "<table:filter-condition table:field-number=\"1\" table:value=\"a\" table:operator=\"=\"><table:filter-set-item table:value=\"a\"/></table:filter-condition>"
+        x = "<table:database-range table:name=\"Sales\" table:target-range-address=\"Data.B3:Data.E6\" table:display-filter-buttons=\"true\">" *
+            "<table:filter><table:filter-and>" * cond(0) * sets * cond(3) * "</table:filter-and></table:filter>" *
+            "<table:sort><table:sort-by table:field-number=\"1\" table:data-type=\"automatic\"/></table:sort></table:database-range>"
+        fields(s) = [m[1] for m in eachmatch(r"field-number=\"(\d+)\"", s)]
+        for (to, filter, sort) in (("C3:E6", ["0", "2"], ["0"]), ("B3:C6", ["0", "1"], ["1"]), ("A3:E6", ["1", "2", "4"], ["2"]),
+                                   ("E3:F6", ["0"], String[]), ("D3:D6", String[], String[]))
+            xf, ws = _refsheet()
+            O_T.deletetotals!(ws, "Sales")
+            f = _tpath(xf)
+            src = read(f, String)
+            src = replace(src, r"<table:database-range .*?(?:/>|</table:database-range>)"s => x)
+            write(f, src)
+            p = openods(f; mode = "rw")
+            resizetable!(p["Data"], "Sales", to)
+            out = _dbx(read(_tpath(p), String))
+            i = findfirst("<table:sort>", out)
+            @test fields(i === nothing ? out : out[1:first(i)]) == filter
+            @test (i === nothing ? String[] : fields(out[first(i):end])) == sort
+            @test occursin("<table:filter>", out) == !isempty(filter) && occursin("filter-set-item", out) == (to in ("C3:E6", "B3:C6", "A3:E6"))
+        end
+    end
+    @testset "refused, with nothing changed" begin
+        xf, ws = _refsheet()
+        ws["F7"] = "x"; ws["D9"] = "below"
+        before = read(_tpath(xf), String)
+        for r in ("B3:E3", "B4:E7", "B2:E7", "G3:H7", "B3:F7", "B3:E9", "nonsense")
+            @test_throws ODSError resizetable!(ws, "Sales", r)
+        end
+        @test read(_tpath(xf), String) == before
+        @test_throws ODSError resizetable!(readods(_tpath(xf))["Data"], "Sales", "B3:E8")
+    end
+end
+
+@testset "addtablecolumn!" begin
+    xf, ws = _refsheet()
+    t = addtablecolumn!(table(ws, "Sales"), "Margin %"; formula = "=[@Total]/[@Qty]+A1")
+    @test t isa Table && string(t.ref) == "B3:F7" && last(t.columns) == ws["F3"] == "Margin %"
+    @test [O_T.getFormula(ws, "F$r") for r in 4:7] == ["=\$Data.\$E4/\$Data.\$C4+A1", "=\$Data.\$E5/\$Data.\$C5+A2", "=\$Data.\$E6/\$Data.\$C6+A3", nothing]
+    addtablecolumn!(ws, "Sales", "Checked"; values = Any[true, missing, Date(2026, 1, 2)])
+    addtablecolumn!(ws, 1, "2026")
+    O_T.settotals!(ws, "Sales", "Margin %" => :average)
+    s = readods(_tpath(xf, "ods"))["Data"]
+    @test table(s, "Sales").columns == ["Item", "Qty", "Unit Price", "Total", "Margin %", "Checked", "2026"] == vec(s["B3:H3"])
+    @test isequal(vec(s["G4:G6"]), [true, missing, Date(2026, 1, 2)]) && all(ismissing, s["H4:H7"])
+    @test O_T.getFormula(s, "F7") == "=SUBTOTAL(101,\$Data.\$F\$4:\$F\$6)" && O_T.getFormula(s, "E7") == "=SUBTOTAL(109,\$Data.\$E\$4:\$E\$6)"
+    # refused, with nothing changed
+    setFormula(ws, "I4"; val = "=1")
+    @test_throws "I4 isn't empty" addtablecolumn!(ws, "Sales", "X")
+    ws["I4"] = missing
+    before = read(_tpath(xf), String)
+    for (name, kw) in (("qty", (;)), ("", (;)), ("a\x01", (;)), ("X", (; values = [1, 2])), ("X", (; values = 5)), ("X", (; values = [1, 2, 3], formula = "=1")),
+                       ("X", (; formula = "=[@Nope]")), ("X", (; formula = "=")))
+        @test_throws ODSError addtablecolumn!(ws, "Sales", name; kw...)
+    end
+    @test_throws Exception addtablecolumn!(ws, "Sales", "X"; values = [1, 2, sin])
+    @test read(_tpath(xf), String) == before
+    # a formula can use the new column's own name, and a table of one row or its header alone
+    xf = newods("One"); ws = xf[1]
+    ws["A1:B1"] = ["a" "b"]; ws["A2"] = 5
+    O_T.addtable!(ws, "A1:A2"; name = "First"); ws["B1"] = missing
+    @test addtablecolumn!(ws, "First", "twice"; formula = "First[@a]*2").columns == ["a", "twice"]
+    @test O_T.getFormula(ws, "B2") == "=\$One.\$A2*2"
+    ws["D1"] = "h"
+    O_T.addtable!(ws, "D1:D1"; name = "Second")
+    @test string(addtablecolumn!(ws, "Second", "i"; values = []).ref) == "D1:E1"
+    @test_throws ODSError addtablecolumn!(ws, "Second", "j"; formula = "=1")
 end
 
 @testset "writetable and readtable with tables" begin
@@ -391,8 +530,14 @@ end
         setFormula(wr, "E4:E6"; val = "=[@Qty]*[@[Unit Price]]")
         setFormula(wr, "G1"; val = "=SUM(Sales[Total])")
         e = writeods(joinpath(dir, "refs.ods"), xr)
+        xc, wc = _refsheet()
+        renamecolumn!(wc, "Sales", "Qty" => "Count")
+        addtablecolumn!(wc, "Sales", "Double"; formula = "=[@Count]*2")
+        resizetable!(wc, "Sales", "C3:G9")
+        O_T.settotals!(wc, "Sales", "Double" => :sum)
+        g = writeods(joinpath(dir, "cols.ods"), xc)
         d = writetable(joinpath(dir, "stream.ods"), "S" => (x = [1, 2], y = [3, 4]); as_table = true, streaming = true)
-        lo_convert([a, b, c, d, e], "fods"; outdir = joinpath(dir, "lo"), profile = profile)
+        lo_convert([a, b, c, d, e, g], "fods"; outdir = joinpath(dir, "lo"), profile = profile)
         # LibreOffice writes its ranges sorted by name
         seen(x) = sort!([(t.name, t.sheet.name, t.ref, t.has_header_row, t.has_totals_row, t.filterButtons) for t in tables(x)])
         for (f, orig) in (("new.fods", xf), ("newflat.fods", xf), ("own.fods", p))
@@ -403,6 +548,9 @@ end
         tot = O_T.gettotals(lo["T"], "Sales")
         @test tot.Num.setting === :sum && tot.Num.value == 200 && tot.When.value == 5 && tot.Name.value == "Total"   # LibreOffice computed them
         @test O_T.gettotals(readods(joinpath(dir, "lo", "own.fods"))["Tables"], "Scores").Score.value == 150
+        lc = readods(joinpath(dir, "lo", "cols.fods"))
+        @test seen(lc) == seen(xc) && table(lc, "Sales").columns == ["Count", "Unit Price", "Total", "Double", "Column1"]
+        @test isequal(lc["Data"]["F4:F9"], [8; 10; 12; missing; missing; 30;;])
         refs = readods(joinpath(dir, "lo", "refs.fods"))["Data"]
         @test refs["E4:E7"] == [32; 50; 72; 154;;] && refs["G1"] == 154
         @test seen(readods(joinpath(dir, "lo", "stream.fods"))) == [("S", "S", O_T.CellRange("A1:B3"), true, false, true)]
