@@ -14,8 +14,27 @@
 - **`renamecolumn!`, `resizetable!` and `addtablecolumn!`** rename a table's column, change the cells a
   table covers, and add a column at its right, with values or a formula. They take XLSX.jl's
   arguments and make its checks, except where LibreOffice allows more (a table may overlap others).
+- **`getSeriesName`, `getSeriesNameRange`, `getChartSeriesCount` and `setSeriesName` work on every
+  chart**, as XLSX.jl's do. Before, they worked only on histograms (`ChartEx`). `setSeriesName` takes a
+  `CellRef` or `SheetCellRef` to take the name from a cell; a string is always text.
+- **`setAxisScaling` takes `logBase`** (10, or `:inherit` for a linear axis), as XLSX.jl's does.
 
 ### Changed
+
+- **A chart's handle gives where the chart is now.** `c.sheet`, `c.from` and `c.to` are found again
+  each time, as XLSX.jl's are. Before, they kept the values from when the handle was made: after the
+  sheet was renamed, `addSeries(c, "C1:C5")`, `setSeriesName` and error bars from cells referred to
+  the old name, and the chart showed nothing, with no error.
+- **A chart function given the wrong type of chart is an `ODSError`** that says so and, where there is
+  one, names the function to use instead (`getLabelPosition` on a `Chart`: use `getDataLabelPosition`).
+  Before, it was a `MethodError`. `setSeriesSubtotals` and the other functions for chart kinds
+  LibreOffice doesn't have give their own error on every chart.
+- **A logarithmic axis can't have a bound of 0 or less**: `setAxisScaling`, `setAxisMin`,
+  `setAxisMax` and `setAxisLogBase` refuse one, as XLSX.jl's do. Before, the bound was stored, and
+  LibreOffice ignored it. A date axis can't be made logarithmic.
+- **A new series' colour is one no other series has.** Without `color`, `addSeries` gives a series
+  LibreOffice's colour for its place, as before, unless another series already has it; then the first
+  of LibreOffice's colours not in use. Before, two series could have the same colour.
 
 - **An edited file is saved without the results of its formulas**, so that LibreOffice calculates them when
   it opens it. Before, it showed many of the old results (those of text, dates, percentages and

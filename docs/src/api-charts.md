@@ -43,8 +43,7 @@ one chart anchored to the page.
 ```@docs
 addChartEx
 addChart(::OpenDocumentSpreadsheets.ODSFile, ::Symbol)
-getChartSeriesCount
-setSeriesName
+setSeriesBinning
 getSeriesSubtotals
 ChartExDimension
 ChartExData
@@ -108,6 +107,9 @@ getChartTitle
 getChartSeries
 getChartRanges
 getChartData
+getChartSeriesCount
+getSeriesName
+setSeriesName
 iserror(::ChartRef)
 ```
 

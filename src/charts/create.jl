@@ -503,8 +503,9 @@ function addSeries(c::Chart, values; categories = nothing, name = nothing, name_
     xy && markers === false && line !== true && throw(ODSError("An XY series without markers needs `line = true`."))
     (pie && color !== nothing) && throw(ODSError("A $(class == "chart:ring" ? "doughnut" : "pie")'s points are coloured one by one: `color` is for other charts."))
     pie && _has_series(o) && throw(ODSError("A pie or doughnut chart has one series."))
-    vals = _odf_range(values, c.sheet)
-    cats = categories === nothing ? nothing : _odf_range(categories, c.sheet)
+    sheet = c.sheet
+    vals = _odf_range(values, sheet)
+    cats = categories === nothing ? nothing : _odf_range(categories, sheet)
     # categories belong to the x axis
     if cats !== nothing && !xy && !bubble
         cp = _tfirst(o, "chart:categories")
@@ -526,7 +527,7 @@ function addSeries(c::Chart, values; categories = nothing, name = nothing, name_
     end
     smooth === true && !smoothed && _set_style_attrs!(o, plot, ["chart:interpolation" => "cubic-spline"])
     k = nseries + 1
-    col, slot = something(_color_spec(xf, color), (_PALETTE[mod1(k, length(_PALETTE))], nothing))
+    col, slot = color === nothing ? (_new_series_color(o, k), nothing) : _color_spec(xf, color)
     # the series' style
     chartprops = Pair{String,String}[]
     autosym = plotattr("chart:symbol-type") == "automatic"
@@ -557,11 +558,11 @@ function addSeries(c::Chart, values; categories = nothing, name = nothing, name_
     io = IOBuffer()
     serclass = combo ? (group === :line ? "chart:line" : "chart:bar") : class == "chart:ring" ? "chart:circle" : class
     if bubble
-        print(io, "<chart:series chart:style-name=\"$st\" chart:values-cell-range-address=\"", _esc(_odf_range(bubble_sizes, c.sheet)), "\"")
+        print(io, "<chart:series chart:style-name=\"$st\" chart:values-cell-range-address=\"", _esc(_odf_range(bubble_sizes, sheet)), "\"")
     else
         print(io, "<chart:series chart:style-name=\"$st\" chart:values-cell-range-address=\"", _esc(vals), "\"")
     end
-    name_ref === nothing || print(io, " chart:label-cell-address=\"", _esc(_odf_range(name_ref, c.sheet)), "\"")
+    name_ref === nothing || print(io, " chart:label-cell-address=\"", _esc(_odf_range(name_ref, sheet)), "\"")
     name === nothing || print(io, " loext:label-string=\"", _esc("\"" * replace(String(name), "\"" => "\"\"") * "\""), "\"")
     combo && group === :line && print(io, " chart:attached-axis=\"secondary-y\"")
     print(io, " chart:class=\"$serclass\">")
@@ -576,6 +577,24 @@ function addSeries(c::Chart, values; categories = nothing, name = nothing, name_
     print(io, "</chart:series>")
     _insert_before!(o, _tfirst(o, "chart:stock-gain-marker") !== nothing ? "<chart:stock-gain-marker" : "<chart:wall", String(take!(io)))
     return c
+end
+
+# The colour of a new `k`th series: LibreOffice's for its place, or, when another series has that one,
+# the first of LibreOffice's colours not in use (its place's, when all are).
+function _new_series_color(o, k::Int)
+    used = Set{String}()
+    for p in _tall(o, "chart:series")
+        st = _tget(o, p, "chart:style-name")
+        st === nothing && continue
+        for key in ("draw:fill-color", "svg:stroke-color")
+            v = _style_attr(o, st, key)
+            v === nothing || push!(used, lowercase(v))
+        end
+    end
+    col = _PALETTE[mod1(k, length(_PALETTE))]
+    col in used || return col
+    j = findfirst(x -> !(x in used), _PALETTE)
+    return j === nothing ? col : _PALETTE[j]
 end
 
 # A stock chart's series, by position (LibreOffice's): with volume, the first is

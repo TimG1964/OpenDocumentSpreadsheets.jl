@@ -71,8 +71,9 @@ function addSeries(c::ChartEx, values; name = nothing, name_ref = nothing, kw...
     name !== nothing && name_ref !== nothing && throw(ODSError("Give the series' `name` or its `name_ref`, not both."))
     o = _editable(c)
     _has_series(o) && throw(ODSError("A histogram has one series: make another histogram for more data."))
-    vals = _odf_range(values, c.sheet)
-    label = name_ref === nothing ? nothing : _odf_range(name_ref, c.sheet)
+    sheet = c.sheet
+    vals = _odf_range(values, sheet)
+    label = name_ref === nothing ? nothing : _odf_range(name_ref, sheet)
     st = _add_style!(o, """<style:chart-properties chart:link-data-style-to-source="true"/><style:graphic-properties draw:stroke="none" draw:fill-color="$(_PALETTE[1])"/>""" * _TEXT10;
                      datastyle = true)
     io = IOBuffer()
@@ -93,8 +94,8 @@ A histogram of `values` (`kind = :histogram`), on a sheet or on a new chart shee
 [`addChart`](@ref)`(ws, :histogram; anchor, title)` followed by `addSeries(h, values; name, name_ref)`,
 the form these docs use. The other kinds, `:waterfall`, `:funnel`, `:treemap`, `:sunburst`, `:pareto`
 and `:boxWhisker`, are charts LibreOffice doesn't have, so they are errors. A histogram takes no
-`categories`, and LibreOffice draws its bins from its values (set them with `setSeriesBinning`,
-under [`setSeriesName`](@ref)).
+`categories`, and LibreOffice draws its bins from its values (set them with
+[`setSeriesBinning`](@ref)).
 
 A chart sheet is LibreOffice's form of one: an ordinary sheet, named `sheetname` (by default
 `Chart1`, `Chart2`, …), holding the chart anchored to the page. Its references name their sheet
@@ -174,7 +175,7 @@ end
 # The histogram's series, data and bins (XLSX.jl's ChartEx functions)
 #
 
-function _cx_series(c::ChartEx, i::Integer)
+function _cx_series(c::AbstractChart, i::Integer)
     doc = _doc(c)
     ss = _series_nodes(doc)
     1 <= i <= length(ss) || throw(ODSError("The chart has $(length(ss)) series; there is no series $i."))
@@ -183,9 +184,31 @@ end
 _no_pareto(pareto::Bool) = pareto && throw(ODSError("LibreOffice has no pareto charts: no series has a Pareto line."))
 
 """
-    getChartSeriesCount(c::ChartEx) -> Int
+    getChartSeriesCount(c) -> Int
+
+How many series a chart has.
+"""
+getChartSeriesCount(c::AbstractChart) = length(_series_nodes(_doc(c)))
+
+"""
+    getSeriesName(c, i) -> Union{Nothing,String}
+    getSeriesNameRange(c, i) -> ChartRange
+
+The name of series `i`, and the cell it comes from. The name is `nothing` when the series has none or
+its cell is empty, and the cell is `nothing` when the name is text. See [`setSeriesName`](@ref).
+"""
+function getSeriesName(c::AbstractChart, i::Integer; pareto::Bool = false)
+    _no_pareto(pareto); _cx_series(c, i)
+    return _series_name(c.package, _series_addrs(_doc(c))[i])[1]
+end
+function getSeriesNameRange(c::AbstractChart, i::Integer; pareto::Bool = false)
+    _no_pareto(pareto); _cx_series(c, i)
+    a = _series_addrs(_doc(c))[i]
+    return a.label === nothing ? nothing : _chart_range(a.label)
+end
+
+"""
     getSeriesLayout(c::ChartEx, i) -> Symbol
-    getSeriesName(c::ChartEx, i) / getSeriesNameRange(c::ChartEx, i)
     getChartDataBlocks(c::ChartEx) / getSeriesData(c::ChartEx, i)
     getSeriesHidden(c::ChartEx, i) / getSeriesAxisIds(c::ChartEx, i) / getChartAxisIds(c::ChartEx)
     getLabelPosition(c::ChartEx, i) / getSeriesBinning(c::ChartEx, i)
@@ -194,11 +217,7 @@ A histogram's series: its layout is `:clusteredColumn`, its data one dimension o
 `[0, 1]`; it is never hidden. Its binning is LibreOffice's: a width or a count, or `:auto` for both
 when LibreOffice chooses. `pareto = true` is an error: LibreOffice has no pareto charts.
 """
-getChartSeriesCount(c::ChartEx) = length(_series_nodes(_doc(c)))
 getSeriesLayout(c::ChartEx, i::Integer; pareto::Bool = false) = (_no_pareto(pareto); _cx_series(c, i); :clusteredColumn)
-getSeriesName(c::ChartEx, i::Integer; pareto::Bool = false) = (_no_pareto(pareto); getChartSeries(c)[i].name)
-getSeriesNameRange(c::ChartEx, i::Integer; pareto::Bool = false) =
-    (_no_pareto(pareto); _cx_series(c, i); a = _series_addrs(_doc(c))[i]; a.label === nothing ? nothing : _chart_range(a.label))
 function getChartDataBlocks(c::ChartEx)
     return [ChartExData(k - 1, [ChartExDimension(:num, :val, s.values.ref, getChartRanges(c)[k].values)])
             for (k, s) in enumerate(getChartSeries(c))]
@@ -221,24 +240,44 @@ function getSeriesBinning(c::ChartEx, i::Integer)
 end
 
 """
-    setSeriesName(c::ChartEx, i, name) -> ChartEx
+    setSeriesName(c, i, name) -> c
+
+Sets the name of series `i`, which the legend shows. `name` is text, or a `CellRef` or `SheetCellRef` to
+take it from a cell; a `CellRef` is a cell of the chart's sheet. A string is always text, never read as
+a reference.
+
+```julia
+using OpenDocumentSpreadsheets.Charts
+
+ods = openods("budget.ods"; mode = "rw")
+c = addChart(ods["Income"], :column; anchor = "F2:M18")
+addSeries(c, "B2:B13"; categories = "A2:A13")
+setSeriesName(c, 1, "Income")            # text
+setSeriesName(c, 1, CellRef("B1"))       # what B1 holds
+```
+"""
+setSeriesName(c::AbstractChart, i::Integer, name::AbstractString; pareto::Bool = false) =
+    _set_series_name!(c, i, pareto, ["chart:label-cell-address" => nothing,
+                                     "loext:label-string" => "\"" * replace(String(name), "\"" => "\"\"") * "\""])
+setSeriesName(c::AbstractChart, i::Integer, ref::Union{CellRef,SheetCellRef}; pareto::Bool = false) =
+    _set_series_name!(c, i, pareto, ["chart:label-cell-address" => _odf_range(ref, c.sheet), "loext:label-string" => nothing])
+function _set_series_name!(c::AbstractChart, i::Integer, pareto::Bool, attrs)
+    _no_pareto(pareto)
+    o = _editable(c)
+    _set_tag_attrs!(o, _series_start(o, i), attrs)
+    return c
+end
+
+"""
     setSeriesBinning(c::ChartEx, i; binSize = nothing, binCount = nothing, intervalClosed = nothing,
                      underflow = nothing, overflow = nothing) -> ChartEx
 
-A histogram's series name (text), and its bins: a width (`binSize`) or a count (`binCount`), or
+A histogram's bins: a width (`binSize`) or a count (`binCount`), or
 `:auto` (LibreOffice chooses); `:inherit` is `:auto`. LibreOffice's bins have no closed side, underflow
 or overflow bin: those are errors. The other setters for a histogram's handle (`setSeriesSubtotals`,
 `setSeriesAggregation`, `setSeriesQuartileMethod`, `setSeriesParentLabelLayout`, `setSeriesLayoutFlag`)
 are for chart kinds LibreOffice doesn't have: errors.
 """
-function setSeriesName(c::ChartEx, i::Integer, name::AbstractString; pareto::Bool = false)
-    _no_pareto(pareto)
-    o = _editable(c)
-    m = _series_start(o, i)
-    _set_tag_attrs!(o, m, ["chart:label-cell-address" => nothing,
-                           "loext:label-string" => "\"" * replace(String(name), "\"" => "\"\"") * "\""])
-    return c
-end
 function setSeriesBinning(c::ChartEx, i::Integer; intervalClosed = nothing, underflow = nothing, overflow = nothing,
                           binSize = nothing, binCount = nothing)
     for (k, v) in (("intervalClosed", intervalClosed), ("underflow", underflow), ("overflow", overflow))
@@ -271,12 +310,12 @@ makeCombo(::ChartEx) = throw(ODSError("A histogram has one series and can't be a
 
 for (f, kind) in ((:setSeriesSubtotals, "waterfall"), (:setSeriesQuartileMethod, "box-and-whisker"),
                   (:setSeriesParentLabelLayout, "treemap"))
-    @eval $f(::ChartEx, ::Integer, ::Any) = throw(ODSError(string("LibreOffice has no ", $kind, " chart.")))
+    @eval $f(::AbstractChart, ::Integer, ::Any) = throw(ODSError(string("LibreOffice has no ", $kind, " chart.")))
 end
-setSeriesAggregation(::ChartEx, ::Integer, ::Bool) =
+setSeriesAggregation(::AbstractChart, ::Integer, ::Bool) =
     throw(ODSError("LibreOffice's histogram has no category aggregation: it bins its values."))
-setSeriesLayoutFlag(::ChartEx, ::Integer, flag::Symbol, value) =
-    throw(ODSError("LibreOffice's histogram has no layout flag `:$flag`."))
+setSeriesLayoutFlag(::AbstractChart, ::Integer, flag::Symbol, value) =
+    throw(ODSError("LibreOffice's charts have no layout flag `:$flag`."))
 
 
 """

@@ -130,14 +130,14 @@ getAxisTitleTextProps
 """
     getChartAxisIds(c::ChartEx)
 
-See [`getChartSeriesCount`](@ref), which documents it with the functions like it.
+See [`getSeriesLayout`](@ref), which documents it with the functions like it.
 """
 getChartAxisIds
 
 """
     getChartDataBlocks(c::ChartEx)
 
-See [`getChartSeriesCount`](@ref), which documents it with the functions like it.
+See [`getSeriesLayout`](@ref), which documents it with the functions like it.
 """
 getChartDataBlocks
 
@@ -256,7 +256,7 @@ getGroupSeriesLines
 """
     getLabelPosition(c::ChartEx, i)
 
-See [`getChartSeriesCount`](@ref), which documents it with the functions like it.
+See [`getSeriesLayout`](@ref), which documents it with the functions like it.
 """
 getLabelPosition
 
@@ -291,21 +291,21 @@ getSeriesAxes
 """
     getSeriesAxisIds(c::ChartEx, i)
 
-See [`getChartSeriesCount`](@ref), which documents it with the functions like it.
+See [`getSeriesLayout`](@ref), which documents it with the functions like it.
 """
 getSeriesAxisIds
 
 """
     getSeriesBinning(c::ChartEx, i)
 
-See [`getChartSeriesCount`](@ref), which documents it with the functions like it.
+See [`getSeriesLayout`](@ref), which documents it with the functions like it.
 """
 getSeriesBinning
 
 """
     getSeriesData(c::ChartEx, i)
 
-See [`getChartSeriesCount`](@ref), which documents it with the functions like it.
+See [`getSeriesLayout`](@ref), which documents it with the functions like it.
 """
 getSeriesData
 
@@ -326,7 +326,7 @@ getSeriesDataPoint
 """
     getSeriesHidden(c::ChartEx, i)
 
-See [`getChartSeriesCount`](@ref), which documents it with the functions like it.
+See [`getSeriesLayout`](@ref), which documents it with the functions like it.
 """
 getSeriesHidden
 
@@ -336,13 +336,6 @@ getSeriesHidden
 See [`getSeriesShapeProps`](@ref), which documents it with the functions like it.
 """
 getSeriesLabelTextProps
-
-"""
-    getSeriesLayout(c::ChartEx, i) -> Symbol
-
-See [`getChartSeriesCount`](@ref), which documents it with the functions like it.
-"""
-getSeriesLayout
 
 """
     getSeriesLayoutFlag(c::ChartEx, i, flag)
@@ -359,16 +352,9 @@ See [`getSeriesFill`](@ref), which documents it with the functions like it.
 getSeriesLine
 
 """
-    getSeriesName(c::ChartEx, i)
+    getSeriesNameRange(c, i) -> ChartRange
 
-See [`getChartSeriesCount`](@ref), which documents it with the functions like it.
-"""
-getSeriesName
-
-"""
-    getSeriesNameRange(c::ChartEx, i)
-
-See [`getChartSeriesCount`](@ref), which documents it with the functions like it.
+See [`getSeriesName`](@ref), which documents it with the functions like it.
 """
 getSeriesNameRange
 
@@ -646,13 +632,6 @@ See [`setMarker`](@ref), which documents it with the functions like it.
 setMarkerSymbol
 
 """
-    setSeriesBinning(c::ChartEx, i; binSize, binCount, intervalClosed, underflow, overflow) -> ChartEx
-
-See [`setSeriesName`](@ref), which documents it with the functions like it.
-"""
-setSeriesBinning
-
-"""
     setSeriesLineCap(c, i, value) -> Chart
 
 See [`setSeriesLine`](@ref), which documents it with the functions like it.
@@ -707,7 +686,7 @@ setSeriesLineWidth
     setSeriesLayoutFlag(c::ChartEx, i, flag, value) -> error
 
 Settings for chart kinds LibreOffice doesn't have (waterfall, box and whisker, treemap) and for an
-aggregated histogram: errors. See [`setSeriesName`](@ref).
+aggregated histogram: errors. See [`setSeriesBinning`](@ref).
 """
 setSeriesSubtotals
 @doc (@doc setSeriesSubtotals) setSeriesAggregation

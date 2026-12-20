@@ -27,7 +27,6 @@ setLegendTextProp
 ## Series and their lines
 
 ```@docs
-getSeriesName
 getSeriesNameRange
 getSeriesData
 getSeriesHidden
@@ -137,7 +136,6 @@ A histogram's bins, and the settings of chart kinds LibreOffice doesn't have, wh
 doesn't have either: their setters are errors, and their getters give `nothing`.
 
 ```@docs
-setSeriesBinning
 getSeriesBinning
 getChartDataBlocks
 getSeriesLayout

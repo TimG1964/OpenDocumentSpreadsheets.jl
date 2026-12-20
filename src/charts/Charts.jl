@@ -36,6 +36,7 @@ include("chartex.jl")
 include("sparklines.jl")
 include("show.jl")
 include("docrefs.jl")
+include("wrongtype.jl")            # last: it looks at every function's methods
 
 export
     # creating

@@ -211,12 +211,18 @@ function _handle(f::_ChartFrame, doc::Union{Nothing,_ChartDoc} = nothing)
     return T(xf, f.name * "/content.xml", f.name, nothing, f.ws.name, f.from, f.to)
 end
 
-# A handle's frame, found again (a handle never goes stale: its object's name is its key).
-function _frame(c::AbstractChart)
-    for f in _chart_frames(c.package; positions = false)
+# A handle's frame, found again (a handle never goes stale: its object's name is its key), or `nothing`
+# when its chart has been deleted.
+function _find_frame(c::AbstractChart; positions::Bool = false)
+    for f in _chart_frames(c.package; positions)
         f.name == c.name && return f
     end
-    throw(ODSError("The chart `$(c.name)` is no longer in the workbook."))
+    return nothing
+end
+function _frame(c::AbstractChart)
+    f = _find_frame(c)
+    f === nothing && throw(ODSError("The chart `$(c.name)` is no longer in the workbook."))
+    return f
 end
 _doc(c::AbstractChart) = _cached_doc(_frame(c))
 

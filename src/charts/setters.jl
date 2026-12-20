@@ -942,7 +942,7 @@ function _axis_value(v, what)
 end
 
 """
-    setAxisScaling(c, ax; orientation, min, max) / setAxisMin / setAxisMax / setAxisOrientation -> Chart
+    setAxisScaling(c, ax; orientation, min, max, logBase) / setAxisMin / setAxisMax / setAxisOrientation -> Chart
     setAxisLogBase(c, ax, 10 | :inherit) -> Chart
     setAxisCrosses(c, ax, rule) / setAxisCrossesAt(c, ax, value) -> Chart
     setAxisMajorUnit / setAxisMinorUnit(c, ax, value) -> Chart
@@ -952,8 +952,13 @@ end
 
 An axis' scale and look, in LibreOffice's form. LibreOffice stores a minor unit as the number of
 minor intervals in a major one: it needs a major unit it divides.
+
+`logBase = 10` (or `setAxisLogBase`) makes a value axis logarithmic, and `:inherit` linear again.
+LibreOffice's logarithmic axes are base 10. Such an axis can't have a minimum or maximum of 0 or less:
+to change one that does, set both at once, as in `setAxisScaling(c, :y; logBase = 10, min = 1)`.
 """
-function setAxisScaling(c::AbstractChart, ax; orientation = nothing, min = nothing, max = nothing)
+function setAxisScaling(c::AbstractChart, ax; orientation = nothing, min = nothing, max = nothing, logBase = nothing)
+    _require_writable(c.package, "change a chart")      # first, as the other setters (it reads before it sets)
     attrs = Pair{String,Union{Nothing,String}}[]
     min === nothing || push!(attrs, "chart:minimum" => _axis_value(min, "`min`"))
     max === nothing || push!(attrs, "chart:maximum" => _axis_value(max, "`max`"))
@@ -965,17 +970,25 @@ function setAxisScaling(c::AbstractChart, ax; orientation = nothing, min = nothi
     lo = min isa Real ? min : min === :inherit ? nothing : getAxisMin(c, ax)
     hi = max isa Real ? max : max === :inherit ? nothing : getAxisMax(c, ax)
     lo !== nothing && hi !== nothing && lo >= hi && throw(ODSError("An axis' minimum must be less than its maximum."))
+    # a logarithmic axis (`chart:logarithmic`): LibreOffice's are base 10, and ODF stores no other base
+    if logBase !== nothing
+        logBase === :inherit || logBase isa Real && logBase == 10 ||
+            throw(ODSError("LibreOffice's logarithmic axes are base 10, and ODF stores no other base: give 10 or :inherit."))
+        logBase === :inherit || getChartAxis(c, ax).kind === :valAx ||
+            throw(ODSError("Only a value axis can be logarithmic, not a category or date axis."))
+        push!(attrs, "chart:logarithmic" => logBase === :inherit ? nothing : "true")
+    end
+    islog = logBase === nothing ? getAxisLogBase(c, ax) !== nothing : logBase !== :inherit
+    if islog && !(min === nothing && max === nothing && logBase === nothing)
+        for x in (lo, hi)
+            x === nothing || x > 0 ||
+                throw(ODSError("A logarithmic axis can't have a bound of 0 or less; got $x. Set `min` and `max` with " *
+                               "`setAxisScaling`, or give `:inherit` for automatic ones."))
+        end
+    end
     return _axis_set!(c, ax, attrs)
 end
-# A logarithmic axis (`chart:logarithmic`): LibreOffice's are base 10, and ODF stores no other base, so
-# another is refused. `:inherit` makes the axis linear again.
-function setAxisLogBase(c::AbstractChart, ax, base)
-    base === :inherit && return _axis_set!(c, ax, ["chart:logarithmic" => nothing])
-    base isa Real && base == 10 ||
-        throw(ODSError("LibreOffice's logarithmic axes are base 10, and ODF stores no other base: give 10 or :inherit."))
-    _check_value_axis(c, ax)
-    return _axis_set!(c, ax, ["chart:logarithmic" => "true"])
-end
+setAxisLogBase(c::AbstractChart, ax, base) = setAxisScaling(c, ax; logBase = base)
 setAxisMin(c::AbstractChart, ax, v) = setAxisScaling(c, ax; min = v)
 setAxisMax(c::AbstractChart, ax, v) = setAxisScaling(c, ax; max = v)
 setAxisOrientation(c::AbstractChart, ax, v::Symbol) = setAxisScaling(c, ax; orientation = v)
