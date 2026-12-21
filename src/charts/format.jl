@@ -40,7 +40,16 @@ end
 # and back: the getters' table is the setters' turned round, not kept apart.
 const _CAPS_ODF = Dict(:rnd => "round", :sq => "square", :flat => "butt")
 const _CAP_ALIASES = Dict(:round => :rnd, :square => :sq)
-const _CAPS = Dict(v => string(k) for (k, v) in _CAPS_ODF)
+const _CAPS = Dict(v => k for (k, v) in _CAPS_ODF)
+
+# A dash as the setters name it: one made here (`odsfDashSysDot` is `:sysDot`), else its name in the file.
+function _dash_word(name::AbstractString)
+    if startswith(name, "odsfDash")
+        d = Symbol(lowercasefirst(name[ncodeunits("odsfDash")+1:end]))
+        haskey(_DASHES, d) && return d
+    end
+    return Symbol(name)
+end
 function _line(d::Dict{String,String})
     s = get(d, "draw:stroke", nothing)
     c = _color(d, "svg:stroke-color", "@loext:stroke-complex-color")
@@ -48,7 +57,8 @@ function _line(d::Dict{String,String})
     cap = get(d, "svg:stroke-linecap", nothing); join = get(d, "draw:stroke-linejoin", nothing)
     (s === nothing && c === nothing && w === nothing && cap === nothing && join === nothing) && return nothing
     s == "none" && return DrawingLine(; fill = DrawingFill(:none))
-    dash = s == "dash" ? something(get(d, "draw:stroke-dash", nothing), "dash") : s === nothing ? nothing : "solid"
+    dash = s == "dash" ? (n = get(d, "draw:stroke-dash", nothing); n === nothing ? :dash : _dash_word(n)) :
+           s === nothing ? nothing : :solid
     return DrawingLine(; fill = c === nothing ? nothing : DrawingFill(:solid; fgcolor = c), width = w, dash,
                        cap = cap === nothing ? nothing : get(_CAPS, cap, cap), join = join == "none" ? nothing : join)
 end
@@ -181,8 +191,17 @@ getAutoTitleDeleted(::AbstractChart) = nothing
     getChartLegend(c) -> Union{Nothing,XML.Node}
 
 The `chart:legend` element, or `nothing` when the chart has no legend.
+
+!!! warning "Deprecated"
+    This gives the file's own XML, and will be removed. Read a legend with
+    [`getLegendPos`](@ref), [`getLegendOverlay`](@ref), [`getLegendShapeProps`](@ref) and
+    [`getLegendTextProps`](@ref).
 """
-getChartLegend(c::AbstractChart) = _legend_node(_doc(c))
+function getChartLegend(c::AbstractChart)
+    Base.depwarn("`getChartLegend` is deprecated: use `getLegendPos`, `getLegendOverlay`, " *
+                 "`getLegendShapeProps` or `getLegendTextProps`.", :getChartLegend)
+    return _legend_node(_doc(c))
+end
 
 const _LEGEND_POS = Dict("bottom" => :b, "top" => :t, "start" => :l, "end" => :r, "top-end" => :tr,
                          "top-start" => :tl, "bottom-start" => :bl, "bottom-end" => :br)
@@ -546,8 +565,8 @@ end
 const _TREND_ODF = Dict(:linear => "linear", :log => "logarithmic", :exp => "exponential", :power => "power",
                         :poly => "polynomial", :movingAvg => "moving-average")
 const _REG = Dict(v => k for (k, v) in _TREND_ODF)
-# (`_UNDER`, `_LEGEND_POS` and `_ERRCAT` are not the setters' tables turned round: the getters read the
-# underline's style only, corners the setter writes as custom positions, and XLSX.jl's error bar names.)
+# (`_UNDER` and `_LEGEND_POS` are not the setters' tables turned round: the getters read the underline's
+# style only, and corners the setter writes as custom positions.)
 
 """
     getSeriesTrendlines(c, i) -> Vector{ChartTrendline}
@@ -580,8 +599,11 @@ getTrendlineLabelText(c::AbstractChart, t::ChartTrendline) = (doc = _doc(c); _ma
 getTrendlineLabelTextProps(c::AbstractChart, t::ChartTrendline) = (doc = _doc(c); _txpr(doc, _equation(t)))
 getTrendlineLabelShapeProps(c::AbstractChart, t::ChartTrendline) = (doc = _doc(c); _maybe(n -> _shape(_style(doc, n)), _equation(t)))
 
-const _ERRCAT = Dict("constant" => "fixedVal", "percentage" => "percentage", "standard-deviation" => "stdDev",
-                     "standard-error" => "stdErr", "cell-range" => "cust", "variance" => "stdDev")
+# Error bar types as `setSeriesErrorBars` takes them and as ODF writes them, and back, with the variance
+# read as a standard deviation.
+const _ERR_ODF = Dict(:fixed => "constant", :percent => "percentage", :stdDev => "standard-deviation", :stdErr => "standard-error",
+                      :range => "cell-range")
+const _ERRCAT = merge(Dict(v => k for (k, v) in _ERR_ODF), Dict("variance" => :stdDev))
 
 """
     getSeriesErrorBars(c, i) -> Vector{ChartErrorBars}
@@ -601,8 +623,8 @@ function getSeriesErrorBars(c::AbstractChart, i::Integer)
         val = cat == "percentage" ? _num(get(d, "chart:error-percentage", nothing)) :
               cat == "constant" ? _num(get(d, "chart:error-upper-limit", nothing)) :
               cat == "standard-deviation" ? _num(get(d, "loext:std-weight", nothing)) : nothing
-        push!(out, ChartErrorBars(i - 1, k, _get(e, "chart:dimension"), up && lo ? "both" : up ? "plus" : "minus",
-                                  get(_ERRCAT, cat, cat), val, nothing, e))
+        push!(out, ChartErrorBars(i - 1, k, _maybe(Symbol, _get(e, "chart:dimension")), up && lo ? :both : up ? :plus : :minus,
+                                  get(_ERRCAT, cat, Symbol(cat)), val, nothing, e))
     end
     return out
 end

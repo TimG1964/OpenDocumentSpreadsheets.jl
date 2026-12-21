@@ -172,6 +172,7 @@ _group("charts", "charts") do
     @testfile "handles, names, wrong types" "charts/test_handles.jl"
     @testfile "changing charts already made" "charts/test_edit.jl"
     @testfile "sparklines" "charts/test_sparklines.jl"
+    @testfile "words and deprecated names" "charts/test_words.jl"
 end
 _group("styles", "styles") do
     @testfile "style sheet" "styles/test_stylesheet.jl"

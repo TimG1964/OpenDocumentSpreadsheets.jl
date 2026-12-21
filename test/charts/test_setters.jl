@@ -67,7 +67,7 @@ const _SETTER_PROBES = [
     # a line series has one colour: its fill follows its line (LibreOffice's series colour)
     l1 = OC.getSeriesLine(c, 1).value
     @test l1.fill.fgcolor.rgb == "024F7A" && OC.getSeriesFill(c, 1).value.fgcolor.rgb == "024F7A"
-    @test l1.width ≈ 2.49 && l1.dash == "odsfDashSysDash" && l1.cap == "rnd"
+    @test l1.width ≈ 2.49 && l1.dash === :sysDash && l1.cap === :rnd
     @test OC.getSeriesFill(c, 2).value.fgcolor.rgb == OC.getSeriesLine(c, 2).value.fill.fgcolor.rgb == "FB7E34"
     @test (OC.getSeriesMarker(c, 2).symbol, OC.getSeriesMarker(c, 2).size) == (:diamond, 9)
     @test OC.getDataPointMarker(c, only(filter(p -> p.idx == 2, OC.getSeriesDataPoints(c, 2)))).symbol === :x
@@ -81,7 +81,7 @@ const _SETTER_PROBES = [
     @test OC.getAxisNumberFormatCode(c, :y) == "0.0" && OC.getAxisNumberFormatLinked(c, :y) === false
     @test OC.getAxisCrosses(c, :x) === :min && OC.getAxisOrientation(c, :x) === :maxMin
     t = only(OC.getSeriesTrendlines(c, 1)); @test (t.kind, t.name, t.order, t.disp_eq) == (:poly, "Fit", 2, true)
-    e = only(OC.getSeriesErrorBars(c, 2)); @test (e.value_type, e.value) == ("percentage", 10.0)
+    e = only(OC.getSeriesErrorBars(c, 2)); @test (e.direction, e.bar_type, e.value_type, e.value) == (:y, :both, :percent, 10.0)
     # the x axis: its title before its categories (ODF's order, which LibreOffice needs)
     text = OC._object_text(OC._frame(c))
     @test occursin(r"<chart:axis [^>]*primary-x[^>]*><chart:title\b.*?</chart:title><chart:categories"s, text)
@@ -100,7 +100,7 @@ const _SETTER_PROBES = [
         @test occursin(r"<office:styles><draw:stroke-dash draw:name=\"odsfDashSysDash\""s, read(f, String))
         for path in (p, f)
             b = only(getCharts(readods(path)))
-            @test OC.getSeriesLine(b, 1).value.dash == "odsfDashSysDash"
+            @test OC.getSeriesLine(b, 1).value.dash === :sysDash
             @test OC.getAxisMajorUnit(b, :y) == 10
         end
     end
@@ -213,7 +213,7 @@ end
         OpenDocumentSpreadsheets.writeods(p, xf)
         b = first(getCharts(readods(p)))
         @test OC.getChartTitle(b) == "Edited"
-        @test OC.getSeriesLine(b, 1).value.dash == "odsfDashDash"
+        @test OC.getSeriesLine(b, 1).value.dash === :dash
         frames, orphans = chart_frames(p)
         @test isempty(orphans) && all(x -> x.parts && x.manifest, frames)
     end
@@ -275,7 +275,7 @@ end
         writeods(p, xf)
         back = getCharts(readods(p))
         @test length(back) == n - 1
-        @test OC.getChartTitle(back[1]) == "Edited flat" && OC.getSeriesLine(back[1], 1).value.dash == "odsfDashDash"
+        @test OC.getChartTitle(back[1]) == "Edited flat" && OC.getSeriesLine(back[1], 1).value.dash === :dash
         @test n == 2
         t = read(p, String)
         # the flat document itself, and its one chart left
@@ -285,7 +285,7 @@ end
             lo_convert(p, "ods"; outdir = out, profile = lo_profile_url(joinpath(dir, "profile")))
             lo = getCharts(readods(joinpath(out, "f.ods")))
             @test length(lo) == n - 1
-            @test OC.getChartTitle(lo[1]) == "Edited flat" && OC.getSeriesLine(lo[1], 1).value.dash == "odsfDashDash"
+            @test OC.getChartTitle(lo[1]) == "Edited flat" && OC.getSeriesLine(lo[1], 1).value.dash === :dash
         end
     end
 end
@@ -298,7 +298,7 @@ end
     # x and y error bars together: setting one direction kept the other (it deleted both)
     OC.setSeriesErrorBars(sc, 1; type = :percent, value = 10, direction = :y)
     OC.setSeriesErrorBars(sc, 1; type = :fixed, value = 2, direction = :x)
-    @test sort([e.direction for e in OC.getSeriesErrorBars(sc, 1)]) == ["x", "y"]
+    @test sort([e.direction for e in OC.getSeriesErrorBars(sc, 1)]) == [:x, :y]
     OC.setSeriesErrorBars(sc, 1; type = :fixed, value = 3, direction = :x)          # replaces the x ones only
     @test length(OC.getSeriesErrorBars(sc, 1)) == 2
     OC.deleteSeriesErrorBars(sc, 1)
@@ -415,7 +415,7 @@ end
         @test OC.getAxisCrossesAt(b, :x) == 5
         @test OC.getAxisNumberFormatLinked(b, :y) === false
         v = OC.getSeriesLine(l, 1).value
-        @test (v.fill.fgcolor.rgb, v.width, v.cap) == ("FF0000", 3.0, "sq")
+        @test (v.fill.fgcolor.rgb, v.width, v.cap) == ("FF0000", 3.0, :sq)
     end
     check(b, l)
     dir = mktempdir(); p = writeods(joinpath(dir, "more.ods"), xf)
@@ -514,7 +514,7 @@ end
     col = mk(:column); OC.setSeriesFill(col, 1, "AA3300"); OC.addSeriesTrendline(col, 1)
     sc = mk(:scatter); OC.setSeriesLine(sc, 1; color = "00AA00"); OC.addSeriesTrendline(sc, 1)
     ln = mk(:line; n = 2); OC.addSeriesTrendline(ln, 2)
-    @test look(col) == ("AA3300", "odsfDashSysDot", 1.5) && look(sc) == ("00AA00", "odsfDashSysDot", 1.5)
+    @test look(col) == ("AA3300", :sysDot, 1.5) && look(sc) == ("00AA00", :sysDot, 1.5)
     @test look(ln, 2)[1] == uppercase(lstrip(OC._PALETTE[2], '#'))
     # explosion: 0 to 400 or :inherit; a series' clears its points' own
     p = mk(:pie)

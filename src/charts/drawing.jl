@@ -26,12 +26,18 @@ What a colour can be given as: a [`DrawingColor`](@ref), or a string (`"FF0000"`
 """
 const ColorSpec = Union{DrawingColor,String}
 
+# A value from a fixed list of words, such as a dash or an underline, is held as a Symbol.
+# The keyword constructors below take a String as well.
+_word(::Nothing) = nothing
+_word(v::Union{Symbol,AbstractString}) = Symbol(v)
+
 """
     DrawingFill
 
 A fill: `kind` is `:none`, `:solid`, `:gradient`, `:pattern` (a hatch) or `:blip` (a bitmap);
 `fgcolor` a solid fill's colour (a hatch's line colour); `bgcolor` a hatch's background; `preset` a
-hatch's, gradient's or bitmap's name.
+hatch's, gradient's or bitmap's name, a `String`: in a LibreOffice file it is a name anyone can
+give, such as `"Black 45 Degrees"`, not one of a fixed list.
 """
 struct DrawingFill
     kind::Symbol
@@ -45,36 +51,39 @@ DrawingFill(kind::Symbol; fgcolor = nothing, bgcolor = nothing, preset = nothing
 """
     DrawingLine
 
-A line: `fill` its colour (`kind === :none` for no line), `width` in points, `dash` (`"solid"` or the
-name of LibreOffice's dash), `cap` (`"rnd"`, `"sq"`, `"flat"`), `join` (`"round"`, `"bevel"`,
-`"miter"`). ODF has no compound lines or miter limits: `compound` and `miter_limit` are
-`nothing`.
+A line: `fill` its colour (`kind === :none` for no line), `width` in points, `dash`, `cap` (`:rnd`,
+`:sq`, `:flat`) and `join` (`:round`, `:bevel`, `:miter`). ODF has no compound lines or miter
+limits: `compound` and `miter_limit` are `nothing`.
+
+`dash` is `:solid`, a dash [`setSeriesLine`](@ref) takes (`:sysDot`, `:dash`…) for one made here, or
+for any other its name in the file, as a `Symbol`.
 """
 struct DrawingLine
     fill::Union{Nothing,DrawingFill}
     width::Union{Nothing,Float64}
-    dash::Union{Nothing,String}
-    cap::Union{Nothing,String}
-    compound::Union{Nothing,String}
-    join::Union{Nothing,String}
+    dash::Union{Nothing,Symbol}
+    cap::Union{Nothing,Symbol}
+    compound::Union{Nothing,Symbol}
+    join::Union{Nothing,Symbol}
     miter_limit::Union{Nothing,Float64}
     raw::Union{Nothing,XML.Node}
 end
 DrawingLine(; fill = nothing, width = nothing, dash = nothing, cap = nothing, compound = nothing, join = nothing,
-              miter_limit = nothing) = DrawingLine(fill, width, dash, cap, compound, join, miter_limit, nothing)
+              miter_limit = nothing) =
+    DrawingLine(fill, width, _word(dash), _word(cap), _word(compound), _word(join), miter_limit, nothing)
 
 """
     DrawingShapeProps
 
 The fill and line of a part of a chart (a series, a point, the wall, the chart, an axis line, the legend,
 gridlines). `nothing` means the style says nothing (LibreOffice's default applies); a `DrawingFill` of
-kind `:none` means none.
+kind `:none` means none. ODF has no black-and-white mode: `bwmode` is `nothing`.
 """
 struct DrawingShapeProps
     fill::Union{Nothing,DrawingFill}
     line::Union{Nothing,DrawingLine}
     effects::Union{Nothing,XML.Node}
-    bwmode::Union{Nothing,String}
+    bwmode::Union{Nothing,Symbol}
     raw::Union{Nothing,XML.Node}
 end
 
@@ -82,8 +91,8 @@ end
     DrawingRunProps
 
 Character properties, from `style:text-properties`: `lang` (`"de-DE"`), `size` (points), `bold`,
-`italic`, `under` and `strike` (DrawingML's names: `"sng"`, `"dbl"`, `"wavy"`…, `"sngStrike"`…), `caps`
-(`"small"`, `"all"`), `baseline` (a fraction of the size), `spacing` (points), `fill` (the colour),
+`italic`, `under` and `strike` (DrawingML's names: `:sng`, `:dbl`, `:wavy`…, `:sngStrike`…), `caps`
+(`:small`, `:all`), `baseline` (a fraction of the size), `spacing` (points), `fill` (the colour),
 `line` (a text outline; LibreOffice's has no colour), and the fonts `latin`, `ea` and `cs`. ODF has no
 kerning size: `kern` is `nothing`.
 """
@@ -92,9 +101,9 @@ struct DrawingRunProps
     size::Union{Nothing,Float64}
     bold::Union{Nothing,Bool}
     italic::Union{Nothing,Bool}
-    under::Union{Nothing,String}
-    strike::Union{Nothing,String}
-    caps::Union{Nothing,String}
+    under::Union{Nothing,Symbol}
+    strike::Union{Nothing,Symbol}
+    caps::Union{Nothing,Symbol}
     baseline::Union{Nothing,Float64}
     kern::Union{Nothing,Float64}
     spacing::Union{Nothing,Float64}
@@ -108,15 +117,17 @@ end
 DrawingRunProps(; lang = nothing, size = nothing, bold = nothing, italic = nothing, under = nothing, strike = nothing,
                   caps = nothing, baseline = nothing, kern = nothing, spacing = nothing, fill = nothing, line = nothing,
                   latin = nothing, ea = nothing, cs = nothing) =
-    DrawingRunProps(lang, size, bold, italic, under, strike, caps, baseline, kern, spacing, fill, line, latin, ea, cs, nothing)
+    DrawingRunProps(lang, size, bold, italic, _word(under), _word(strike), _word(caps), baseline, kern, spacing, fill, line,
+                    latin, ea, cs, nothing)
 
 """
     DrawingParaProps
 
 Paragraph properties. In a chart, `defprops` (the text's character properties) is the one ODF fills.
+`align` is `:l`, `:ctr`, `:r`, `:just`, `:justLow`, `:dist` or `:thaiDist`.
 """
 struct DrawingParaProps
-    align::Union{Nothing,String}
+    align::Union{Nothing,Symbol}
     level::Union{Nothing,Int}
     marginleft::Union{Nothing,Float64}
     marginright::Union{Nothing,Float64}
@@ -130,7 +141,7 @@ struct DrawingParaProps
 end
 DrawingParaProps(; align = nothing, level = nothing, marginleft = nothing, marginright = nothing, indent = nothing,
                    rtl = nothing, linespacing = nothing, spacebefore = nothing, spaceafter = nothing, defprops = nothing) =
-    DrawingParaProps(align, level, marginleft, marginright, indent, rtl, linespacing, spacebefore, spaceafter, defprops, nothing)
+    DrawingParaProps(_word(align), level, marginleft, marginright, indent, rtl, linespacing, spacebefore, spaceafter, defprops, nothing)
 
 """
     DrawingRun
@@ -163,18 +174,20 @@ DrawingParagraph(runs::Union{DrawingRun,AbstractString}...; props = nothing, end
 """
     DrawingBodyProps
 
-A text's body: `rotation` (degrees, `style:rotation-angle`) is the one ODF fills.
+A text's body: `rotation` (degrees, `style:rotation-angle`) is the one ODF fills. `vertical`, `wrap`,
+`anchor`, `vertoverflow` and `horzoverflow` are Symbols, DrawingML's words (`:horz`, `:square`,
+`:ctr`…).
 """
 struct DrawingBodyProps
     rotation::Union{Nothing,Float64}
-    vertical::Union{Nothing,String}
-    wrap::Union{Nothing,String}
-    anchor::Union{Nothing,String}
+    vertical::Union{Nothing,Symbol}
+    wrap::Union{Nothing,Symbol}
+    anchor::Union{Nothing,Symbol}
     anchorctr::Union{Nothing,Bool}
     upright::Union{Nothing,Bool}
     spcfirstlastpara::Union{Nothing,Bool}
-    vertoverflow::Union{Nothing,String}
-    horzoverflow::Union{Nothing,String}
+    vertoverflow::Union{Nothing,Symbol}
+    horzoverflow::Union{Nothing,Symbol}
     insetleft::Union{Nothing,Float64}
     insettop::Union{Nothing,Float64}
     insetright::Union{Nothing,Float64}
@@ -184,7 +197,13 @@ struct DrawingBodyProps
     linespacereduction::Union{Nothing,Float64}
     raw::Union{Nothing,XML.Node}
 end
-DrawingBodyProps(; rotation = nothing) = DrawingBodyProps(rotation, ntuple(_ -> nothing, 16)...)
+DrawingBodyProps(; rotation = nothing, vertical = nothing, wrap = nothing, anchor = nothing, anchorctr = nothing,
+                   upright = nothing, spcfirstlastpara = nothing, vertoverflow = nothing, horzoverflow = nothing,
+                   insetleft = nothing, insettop = nothing, insetright = nothing, insetbottom = nothing,
+                   autofit = nothing, fontscale = nothing, linespacereduction = nothing) =
+    DrawingBodyProps(rotation, _word(vertical), _word(wrap), _word(anchor), anchorctr, upright, spcfirstlastpara,
+                     _word(vertoverflow), _word(horzoverflow), insetleft, insettop, insetright, insetbottom,
+                     autofit, fontscale, linespacereduction, nothing)
 
 """
     DrawingText
@@ -313,16 +332,24 @@ end
 """
     ChartErrorBars
 
-A series' error bars (`chart:error-indicator`): `direction` (`"x"`, `"y"`), `bar_type` (`"both"`,
-`"plus"`, `"minus"`), `value_type` (`"fixedVal"`, `"percentage"`, `"stdDev"`, `"stdErr"`, `"cust"` for
-cell ranges), `value`, `no_end_cap`.
+A series' error bars (`chart:error-indicator`):
+
+- `direction`: `:x` or `:y`.
+- `bar_type`: `:both`, `:plus` or `:minus`.
+- `value_type`: the `type` [`setSeriesErrorBars`](@ref) takes: `:fixed`, `:percent`, `:stdDev`,
+  `:stdErr` or `:range`. LibreOffice's error bars from the variance read as `:stdDev`, and its
+  error margin as `Symbol("error-margin")`.
+- `value`: the length, as `setSeriesErrorBars` takes it.
+- `no_end_cap`: `nothing`, as LibreOffice's error bars have no setting for their end caps.
+
+`direction` is `nothing` where the file doesn't say.
 """
 struct ChartErrorBars
     series_idx::Int
     ordinal::Int
-    direction::Union{Nothing,String}
-    bar_type::Union{Nothing,String}
-    value_type::Union{Nothing,String}
+    direction::Union{Nothing,Symbol}
+    bar_type::Union{Nothing,Symbol}
+    value_type::Union{Nothing,Symbol}
     value::Union{Nothing,Float64}
     no_end_cap::Union{Nothing,Bool}
     raw::Union{Nothing,XML.Node}

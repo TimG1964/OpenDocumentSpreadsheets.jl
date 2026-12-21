@@ -138,7 +138,6 @@ LibreOffice has no value for are `nothing`.
 getChartTitleText
 getChartTitleShapeProps
 getChartTitleRef
-getChartLegend
 getLegendPos
 getLegendOverlay
 getLegendShapeProps
@@ -222,6 +221,32 @@ DrawingBodyProps
 DrawingText
 Effective
 FormatSite
+```
+
+## What stays the same between versions
+
+Between versions Julia's package manager treats as compatible, OpenDocumentSpreadsheets.jl keeps the
+names and arguments of the chart functions on these pages, the names of the types above, the fields
+their docstrings describe, and the keyword constructors shown there.
+
+These may change in any version, compatible or not, so don't rely on them:
+
+- the `raw` field of a type, and the `container` and `props` of a [`FormatSite`](@ref), which hold
+  the file's own XML or styles;
+- building a type from a plain list of all its fields, since a new version may add fields;
+- anything in `OpenDocumentSpreadsheets.Charts` that isn't in this manual.
+
+Settings that are one of a fixed list of words, such as a line's `dash` or a font's `under`, are
+`Symbol`s, as the setters take them. Names anyone can give, such as a font's or a hatch's, are
+`String`s.
+
+## Deprecated
+
+These still work, with a warning when Julia is started with `--depwarn=yes`, and will be removed.
+
+```@docs
+getChartLegend
+getLabelPosition
 ```
 
 ## Sparklines

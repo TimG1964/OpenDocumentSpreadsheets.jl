@@ -211,7 +211,7 @@ end
     getSeriesLayout(c::ChartEx, i) -> Symbol
     getChartDataBlocks(c::ChartEx) / getSeriesData(c::ChartEx, i)
     getSeriesHidden(c::ChartEx, i) / getSeriesAxisIds(c::ChartEx, i) / getChartAxisIds(c::ChartEx)
-    getLabelPosition(c::ChartEx, i) / getSeriesBinning(c::ChartEx, i)
+    getSeriesBinning(c::ChartEx, i)
 
 A histogram's series: its layout is `:clusteredColumn`, its data one dimension of values (data blocks numbered from 0, one per series), its axes
 `[0, 1]`; it is never hidden. Its binning is LibreOffice's: a width or a count, or `:auto` for both
@@ -226,9 +226,19 @@ getSeriesData(c::ChartEx, i::Integer; pareto::Bool = false) = (_no_pareto(pareto
 getSeriesHidden(c::ChartEx, i::Integer; pareto::Bool = false) = (_no_pareto(pareto); _cx_series(c, i); nothing)
 getSeriesAxisIds(c::ChartEx, i::Integer; pareto::Bool = false) = (_no_pareto(pareto); _cx_series(c, i); [0, 1])
 getChartAxisIds(c::ChartEx) = [0, 1]
-getLabelPosition(c::ChartEx, i::Integer; pareto::Bool = false) =
-    (_no_pareto(pareto); (doc, s) = _cx_series(c, i); p = get(_style(doc, s), "chart:label-position", nothing);
-     p === nothing ? nothing : get(_LABEL_POS, p, nothing))
+
+"""
+    getLabelPosition(c::ChartEx, i; pareto = false) -> Union{Nothing,Symbol}
+
+Where the data labels of series `i` are drawn.
+
+!!! warning "Deprecated"
+    Use [`getDataLabelPosition`](@ref), which does the same on every chart.
+"""
+function getLabelPosition(c::ChartEx, i::Integer; pareto::Bool = false)
+    Base.depwarn("`getLabelPosition(c, i)` is deprecated; use `getDataLabelPosition(c, i)`.", :getLabelPosition)
+    return getDataLabelPosition(c, i; pareto)
+end
 function getSeriesBinning(c::ChartEx, i::Integer)
     doc, _ = _cx_series(c, i)
     st = _style(doc, _plot_area(doc))

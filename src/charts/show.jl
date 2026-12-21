@@ -89,7 +89,7 @@ function Base.show(io::IO, ln::DrawingLine)
                      _show_color(ln.fill.fgcolor))
     end
     ln.width === nothing || push!(parts, string(ln.width) * "pt")
-    ln.dash === nothing || push!(parts, ln.dash)
+    ln.dash === nothing || push!(parts, string(ln.dash))
     print(io, "DrawingLine(", isempty(parts) ? "inherited" : join(parts, ", "), ")")
 end
 function Base.show(io::IO, ::MIME"text/plain", ln::DrawingLine)
@@ -169,7 +169,7 @@ function Base.show(io::IO, t::ChartTrendline)
     print(io, ", series idx ", t.series_idx, ")")
 end
 Base.show(io::IO, b::ChartErrorBars) =
-    print(io, "ChartErrorBars(", something(b.direction, "y"), ", ", something(b.bar_type, "both"), ", ",
+    print(io, "ChartErrorBars(", something(b.direction, :y), ", ", something(b.bar_type, :both), ", ",
           something(b.value_type, "?"), b.value === nothing ? "" : " $(b.value)", ", series idx ", b.series_idx, ")")
 Base.show(io::IO, p::ChartDataPoint) = print(io, "ChartDataPoint(series idx ", p.series_idx, ", idx ", p.idx, ")")
 Base.show(io::IO, l::ChartDataLabel) =

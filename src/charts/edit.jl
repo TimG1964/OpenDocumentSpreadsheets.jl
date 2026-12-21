@@ -341,7 +341,7 @@ end
 
 """
     setDataLabelPosition(c, i, position; point = nothing) -> c
-    getDataLabelPosition(c, i; point = nothing) -> Union{Nothing,Symbol}
+    getDataLabelPosition(c, i; point = nothing, pareto = false) -> Union{Nothing,Symbol}
 
 Where the data labels of series `i` are drawn, or only that of point `point` (from 1). LibreOffice
 allows only some positions for each kind of chart, and any other is an error:
@@ -368,7 +368,7 @@ Without `point`, every label of the series moves, those placed one by one includ
 single labels afterwards. This doesn't make labels appear: [`setLabelFlag`](@ref) does.
 
 `getDataLabelPosition` gives the position set (`nothing` when none is), a point's own or else its
-series'.
+series'. `pareto = true` is an error, as LibreOffice has no Pareto charts.
 
 ```julia
 using OpenDocumentSpreadsheets.Charts
@@ -412,7 +412,8 @@ function setDataLabelPosition(c::AbstractChart, i::Integer, position::Symbol; po
     end
     return c
 end
-function getDataLabelPosition(c::AbstractChart, i::Integer; point::Union{Nothing,Integer} = nothing)
+function getDataLabelPosition(c::AbstractChart, i::Integer; point::Union{Nothing,Integer} = nothing, pareto::Bool = false)
+    _no_pareto(pareto)
     doc = _doc(c)
     s = _series_node(doc, i)
     point === nothing || point >= 1 || throw(ODSError("Points are numbered from 1."))

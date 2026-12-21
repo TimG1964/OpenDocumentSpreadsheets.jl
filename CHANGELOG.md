@@ -38,6 +38,27 @@
 
 ### Changed
 
+- **Breaking: chart settings that are one of a fixed list of words read back as a `Symbol`**, as they
+  are set, and as XLSX.jl's do. Before, they were a `String`. **Code such as `line.dash == "solid"`
+  now gives `false`, with no error.** The fields are `DrawingLine`'s `dash`, `cap`, `compound` and
+  `join`; `DrawingRunProps`' `under`, `strike` and `caps` (so `getLabelTextProp` too);
+  `DrawingParaProps`' `align`; `DrawingBodyProps`' `vertical`, `wrap`, `anchor`, `vertoverflow` and
+  `horzoverflow`; and `DrawingShapeProps`' `bwmode`. The keyword constructors take either.
+  A `DrawingFill`'s `preset` stays a `String`, unlike XLSX.jl's: in a LibreOffice file it is a name
+  anyone can give, such as `"Black 45 Degrees"`.
+- **Breaking: a dash made here reads back as the name `setSeriesLine` took**: `dash = :sysDot` reads
+  back as `:sysDot`. Before, it was the name in the file, `"odsfDashSysDot"`. Another file's dash
+  reads as its name in the file, as a `Symbol`.
+- **Breaking: error bars read back with the words that set them.** A `ChartErrorBars`' `value_type`
+  is `:fixed`, `:percent`, `:stdDev`, `:stdErr` or `:range`, as `setSeriesErrorBars` takes, and its
+  `direction` and `bar_type` are `:x`/`:y` and `:both`/`:plus`/`:minus`. Before, they were the
+  strings `"fixedVal"`, `"percentage"`, `"stdDev"`, `"stdErr"`, `"cust"`, `"x"`, `"both"` and so on.
+- **The charts API page says which parts stay the same between versions**: the names and arguments
+  of the functions, the names of the types, the fields their docstrings describe, and their keyword
+  constructors. Not the `raw` fields, a `FormatSite`'s `container` and `props`, or building a type
+  from all its fields.
+- `getDataLabelPosition` takes `pareto`, as XLSX.jl's does; `pareto = true` is an error, as
+  LibreOffice has no Pareto charts. `DrawingBodyProps` has a keyword constructor for every field.
 - **Trendlines and error bars are refused where LibreOffice doesn't draw them, or draws them wrong**,
   with an `ODSError` naming the kind of chart. `addSeriesTrendline` works on column, bar, line, area
   and scatter charts that aren't stacked or 3-D, and on histograms (on a stacked chart LibreOffice drew the line from
@@ -81,6 +102,14 @@
 - **Inserting rows or columns inside a pivot table or just after it, and deleting any of one, are
   errors**, as in LibreOffice, and leave the file unchanged. Before, the edit was made, and left the
   pivot table damaged.
+
+### Deprecated
+
+- **`getLabelPosition`**: use `getDataLabelPosition`, which does the same on every chart.
+- **`getChartLegend`**, which gives the file's XML: use `getLegendPos`, `getLegendOverlay`,
+  `getLegendShapeProps` and `getLegendTextProps`.
+
+Both still work, with a warning when Julia is started with `--depwarn=yes`, and will be removed.
 
 ### Fixed
 

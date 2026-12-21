@@ -260,6 +260,10 @@ clearConditionalFormats
     error bars, explosion, and axis label arrangement. Trendlines, error bars and explosion take
     XLSX.jl's arguments and refuse what XLSX.jl refuses; the kinds of chart allowed are those
     LibreOffice draws them on, which differ from Excel's (none on a bubble chart, for one).
+  - **Values read back:** fixed words are Symbols, as in XLSX.jl (`dash = :sysDot` reads back as
+    `:sysDot`), but a fill's `preset` is a `String`: in a LibreOffice file it is a hatch's,
+    gradient's or bitmap's name, which anyone can give. `getLabelPosition` and `getChartLegend` are
+    deprecated, as in XLSX.jl.
 - **Sparklines** ([`addSparklines`](@ref), [`getSparklines`](@ref), [`deleteSparklines`](@ref)) are
   LibreOffice's sparkline groups. `dateRange` is an error, since LibreOffice keeps none. A sparkline
   goes with its cell through inserts and deletes, and its data moves as a chart's does.

@@ -107,9 +107,9 @@ function check_format(path, oracle; skip = String[])
         end
         for e in get(ch, "errbar", Dict{String,String}[])
             es = OC.getSeriesErrorBars(c, parse(Int, e["n"]))
-            want = Dict("3" => "fixedVal", "4" => "percentage", "2" => "stdDev", "6" => "stdErr", "7" => "cust")[e["ErrorBarStyle"]]
-            @test (c.name, [x.value_type for x in es if x.direction == (e["which"] == "ErrorBarY" ? "y" : "x")]) == (c.name, [want])
-            if want == "cust"
+            want = Dict("3" => :fixed, "4" => :percent, "2" => :stdDev, "6" => :stdErr, "7" => :range)[e["ErrorBarStyle"]]
+            @test (c.name, [x.value_type for x in es if x.direction === (e["which"] == "ErrorBarY" ? :y : :x)]) == (c.name, [want])
+            if want === :range
                 r = OC.getErrorBarsCustomRefs(c, es[1])
                 @test r.plus.ref == replace(e["ErrorBarRangePositive"], '$' => "")
             end
@@ -164,7 +164,7 @@ end
     @test OC.getAxisTitleText(c, :y).body.rotation == 90
     c = getChart(xf, "opt_legend_text")
     @test OC.getLegendTextProps(c).paragraphs[1].props.defprops.size == 14
-    @test OC.getChartLegend(c) isa OpenDocumentSpreadsheets.XML.Node
+    @test (@test_deprecated OC.getChartLegend(c)) isa OpenDocumentSpreadsheets.XML.Node
     c = getChart(xf, "tpl_StockVolumeOpenLowHighClose")
     sg = [g for g in getChartGroups(c) if g.kind === :stockChart]
     @test !isempty(sg) && OC.getGroupUpDownBars(c, sg[1]) isa OC.ChartUpDownBars

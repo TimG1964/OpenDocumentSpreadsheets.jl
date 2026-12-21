@@ -739,8 +739,8 @@ end
 # is kept, and LibreOffice's refusals (caps, kerning, an outline) are errors.
 function _drawing_run_props(xf, rp::DrawingRunProps)
     out = Pair{String,String}[]
-    for (field, v) in ((:size, rp.size), (:bold, rp.bold), (:italic, rp.italic), (:under, rp.under === nothing ? nothing : Symbol(rp.under)),
-                       (:strike, rp.strike === nothing ? nothing : Symbol(rp.strike)), (:caps, rp.caps), (:baseline, rp.baseline),
+    for (field, v) in ((:size, rp.size), (:bold, rp.bold), (:italic, rp.italic), (:under, rp.under),
+                       (:strike, rp.strike), (:caps, rp.caps), (:baseline, rp.baseline),
                        (:kern, rp.kern), (:spacing, rp.spacing), (:line, rp.line), (:latin, rp.latin), (:ea, rp.ea), (:cs, rp.cs), (:lang, rp.lang),
                        (:fill, rp.fill === nothing || rp.fill.fgcolor === nothing ? nothing : "#" * rp.fill.fgcolor.rgb))
         v === nothing && continue
@@ -1261,8 +1261,7 @@ function _series_color(c::AbstractChart, i::Integer, filled::Bool)
     return _PALETTE[mod1(i, length(_PALETTE))]
 end
 
-const _ERR_ODF = Dict(:fixed => "constant", :percent => "percentage", :stdDev => "standard-deviation", :stdErr => "standard-error",
-                      :range => "cell-range")
+# (`_ERR_ODF`, the error bar types as ODF writes them, is in format.jl, beside the getter's table.)
 
 """
     setSeriesErrorBars(c, i; type, value, plus, minus, bars = :both, direction = :y) -> Chart

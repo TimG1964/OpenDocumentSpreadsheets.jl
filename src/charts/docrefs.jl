@@ -254,13 +254,6 @@ See [`getGroupDropLines`](@ref), which documents it with the functions like it.
 getGroupSeriesLines
 
 """
-    getLabelPosition(c::ChartEx, i)
-
-See [`getSeriesLayout`](@ref), which documents it with the functions like it.
-"""
-getLabelPosition
-
-"""
     getLegendTextProps(c) -> Union{Nothing,DrawingText}
 
 See [`getLegendShapeProps`](@ref), which documents it with the functions like it.
