@@ -246,17 +246,18 @@ function _categories_addr(doc::_ChartDoc)
 end
 
 # Each series' addresses: (node, tag, categories, values, sizes, label, literal name). XY and bubble
-# series take their x (and y) values from their domains; a series without one shares the series
-# before's (LibreOffice writes shared x values on the first series only).
+# series take their x (and y) values from their domains; those a series doesn't have it takes from the
+# first series, place by place, as LibreOffice reads them (it writes shared ones on the first only).
+_with_first_domains(own, first) = length(own) >= length(first) ? own : [own; first[length(own)+1:end]]
 function _series_addrs(doc::_ChartDoc)
     out = []
     cats = _categories_addr(doc)
-    lastdom = String[]
+    firstdom = nothing
     for s in _series_nodes(doc)
         tag = _series_tag(doc, s)
         domains = String[something(_get(d, "table:cell-range-address"), "") for d in _children(s, "chart:domain")]
         if tag in (:scatterChart, :bubbleChart)
-            isempty(domains) ? (domains = lastdom) : (lastdom = domains)
+            firstdom === nothing ? (firstdom = domains) : (domains = _with_first_domains(domains, firstdom))
         end
         vals = _get(s, "chart:values-cell-range-address")
         cat, v, sz = tag === :bubbleChart ? (get(domains, 2, nothing), get(domains, 1, nothing), vals) :
@@ -267,9 +268,11 @@ function _series_addrs(doc::_ChartDoc)
     return out
 end
 
+# A cell's value as a series name: a number as LibreOffice shows it unformatted (3, not 3.0).
+_name_text(v) = v isa Real && !(v isa Bool) && isfinite(v) ? _decimal_text(v) : string(v)
 function _series_name(xf::ODSFile, a)
     name_ref = a.label === nothing ? nothing : _chart_ref(xf, a.label)
-    name = a.label !== nothing ? (isempty(name_ref.data) || name_ref.data[1] === missing ? nothing : string(name_ref.data[1])) :
+    name = a.label !== nothing ? (isempty(name_ref.data) || name_ref.data[1] === missing ? nothing : _name_text(name_ref.data[1])) :
            a.literal !== nothing ? _literal(a.literal) : nothing
     return name, name_ref
 end

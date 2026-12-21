@@ -240,9 +240,20 @@ getLegendTextProps(c::AbstractChart) = (doc = _doc(c); _txpr(doc, _legend_node(d
 """
     getLegendEntryDeleted(c, i) -> Union{Nothing,Bool}
 
-Whether series `i`'s legend entry is hidden (LibreOffice's `loext:hide-legend`).
+Whether legend entry `i` is hidden (LibreOffice's `loext:hide-legend`): series `i`'s, or on a pie or
+doughnut chart, whose legend shows its points, point `i`'s.
 """
-getLegendEntryDeleted(c::AbstractChart, i::Integer) = (doc = _doc(c); _bool(_get(_series_node(doc, i), "loext:hide-legend")))
+function getLegendEntryDeleted(c::AbstractChart, i::Integer)
+    doc = _doc(c)
+    _get(doc.chart, "chart:class") in ("chart:circle", "chart:ring") || return _bool(_get(_series_node(doc, i), "loext:hide-legend"))
+    i >= 1 || throw(ODSError("Legend entries are numbered from 1."))
+    k = 0
+    for p in _children(_series_node(doc, 1), "chart:data-point")
+        k += _repeated(_get(p, "chart:repeated"))
+        k >= i && return _bool(_get(p, "loext:hide-legend"))
+    end
+    return nothing
+end
 
 """
     getPlotAreaShapeProps(c) -> Union{Nothing,DrawingShapeProps}
@@ -379,7 +390,8 @@ getSeriesDataLabel(c::AbstractChart, i::Integer, point::Integer) =
 
 A point's label: its text properties, fill and border, custom text (custom label fields), placement
 (`:bestFit`, `:ctr`, `:t`, `:b`, `:l`, `:r`, `:inEnd`, `:outEnd`, `:inBase`) and offset (`nothing`: ODF
-has no offsets).
+has no offsets). `getDataLabelPosition(c, i; point)` gives a series' or a point's position: see
+[`setDataLabelPosition`](@ref).
 """
 getDataLabelTextProps(c::AbstractChart, d::ChartDataLabel) = (doc = _doc(c); _txpr(doc, d.raw))
 getDataLabelShapeProps(c::AbstractChart, d::ChartDataLabel) =

@@ -18,9 +18,42 @@
   chart**, as XLSX.jl's do. Before, they worked only on histograms (`ChartEx`). `setSeriesName` takes a
   `CellRef` or `SheetCellRef` to take the name from a cell; a string is always text.
 - **`setAxisScaling` takes `logBase`** (10, or `:inherit` for a linear axis), as XLSX.jl's does.
+- **Charts already made can be changed**, with XLSX.jl's functions: `setSeriesRange` changes the cells a
+  series plots, keeping its name and look; `deleteSeries` deletes a series, the others keeping their
+  colours, formatting and legend entries; `setChartAnchor` moves or resizes a chart; `setPlotAreaFill`
+  and `setChartSpaceFill` set the plot area's and the whole chart's fill; `setDataLabelPosition` sets
+  where a series' or a point's labels go, refusing a position LibreOffice would replace for that kind of
+  chart, and `getDataLabelPosition` takes a series and a point. `setChartAnchor` moves a chart anchored
+  to the page, as a chart sheet's is, onto cells; a flat file's (`.fods`) own charts can't be moved.
+- **`refreshChartData`** writes the copy of a chart's data LibreOffice keeps in the chart (its local
+  table) from the cells now, for a chart, a sheet or a file, as LibreOffice writes it. Programs that
+  show a chart without its cells, and LibreOffice for a chart copied out of the spreadsheet, draw from
+  it: a chart made here had none, and a file's own charts kept an old one. Histograms, whose bins
+  LibreOffice works out, are skipped.
+- **On a pie or doughnut chart, `setLegendEntryDeleted` and `getLegendEntryDeleted` work on its points**,
+  whose entries its legend shows, as XLSX.jl's do. Before, they took series, and a pie has one.
+- **`setSeriesExplosion` takes `:inherit`**, which removes the setting, and goes up to 400 percent, as
+  XLSX.jl's does. Before, it stopped at 100, though LibreOffice draws more.
+- **`deleteChart` deletes a file's own chart anchored to the page.** Before, that was an error.
 
 ### Changed
 
+- **Trendlines and error bars are refused where LibreOffice doesn't draw them, or draws them wrong**,
+  with an `ODSError` naming the kind of chart. `addSeriesTrendline` works on column, bar, line, area
+  and scatter charts that aren't stacked or 3-D, and on histograms (on a stacked chart LibreOffice drew the line from
+  the series' own values, not where it is drawn); `setSeriesErrorBars` on the same charts stacked or
+  not, but not percent-stacked, and `direction = :x` only on a scatter chart. Before, they were stored
+  on any chart: LibreOffice drew nothing on a pie, doughnut, radar, bubble or 3-D chart, and didn't
+  save a stock chart with error bars at all.
+- **They refuse arguments that don't apply, as XLSX.jl's do**: `order` except on `:poly`, `period`
+  except on `:movingAvg`, `intercept` except on `:linear`, `:exp` and `:poly`, anything but `period`
+  and `name` on a moving average (LibreOffice drew it as a straight line), a `period` not less than
+  the number of points (it drew nothing), a negative `forward`, `backward` or error bar `value` (it
+  drew them as positive), and `plus` or `minus` except with `type = :range`.
+- **A new trendline is a dotted line in its series' colour, 1.5 points wide**, as XLSX.jl's are.
+  Before, it was LibreOffice's thin black line.
+- **`setSeriesExplosion` without `point` clears the points' own settings**, so every slice moves, as
+  in XLSX.jl. Before, slices set one by one kept their own.
 - **A chart's handle gives where the chart is now.** `c.sheet`, `c.from` and `c.to` are found again
   each time, as XLSX.jl's are. Before, they kept the values from when the handle was made: after the
   sheet was renamed, `addSeries(c, "C1:C5")`, `setSeriesName` and error bars from cells referred to
@@ -51,6 +84,16 @@
 
 ### Fixed
 
+- **An XY or bubble series without x values of its own takes the first series'**, as LibreOffice reads
+  it. It took the series before's, so the third series of a scatter chart LibreOffice saved could read
+  the second's x values. Deleting the first series, or changing its x values, gives the series sharing
+  them their own copy.
+- **A series named by a cell holding a number has the number's name as LibreOffice shows it**: `3`,
+  not `3.0`.
+- **A pie or doughnut chart made here keeps its categories.** `addSeries(c, …; categories)` lost them,
+  so the legend and labels showed 1, 2, 3…, and `getChartSeries` gave none. New pies have the axes
+  LibreOffice's own have, which hold the categories, and their slices now go clockwise, as in
+  LibreOffice.
 - `settotals!` and `appendtable!` no longer write over a formula below the table that has not been
   calculated yet: it counted as an empty cell.
 - A pivot table's buttons follow it when it moves or its sheet is renamed, and a pivot table goes

@@ -109,9 +109,11 @@ const _RO_CHART_CALLS = [
     "addSeries" => (ws, c, h) -> _RO_C.addSeries(c, "B2:B7"),
     "addSeriesTrendline" => (ws, c, h) -> _RO_C.addSeriesTrendline(c, 1, :linear),
     "deleteChart" => (ws, c, h) -> _RO_C.deleteChart(c),
+    "deleteSeries" => (ws, c, h) -> _RO_C.deleteSeries(c, 1),
     "deleteSeriesErrorBars" => (ws, c, h) -> _RO_C.deleteSeriesErrorBars(c, 1),
     "deleteSeriesTrendlines" => (ws, c, h) -> _RO_C.deleteSeriesTrendlines(c, 1),
     "makeCombo" => (ws, c, h) -> _RO_C.makeCombo(c),
+    "refreshChartData" => (ws, c, h) -> _RO_C.refreshChartData(c),
     "setAxisCrosses" => (ws, c, h) -> _RO_C.setAxisCrosses(c, :x, :min),
     "setAxisCrossesAt" => (ws, c, h) -> _RO_C.setAxisCrossesAt(c, :x, 1),
     "setAxisGridlines" => (ws, c, h) -> _RO_C.setAxisGridlines(c, :y; minor = true),
@@ -132,9 +134,12 @@ const _RO_CHART_CALLS = [
     "setAxisTickLabelPos" => (ws, c, h) -> _RO_C.setAxisTickLabelPos(c, :y, :low),
     "setAxisTitleText" => (ws, c, h) -> _RO_C.setAxisTitleText(c, :x, "X"),
     "setAxisTitleTextProp" => (ws, c, h) -> _RO_C.setAxisTitleTextProp(c, :x, :bold, true),
+    "setChartAnchor" => (ws, c, h) -> _RO_C.setChartAnchor(c, "B2:D9"),
+    "setChartSpaceFill" => (ws, c, h) -> _RO_C.setChartSpaceFill(c, "FF0000"),
     "setChartSpaceTextProp" => (ws, c, h) -> _RO_C.setChartSpaceTextProp(c, :size, 12),
     "setChartTitleText" => (ws, c, h) -> _RO_C.setChartTitleText(c, "T"),
     "setChartTitleTextProp" => (ws, c, h) -> _RO_C.setChartTitleTextProp(c, :bold, true),
+    "setDataLabelPosition" => (ws, c, h) -> _RO_C.setDataLabelPosition(c, 1, :ctr),
     "setGroupGapWidth" => (ws, c, h) -> _RO_C.setGroupGapWidth(c, _RO_C.getChartGroups(c)[1], 50),
     "setGroupLabelTextProp" => (ws, c, h) -> _RO_C.setGroupLabelTextProp(c, _RO_C.getChartGroups(c)[1], :bold, true),
     "setGroupOverlap" => (ws, c, h) -> _RO_C.setGroupOverlap(c, _RO_C.getChartGroups(c)[1], 10),
@@ -149,6 +154,7 @@ const _RO_CHART_CALLS = [
     "setMarker" => (ws, c, h) -> _RO_C.setMarker(c, 1; symbol = :diamond),
     "setMarkerSize" => (ws, c, h) -> _RO_C.setMarkerSize(c, 1, 9),
     "setMarkerSymbol" => (ws, c, h) -> _RO_C.setMarkerSymbol(c, 1, :diamond),
+    "setPlotAreaFill" => (ws, c, h) -> _RO_C.setPlotAreaFill(c, "FF0000"),
     "setPlotAreaLine" => (ws, c, h) -> _RO_C.setPlotAreaLine(c; width = 1),
     "setSeriesBinning" => (ws, c, h) -> _RO_C.setSeriesBinning(h, 1; binCount = 3),   # a ChartEx chart's
     "setSeriesErrorBars" => (ws, c, h) -> _RO_C.setSeriesErrorBars(c, 1; type = :percent, value = 10),
@@ -160,6 +166,7 @@ const _RO_CHART_CALLS = [
     "setSeriesLineDash" => (ws, c, h) -> _RO_C.setSeriesLineDash(c, 1, :dash),
     "setSeriesLineWidth" => (ws, c, h) -> _RO_C.setSeriesLineWidth(c, 1, 2),
     "setSeriesName" => (ws, c, h) -> _RO_C.setSeriesName(h, 1, "S"),
+    "setSeriesRange" => (ws, c, h) -> _RO_C.setSeriesRange(c, 1; values = "B2:B7"),
 ]
 
 # The exported functions that change a file, as their names say (the streaming writer's work on

@@ -232,16 +232,24 @@ end
     n = length(getCharts(xf))
     deleteChart(one)
     @test length(getCharts(xf)) == n - 1 && !any(x -> x.name == one.name, getCharts(xf))
-    # a file's chart anchored to a cell goes with its object; one on the page can't
+    # a file's chart goes with its object, anchored to a cell or to the page
     f = openods(_ch("lo-charts-ops-base.ods"); mode = "rw")
     deleteChart(getChart(f, "opt_anchor_cell"))
-    @test_throws OpenDocumentSpreadsheets.ODSError deleteChart(getChart(f, "opt_plain"))
-    @test !any(x -> x.name == "opt_anchor_cell", getCharts(f))
+    deleteChart(getChart(f, "opt_plain"))
+    @test !any(x -> x.name in ("opt_anchor_cell", "opt_plain"), getCharts(f))
     mktempdir() do dir
         p = joinpath(dir, "del.ods")
         writeods(p, f)
         frames, orphans = chart_frames(p)
-        @test length(frames) == 8 && isempty(orphans) && !any(x -> x.object == "opt_anchor_cell", frames)
+        @test length(frames) == 7 && isempty(orphans) && !any(x -> x.object in ("opt_anchor_cell", "opt_plain"), frames)
+        @test count(x -> x.anchor == "page", frames) == 6
+        @test sort!([x.name for x in getCharts(readods(p))]) == sort!([x.object for x in frames])
+        # every page chart of a sheet: its `table:shapes` goes too
+        g = openods(_ch("lo-charts-ops-base.ods"); mode = "rw")
+        foreach(deleteChart, [x for x in getCharts(g) if x.name == "other_sheet_chart"])
+        q = joinpath(dir, "del2.ods"); writeods(q, g)
+        @test !any(x -> x.object == "other_sheet_chart", first(chart_frames(q)))
+        @test length(getCharts(readods(q))) == length(getCharts(readods(_ch("lo-charts-ops-base.ods")))) - 1
     end
 end
 

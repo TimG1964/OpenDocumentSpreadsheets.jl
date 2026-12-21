@@ -34,9 +34,22 @@ setLabelFlag(c, 1, :value, true)
 ```
 ![The sales chart with a bold title, North's columns in dark red with their values above them, South's columns outlined with a dark grey dashed line, a y axis from 0 to 70 in steps of 10, and the legend below the plot](../images/chart_format.png)
 
+The whole chart's fill and the plot area's, and where data labels go, are set the same way.
+LibreOffice allows only some label positions for each kind of chart, listed under
+[`setDataLabelPosition`](@ref):
+
+```julia
+setChartSpaceFill(c, "F2F2F2")
+setPlotAreaFill(c, :none)
+setDataLabelPosition(c, 1, :inEnd)
+```
+
 ## Trendlines and error bars
 
-LibreOffice's Insert ▸ Trend Line and Insert ▸ Y Error Bars:
+LibreOffice's Insert ▸ Trend Line and Insert ▸ Y Error Bars. A new trendline is a dotted line in its
+series' colour. LibreOffice draws trendlines on column, bar, line, area and scatter charts that
+aren't stacked or 3-D, and error bars on those charts stacked or not, but not percent-stacked; on
+histograms too. On any other chart they are an error. Horizontal error bars (`direction = :x`) are for scatter charts.
 
 ```julia
 ods = newods("Trend")

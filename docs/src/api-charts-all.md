@@ -12,6 +12,7 @@ works on.
 ## Titles, legend and the chart
 
 ```@docs
+setChartSpaceFill
 getAutoTitleDeleted
 getChartTitleRange
 getChartTitleTextProps

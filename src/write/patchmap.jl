@@ -155,6 +155,7 @@ function _walk_mapped!(st::_PatchState, node::XML.LazyNode, level::Symbol)
                 sp = XML.sourcespan(XML.LazyNode(ch))
                 _write_new_rows_mapped!(st, () -> first(sp))
             end
+            level === :table && t == "table:shapes" && _drop_page_frames!(st, ch)
         end
         XML.skip_element!(ch)
     end

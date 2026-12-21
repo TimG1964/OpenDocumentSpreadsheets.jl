@@ -170,6 +170,7 @@ _group("charts", "charts") do
     @testfile "formatting setters" "charts/test_setters.jl"
     @testfile "histograms and chart sheets" "charts/test_chartex.jl"
     @testfile "handles, names, wrong types" "charts/test_handles.jl"
+    @testfile "changing charts already made" "charts/test_edit.jl"
     @testfile "sparklines" "charts/test_sparklines.jl"
 end
 _group("styles", "styles") do

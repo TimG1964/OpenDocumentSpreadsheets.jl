@@ -246,9 +246,20 @@ clearConditionalFormats
     ordinary chart in an OpenDocument file; its handle is still a `ChartEx`, with XLSX.jl's histogram
     functions, and `getChartSchema` gives `:cx`.
   - **Chart sheets** are ordinary sheets holding a page-anchored chart.
+  - **Changing charts:** `setSeriesRange`, `deleteSeries`, `setChartAnchor`, `setPlotAreaFill`,
+    `setChartSpaceFill` and `setDataLabelPosition` take XLSX.jl's arguments. The label positions
+    allowed are those LibreOffice keeps for each kind of chart, which differ from Excel's. A
+    category chart's categories are the chart's, so `setSeriesRange(c, i; categories)` changes
+    every series'. A chart anchored to the page is anchored to cells once moved; a flat file's
+    (`.fods`) own charts can't be moved. On a pie or doughnut, `setLegendEntryDeleted` hides points' entries, as in XLSX.jl.
+    `refreshChartData` writes the copy of its data LibreOffice keeps in a chart (its local table),
+    as XLSX.jl's writes the values Excel keeps. Histograms are skipped, as XLSX.jl skips
+    `addChartEx`'s charts.
   - **LibreOffice's own options:** 3-D, stock charts, subtitles, data tables, stepped and B-spline
     lines, empty and hidden cells, the chart wizard's `data`, gradients and hatches, trendlines and
-    error bars, explosion, and axis label arrangement.
+    error bars, explosion, and axis label arrangement. Trendlines, error bars and explosion take
+    XLSX.jl's arguments and refuse what XLSX.jl refuses; the kinds of chart allowed are those
+    LibreOffice draws them on, which differ from Excel's (none on a bubble chart, for one).
 - **Sparklines** ([`addSparklines`](@ref), [`getSparklines`](@ref), [`deleteSparklines`](@ref)) are
   LibreOffice's sparkline groups. `dateRange` is an error, since LibreOffice keeps none. A sparkline
   goes with its cell through inserts and deletes, and its data moves as a chart's does.

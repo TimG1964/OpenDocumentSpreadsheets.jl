@@ -454,3 +454,101 @@ end
         end
     end
 end
+
+@testset "trendlines, error bars and explosion where LibreOffice draws them" begin
+    E = OpenDocumentSpreadsheets.ODSError
+    xf, ws = _chart_data_sheet()
+    at = Ref(0)
+    function mk(kind; n = 1, threeD = false)
+        at[] += 20
+        c = OC.addChart(ws, kind; anchor = "H$(at[]):O$(at[] + 16)", threeD)
+        kind in (:scatter, :bubble, :pie, :doughnut) ? _add_kind_series!(c, kind) :
+            foreach(k -> OC.addSeries(c, "$("BCD"[k])2:$("BCD"[k])7"; categories = "A2:A7"), 1:n)
+        return c
+    end
+    # trendlines: column, bar, line, area and scatter charts that aren't stacked or 3-D
+    for kind in (:column, :bar, :line, :lineMarkers, :area, :scatter)
+        @test length(OC.getSeriesTrendlines(OC.addSeriesTrendline(mk(kind), 1), 1)) == 1
+    end
+    for (kind, kw) in ((:stackedColumn, (n = 2,)), (:percentStackedColumn, (n = 2,)), (:stackedLine, (n = 2,)),
+                       (:percentStackedArea, (n = 2,)), (:pie, ()), (:doughnut, ()), (:radar, ()), (:filledRadar, ()),
+                       (:bubble, ()), (:column, (threeD = true,)), (:line, (threeD = true,)))
+        c = mk(kind; kw...)
+        @test_throws E OC.addSeriesTrendline(c, 1)
+        @test isempty(OC.getSeriesTrendlines(c, 1))
+    end
+    st = OC.addChart(ws, :stock; anchor = "Q2:X18"); foreach(col -> OC.addSeries(st, "$(col)2:$(col)7"; categories = "A2:A7"), "BCD")
+    @test_throws E OC.addSeriesTrendline(st, 1)
+    # error bars: those charts, stacked or not, but not percent-stacked; `:x` on scatter only
+    for (kind, kw) in ((:column, ()), (:stackedColumn, (n = 2,)), (:stackedArea, (n = 2,)), (:line, ()), (:scatter, ()))
+        @test length(OC.getSeriesErrorBars(OC.setSeriesErrorBars(mk(kind; kw...), 1; type = :percent, value = 5), 1)) == 1
+    end
+    for (kind, kw) in ((:percentStackedColumn, (n = 2,)), (:pie, ()), (:doughnut, ()), (:radar, ()), (:filledRadar, ()),
+                       (:bubble, ()), (:column, (threeD = true,)))
+        @test_throws E OC.setSeriesErrorBars(mk(kind; kw...), 1; type = :percent, value = 5)
+    end
+    @test_throws E OC.setSeriesErrorBars(st, 1; type = :percent, value = 5)          # LibreOffice wouldn't save the file
+    @test_throws E OC.setSeriesErrorBars(mk(:line), 1; type = :fixed, value = 1, direction = :x)
+    # the arguments that don't apply, as XLSX.jl refuses them
+    c = mk(:line)
+    for f in (() -> OC.addSeriesTrendline(c, 1; order = 2), () -> OC.addSeriesTrendline(c, 1; period = 2),
+              () -> OC.addSeriesTrendline(c, 1, :log; intercept = 1), () -> OC.addSeriesTrendline(c, 1, :power; intercept = 1),
+              () -> OC.addSeriesTrendline(c, 1, :movingAvg; period = 2, forward = 1),
+              () -> OC.addSeriesTrendline(c, 1, :movingAvg; period = 2, intercept = 1),
+              () -> OC.addSeriesTrendline(c, 1, :movingAvg; period = 2, displayRSquared = true),
+              () -> OC.addSeriesTrendline(c, 1, :movingAvg; period = 6),                # 6 points: LibreOffice draws nothing
+              () -> OC.addSeriesTrendline(c, 1; forward = -1), () -> OC.addSeriesTrendline(c, 1; backward = Inf),
+              () -> OC.addSeriesTrendline(c, 1; intercept = NaN),
+              () -> OC.setSeriesErrorBars(c, 1; type = :fixed, value = -3), () -> OC.setSeriesErrorBars(c, 1; type = :stdDev, value = true),
+              () -> OC.setSeriesErrorBars(c, 1; type = :percent, value = 5, plus = "C2:C7"))
+        @test_throws E f()
+    end
+    @test isempty(OC.getSeriesTrendlines(c, 1)) && isempty(OC.getSeriesErrorBars(c, 1))
+    OC.addSeriesTrendline(c, 1, :movingAvg; period = 5, name = "avg")
+    OC.addSeriesTrendline(c, 1; forward = 1, backward = 2, intercept = 0)        # more than Excel's 0.5 back: LibreOffice draws it
+    t = OC.getSeriesTrendlines(c, 1)
+    @test [(x.kind, x.period, x.name) for x in t] == [(:movingAvg, 5, "avg"), (:linear, nothing, nothing)]
+    @test (t[2].forward, t[2].backward, t[2].intercept) == (1.0, 2.0, 0.0)
+    # a new trendline: dotted, in its series' colour, 1.5 pt
+    look(c, i = 1) = (l = OC.getTrendlineShapeProps(c, OC.getSeriesTrendlines(c, i)[end]).line; (l.fill.fgcolor.rgb, l.dash, round(l.width; digits = 2)))
+    col = mk(:column); OC.setSeriesFill(col, 1, "AA3300"); OC.addSeriesTrendline(col, 1)
+    sc = mk(:scatter); OC.setSeriesLine(sc, 1; color = "00AA00"); OC.addSeriesTrendline(sc, 1)
+    ln = mk(:line; n = 2); OC.addSeriesTrendline(ln, 2)
+    @test look(col) == ("AA3300", "odsfDashSysDot", 1.5) && look(sc) == ("00AA00", "odsfDashSysDot", 1.5)
+    @test look(ln, 2)[1] == uppercase(lstrip(OC._PALETTE[2], '#'))
+    # explosion: 0 to 400 or :inherit; a series' clears its points' own
+    p = mk(:pie)
+    OC.setSeriesExplosion(p, 1, 50; point = 2); OC.setSeriesExplosion(p, 1, 25; point = 4)
+    @test (OC.getSeriesExplosion(p, 1), OC.getSeriesExplosion(p, 1; point = 2)) == (nothing, 50)
+    OC.setSeriesExplosion(p, 1, 400)
+    @test [OC.getSeriesExplosion(p, 1; point = k) for k in 1:6] == fill(400, 6)
+    OC.setSeriesExplosion(p, 1, 60; point = 3); OC.setSeriesExplosion(p, 1, :inherit; point = 3)
+    @test OC.getSeriesExplosion(p, 1; point = 3) == 400
+    d = mk(:doughnut); OC.setSeriesExplosion(d, 1, 30); OC.setSeriesExplosion(d, 1, :inherit)
+    @test OC.getSeriesExplosion(d, 1) === nothing
+    @test_throws E OC.setSeriesExplosion(p, 1, 401)
+    @test_throws E OC.setSeriesExplosion(p, 1, -1)
+    @test_throws E OC.setSeriesExplosion(p, 1, :none)
+    @test_throws E OC.setSeriesExplosion(mk(:column), 1, 10)
+    # LibreOffice keeps all of it
+    if lo_ok(LO_FIXTURE_MAJOR; what = "trendlines, error bars and explosion")
+        mktempdir() do dir
+            path = joinpath(dir, "p3.ods")
+            OpenDocumentSpreadsheets.writeods(path, xf)
+            lo_convert(path, "ods"; outdir = joinpath(dir, "lo"), profile = lo_profile_url(joinpath(dir, "profile")))
+            seen(x) = [(OC.getChartKind(c), [(repr.(getfield.(OC.getSeriesTrendlines(c, i), Ref(f)) for f in (:kind, :name, :order, :period, :forward, :backward, :intercept))...,
+                                              [(e.direction, e.bar_type, e.value_type, e.value) for e in OC.getSeriesErrorBars(c, i)],
+                                              OC.getChartKind(c) in (:pie, :doughnut) ? [OC.getSeriesExplosion(c, i; point = k) for k in 1:6] : nothing)
+                                             for i in 1:OC.getChartSeriesCount(c)])
+                       for c in getCharts(x)]
+            ours, theirs = seen(readods(path)), seen(readods(joinpath(dir, "lo", "p3.ods")))
+            @test length(ours) == length(theirs)
+            for (a, b) in zip(ours, theirs)
+                @test a == b
+            end
+            lk(f) = [look(c) for c in getCharts(readods(f)) if any(i -> !isempty(OC.getSeriesTrendlines(c, i)), 1:OC.getChartSeriesCount(c)) &&
+                                                                  !isempty(OC.getSeriesTrendlines(c, 1))]
+            @test lk(path) == lk(joinpath(dir, "lo", "p3.ods"))
+        end
+    end
+end

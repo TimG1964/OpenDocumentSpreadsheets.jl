@@ -53,7 +53,9 @@ $soffice = "C:\Program Files\LibreOffice\program\soffice.com"
 $file = (Resolve-Path $File).Path
 $LoProfile = [IO.Path]::GetFullPath($LoProfile)
 if (-not (Test-Path "$LoProfile\user")) { throw "No profile at ${LoProfile}: make it with a headless run first" }
-$profUrl = "file:///" + ($LoProfile -replace '\\', '/')
+# a URL: a space or % in the folder's name (C:\Users\Jo Smith\...) escaped, or LibreOffice fails
+$profPath = $LoProfile -replace '\\', '/'
+$profUrl = "file:///" + ($profPath -replace '%', '%25' -replace ' ', '%20')
 $leaf = [IO.Path]::GetFileName($file)
 
 $argline = "`"-env:UserInstallation=$profUrl`" --norestore --nologo `"$file`""
@@ -63,7 +65,7 @@ $null = Start-Process -FilePath $soffice -PassThru -WindowStyle Hidden -Argument
 # the launcher's hidden console passes SW_HIDE on to LibreOffice's first frame, which is shown below.
 function Find-Window {
     $bins = Get-CimInstance Win32_Process -Filter "Name='soffice.bin'" |
-        Where-Object { $_.CommandLine -like "*$($LoProfile -replace '\\','/')*" }
+        Where-Object { $_.CommandLine -like "*$($profUrl.Substring(8))*" }
     $pids = @($bins | ForEach-Object { [uint32]$_.ProcessId })
     $script:found = [IntPtr]::Zero
     $cb = [W+EnumProc]{

@@ -54,8 +54,10 @@ function _chart_frames(xf::ODSFile; positions::Bool = true)
         found = Tuple{Int,Int,_ChartFrame}[]
         for ff in (ws.entry === nothing ? FileFrame[] : _file_frames(ws))
             _is_chart_frame(ff.xml) || continue
-            if ff.row == 0 && !positions
+            if ff.row == 0 && !positions && !(ws.pagegone !== nothing && something(_href_object(ff.xml), "") in ws.pagegone)
                 r = c = er = ec = 1
+            elseif ff.row == 0 && ws.pagegone !== nothing && something(_href_object(ff.xml), "") in ws.pagegone
+                continue                                 # deleted, or moved to cells
             elseif ff.row == 0                           # the page: from where its position takes it
                 x = something(_attr_cm(ff.xml, "svg:x"), 0.0); y = something(_attr_cm(ff.xml, "svg:y"), 0.0)
                 r = _line_at(ws, 2, 1, y); c = _line_at(ws, 1, 1, x)

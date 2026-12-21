@@ -62,6 +62,7 @@ Base.@kwdef mutable struct Worksheet
     sortclear::Union{Nothing,Set{Tuple{Int,Int}}} = nothing  # cells a sort filled from others: the paragraphs and shapes of their original are not theirs
     cfs::Union{Nothing,CfState} = nothing    # its conditional formats, once read
     pagecharts::Union{Nothing,Vector{ImageData}} = nothing  # charts added anchored to the page: a chart sheet's
+    pagegone::Union{Nothing,Set{String}} = nothing  # its file's charts on the page deleted or moved to cells, by object name
     sparks::Union{Nothing,SparkState} = nothing  # its sparkline groups, once read
     filerich::Union{Nothing,Vector{Tuple{Int,Int,Int,Int,String,String}}} = nothing  # the cells of its file with rich text, once read
     # whether a setter has run on it (`_require_writable`): a patched save then writes it again, so an

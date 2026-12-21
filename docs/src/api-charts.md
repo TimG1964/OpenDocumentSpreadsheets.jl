@@ -88,6 +88,20 @@ getAxisLabelArrangement
 getLabelDeleted
 ```
 
+## Changing charts already made
+
+A series' cells and name, deleting a series, moving a chart, and its fills and label positions, for
+charts added here and for a file's own charts, and the copy of its data a chart keeps.
+
+```@docs
+setSeriesRange
+deleteSeries
+setChartAnchor
+setPlotAreaFill
+setDataLabelPosition
+refreshChartData
+```
+
 ## Finding charts
 
 ```@docs

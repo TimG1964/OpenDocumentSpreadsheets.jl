@@ -548,6 +548,13 @@ See [`setChartTitleTextProp`](@ref), which documents it with the functions like 
 setChartSpaceTextProp
 
 """
+    setChartSpaceFill(c, color) -> c
+
+See [`setPlotAreaFill`](@ref), which documents it with the functions like it.
+"""
+setChartSpaceFill
+
+"""
     setGroupLabelTextProp(c, g, field, value) -> Chart
 
 See [`setChartTitleTextProp`](@ref), which documents it with the functions like it.

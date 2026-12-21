@@ -18,16 +18,8 @@ function _throw_wrong_type(f::Symbol, c::AbstractChart)
     throw(ODSError(what * use))
 end
 
-# Whether `f` has a method taking a `T` first. (A signature with type parameters is a `UnionAll`, unwrapped
-# here by hand: `Base.unwrap_unionall` isn't public.)
-_takes(f, T::Type) = any(methods(f)) do m
-    sig = m.sig
-    while sig isa UnionAll
-        sig = sig.body
-    end
-    p = sig.parameters
-    length(p) >= 2 && p[2] isa Type && T <: p[2]
-end
+# Whether `f` has a method taking a `T` first.
+_takes(f, T::Type) = !isempty(methods(f, Tuple{T, Vararg{Any}}))
 
 # `all = true`: some of these functions are public but not exported, which `names` gives only from Julia
 # 1.11. The internal ones start with `_`.

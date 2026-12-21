@@ -18,7 +18,8 @@ using ..OpenDocumentSpreadsheets: OpenDocumentSpreadsheets, ODSFile, Worksheet, 
     _rewritten, _object_source, read_part_text, partnames, _areas, parse_ref, _mapped_style_code,
     ImageData, ChartObj, _tree!, _tree_edited!, _start_tag_end, _font_keys, _xmlns, _file_count, _tag_attr, _length_pt, _decimal_text, CellRange, row_number, column_number, CellRef, _col_cm, _row_cm, _frame_edit!, _touch_cell!,
     _escape_attr, _escape_text, _check_xml_text, _space_count, _content_error, _new_object_name, _require_writable, numfmt_to_odf, _ds_body, addsheet!, _spark_state,
-    RichTextString, RichTextRun, _rich, _UNDERLINES, _under_props, _norm_atts
+    RichTextString, RichTextRun, _rich, _UNDERLINES, _under_props, _norm_atts, _URI_OF_PREFIX
+import Dates
 using Colors: Colors
 
 import ..OpenDocumentSpreadsheets: iserror, geterror
@@ -33,6 +34,7 @@ include("tree.jl")
 include("create.jl")
 include("setters.jl")
 include("chartex.jl")
+include("edit.jl")
 include("sparklines.jl")
 include("show.jl")
 include("docrefs.jl")
@@ -86,7 +88,9 @@ export
     addChartEx, getChartSeriesCount, getSeriesLayout, getSeriesName, getSeriesNameRange, getChartDataBlocks, getSeriesData,
     getSeriesHidden, getSeriesAxisIds, getChartAxisIds, getLabelPosition, getSeriesBinning,
     setSeriesName,
-    setSeriesBinning
+    setSeriesBinning,
+    # changing charts already made
+    setSeriesRange, deleteSeries, setChartAnchor, setPlotAreaFill, setChartSpaceFill, setDataLabelPosition, refreshChartData
 
 # The functions for what LibreOffice can't store (they throw, or give `nothing`) are public,
 # not exported: code written for XLSX.jl that calls them gets their clear error.
