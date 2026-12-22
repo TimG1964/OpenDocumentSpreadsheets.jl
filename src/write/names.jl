@@ -178,7 +178,7 @@ function _name_def(xf::ODSFile, name::String, scope, value, absolute, home::Stri
         isfinite(x) || throw(ODSError("A defined name's number must be finite: got $value."))
         string(x)
     elseif value isa AbstractString && startswith(value, '=')
-        f = ui_to_openformula(value)
+        f = ui_to_openformula(_structured_refs(value, getsheet(xf, home), nothing))
         String(SubString(f, ncodeunits("of:=") + 1))
     elseif value isa AbstractString
         _check_xml_text(value)
@@ -316,6 +316,7 @@ function _add_name!(x::Union{ODSFile,Worksheet}, name::AbstractString, value; ab
     name = String(name)
     _check_defined_name(name)
     xf = x isa ODSFile ? x : get_odsfile(x)
+    xf.changed = true
     names = _names_of(x)
     _find_name(names, name) === nothing ||
         throw(ODSError(x isa ODSFile ? "$(xf.source) already has a defined name `$name`." :
@@ -353,6 +354,7 @@ can be:
   As in LibreOffice, its references are relative to `A1` of the file's first sheet (or of the
   sheet, for a sheet's name) unless they have `\$`, the sheet's name included: `Sheet1.A1`
   used on the next sheet refers to that sheet's `A1`.
+  It can refer to a table's columns (`"=SUM(Sales[Qty])"`), stored as ranges as by [`setFormula`](@ref).
 
 `absolute=false` makes a reference relative (`A1` rather than `\$A\$1`): as in LibreOffice, a
 formula using the name then refers to the cells at the same offset from its own cell as the
@@ -385,6 +387,7 @@ addDefinedName(ws::Worksheet, name::AbstractString, value; absolute::Union{Bool,
 
 function _delete_names!(x::Union{ODSFile,Worksheet}, targets::Vector{String})
     _require_writable(x, "delete a defined name")
+    isempty(targets) || ((x isa ODSFile ? x : get_odsfile(x)).changed = true)
     names = _names_of(x)
     where_ = x isa ODSFile ? (x::ODSFile).source : "the sheet `$((x::Worksheet).name)`"
     found = NameDef[]

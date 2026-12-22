@@ -89,7 +89,7 @@ end
     OCR = OpenDocumentSpreadsheets.Charts
     for i in 1:3; ws[10 + i, 3] = "m$i"; ws[10 + i, 4] = i; end
     c = OCR.addChart(ws, :column; anchor = "F1:L15", title = RichTextString(_R("a "), _R("wave", :under => "wavy", :underColor => "red")))
-    @test [r.props === nothing ? nothing : r.props.under for p in OCR.getChartTitleText(c).paragraphs for r in p.runs] == [nothing, "wavy"]
+    @test [r.props === nothing ? nothing : r.props.under for p in OCR.getChartTitleText(c).paragraphs for r in p.runs] == [nothing, :wavy]
 end
 
 @testset "rich text written and read back" begin

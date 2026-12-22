@@ -257,6 +257,48 @@ function _check_array_lines(ws::Worksheet, s::SheetStore, axis::Int, at::Int, n:
     return
 end
 
+const _PIVOT_RX = r"<table:data-pilot-table\s[^>]*>"
+
+# The file's pivot tables where they are now, read on first use. Like the database ranges, they follow
+# the tables.
+function _pivots(xf::ODSFile)
+    if xf.pivots === nothing
+        out = PivotPlace[]
+        if !isnewfile(xf) && (i = findlast("<table:data-pilot-tables", xf.content)) !== nothing
+            for m in eachmatch(_PIVOT_RX, SubString(xf.content, first(i)))
+                target = _tag_attr(m.match, "table:target-range-address")
+                target === nothing || push!(out, PivotPlace(something(_tag_attr(m.match, "table:name"), ""), target, 0))
+            end
+        end
+        xf.pivots = out
+    end
+    n = length(xf.ops)
+    for p in xf.pivots
+        p.nops < n || continue
+        p.target = _replay(_rl, p.target, RefOp[op for op in xf.ops[p.nops+1:n] if !(op isa SheetCopy)], "", 0, 0)
+        p.nops = n
+    end
+    return xf.pivots
+end
+
+# Refuses what LibreOffice refuses round a pivot table: deleting any of its lines, or inserting
+# lines inside it or just after it.
+function _check_pivot_lines(ws::Worksheet, axis::Int, at::Int, n::Int)
+    word = axis == 1 ? "rows" : "columns"
+    for p in _pivots(get_odsfile(ws))
+        a = _db_address(p.target)
+        (a === nothing || !_same_sheetname(a[1], ws.name)) && continue
+        l1, l2 = axis == 1 ? (a[2], a[4]) : (a[3], a[5])
+        hit = n > 0 ? l1 < at <= l2 + 1 : at <= l2 && l1 <= at - n - 1
+        hit || continue
+        where = "the pivot table `$(p.name)` is in " * string(CellRange(a[2], a[3], a[4], a[5]))
+        throw(ODSError(n > 0 ?
+            "Can't insert $word there in `$(ws.name)`: $where, and LibreOffice doesn't insert $word inside a pivot table or just after it." :
+            "Can't delete those $word of `$(ws.name)`: $where, and LibreOffice doesn't delete any of a pivot table's cells. Delete the pivot table in LibreOffice first."))
+    end
+    return
+end
+
 # The array formulas after the operation: one moves with its lines, and one whose lines are all
 # deleted goes (its cells went with them).
 function _shift_arrays!(s::SheetStore, axis::Int, at::Int, n::Int)
@@ -518,6 +560,7 @@ columns (`axis == 2`) of `ws`, in the model, and log the operation for saving.
 """
 function shift_lines!(ws::Worksheet, axis::Int, at::Int, n::Int)
     xf = get_odsfile(ws)
+    xf.changed = true
     sheets = _sheets(xf)
     foreach(_cached_store, sheets)
     foreach(_local_names, sheets)
@@ -532,6 +575,7 @@ function shift_lines!(ws::Worksheet, axis::Int, at::Int, n::Int)
             throw(ODSError("Can't insert $n $(word)$(n == 1 ? "" : "s") into `$(ws.name)`: cell $(p) would be pushed off the sheet (LibreOffice refuses this too)."))
     end
     _check_array_lines(ws, s, axis, at, n)
+    _check_pivot_lines(ws, axis, at, n)
     what = n > 0 ? "inserting $(word)s into `$(ws.name)`" : "deleting $(word)s of `$(ws.name)`"
     _all_or_nothing(xf, what) do
         _shift_lines_now!(xf, ws, sheets, s, f, axis, at, n, maxl)
@@ -695,9 +739,10 @@ function _delete_lines!(ws::Worksheet, axis::Int, spans::Vector{UnitRange{Int}},
         _check_line(axis, last(r), what == "rows" ? "Row" : "Column")
     end
     merged = _merge_ranges(spans)
-    s = _cached_store(ws)                        # array formulas: all the spans checked before any goes
+    s = _cached_store(ws)                        # all the spans checked before any goes
     for r in merged
         _check_array_lines(ws, s, axis, first(r), -length(r))
+        _check_pivot_lines(ws, axis, first(r), -length(r))
     end
     for r in reverse(merged)
         shift_lines!(ws, axis, first(r), -length(r))
@@ -741,7 +786,8 @@ ranges, charts and anchored shapes. A range that the new rows fall inside, or wh
 
 The new rows take the cell formats of the row above, and its height when that height was set, and
 are not hidden. Inserting at row 1 gives unformatted rows. An insert that would push a cell
-with content or formatting off the sheet is an error, as it is in LibreOffice.
+with content or formatting off the sheet is an error, as it is in LibreOffice. So is one inside an
+array formula or a pivot table, or just after a pivot table.
 
 ```julia
 insertRows(sh, 2)                        # a new, empty row 2: =SUM(A1:B2,1) in C1 becomes =SUM(A1:B3,1)
@@ -780,7 +826,8 @@ first row is deleted are undone; validations, conditional formats and annotation
 go with them.
 
 As in LibreOffice, a picture or shape lying wholly in the deleted cells goes with them, and one
-reaching beyond them stays where it is, anchored in the cell now at its place. Not yet
+reaching beyond them stays where it is, anchored in the cell now at its place. Deleting any
+of a pivot table, or part of an array formula, is an error, also as in LibreOffice. Not yet
 as LibreOffice does it: a validation that no cell uses any more stays in the file, unused
 (LibreOffice drops it).
 """

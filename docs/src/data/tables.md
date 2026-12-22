@@ -50,8 +50,24 @@ readtable("sales.ods", "Sales"; table_name = "Sales")         # read it by name
 people = (Name = ["Ann", "Bob"], Team = ["North", "South"])     # or a DataFrame
 writetable("people.ods", people; sheetname = "People", as_table = true, table_name = "People",
            overwrite = true)
-deletetable!(t)
 ```
+
+## Columns and size
+
+```julia
+t = OpenDocumentSpreadsheets.table(ods, "Sales")
+t = renamecolumn!(t, "Revenue" => "Income")                       # writes the header cell
+t = addtablecolumn!(t, "Tax"; formula = "=[@Income]*0.2")         # each row's own Income
+t = addtablecolumn!(t, "Checked")                                 # or values = [true, false, …]
+t = resizetable!(t, "A1:E12")                                     # more rows; the totals row stays last
+deletetable!(t)                                                   # the range, not its cells
+```
+
+- [`addtablecolumn!`](@ref) adds a column at the right, where the cells must be empty. For one inside
+  the range, use [`insertColumns`](@ref) and write its header.
+- [`resizetable!`](@ref) changes the cells the range covers. Its first row stays where it is. Cells
+  taken in or left out keep their contents.
+- Formulas elsewhere that refer to the range are cell references, and don't change with it.
 
 ## LibreOffice's database ranges
 
@@ -60,7 +76,13 @@ deletetable!(t)
 - A totals row's settings are read from its cells' formulas, which are written as LibreOffice
   writes them (`SUBTOTAL(109,$Sales.$C$2:$C$7)`).
 
+- Formulas can refer to a range by name (`Sales[Revenue]`): see
+  [Formulas](formulas.md#Formulas-that-refer-to-a-table).
+
 ## Not available
 
 LibreOffice has no styles for database ranges: format their cells instead. `style` (and
 `writetable`'s `table_style`) can only be `nothing` or `"None"`; any other style is an error.
+
+LibreOffice has no calculated columns: a formula isn't filled into rows added to a range. Write it
+into the new rows with [`setFormula`](@ref).

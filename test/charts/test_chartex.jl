@@ -106,7 +106,7 @@ end
         (c -> OC.setSeriesErrorBars(c, 1; type = :percent, value = 10), c -> OC.getSeriesErrorBars(c, 1)),
     ]
     # a getter's whole result, as text (a dump, without the memory addresses it shows)
-    seen(x) = replace(sprint(io -> dump(io, x; maxdepth = 12)), r"Ptr\{Nothing\}\(0x[0-9a-f]+\)" => "", r"\s+" => " ")
+    seen(x) = replace(sprint(io -> dump(io, x; maxdepth = 12)), r"Ptr\{Nothing\} ?[@(]+0x[0-9a-f]+\)?" => "", r"\s+" => " ")
     function make(kind)
         xf, ws = _chart_data_sheet()
         c = kind === :histogram ? OC.addChart(ws, :histogram; anchor = "H2:O18", title = "T", xtitle = "X", ytitle = "Y") :

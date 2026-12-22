@@ -332,6 +332,7 @@ function _walk!(st::_PatchState, node::XML.LazyNode, level::Symbol)
             _walk!(st, XML.LazyNode(ch), :rows)
         else
             level === :table && st.rows_started && _write_new_rows!(st, start)
+            level === :table && t == "table:shapes" && _drop_page_frames!(st, ch)
         end
         XML.skip_element!(ch)
     end
@@ -345,6 +346,35 @@ function _walk!(st::_PatchState, node::XML.LazyNode, level::Symbol)
 end
 
 const _AttrChanges = Vector{Pair{String,Union{Nothing,String}}}
+
+# The sheet's `table:shapes` (its shapes anchored to the page) without the charts deleted or moved to
+# cells (`pagegone`): their frames are left out of the copy, and the element too when none is left
+# (ODF has no empty one).
+function _drop_page_frames!(st::_PatchState, ch)
+    gone = st.ws.pagegone
+    (gone === nothing || isempty(gone)) && return
+    ln = XML.LazyNode(ch)
+    sp = XML.sourcespan(ln)
+    drop = UnitRange{Int}[]
+    n = 0
+    sc = XML.Cursor(ln)
+    XML.next!(sc)
+    XML.for_each_child!(sc) do g
+        XML.nodetype(g) === XML.Element || return
+        n += 1
+        gs = XML.sourcespan(XML.LazyNode(g))
+        m = match(_PAGE_OBJ_HREF, SubString(st.src, first(gs), last(gs)))
+        m !== nothing && XML.unescape(String(m.captures[1])) in gone && push!(drop, first(gs):last(gs))
+        XML.skip_element!(g)
+    end
+    length(drop) == n && (drop = [first(sp):last(sp)])
+    for r in drop
+        _copy_to!(st, first(r))
+        st.pos = nextind(st.src, last(r))
+    end
+    return
+end
+const _PAGE_OBJ_HREF = r"<draw:object\b[^>]*?\bxlink:href=\"\./([^\"/]+)\""
 
 # The attribute changes that turn a column or row element with attributes `orig` (repeat,
 # style, default, visibility; `_line_attrs`) into one with the format `r`.

@@ -739,8 +739,8 @@ end
 # is kept, and LibreOffice's refusals (caps, kerning, an outline) are errors.
 function _drawing_run_props(xf, rp::DrawingRunProps)
     out = Pair{String,String}[]
-    for (field, v) in ((:size, rp.size), (:bold, rp.bold), (:italic, rp.italic), (:under, rp.under === nothing ? nothing : Symbol(rp.under)),
-                       (:strike, rp.strike === nothing ? nothing : Symbol(rp.strike)), (:caps, rp.caps), (:baseline, rp.baseline),
+    for (field, v) in ((:size, rp.size), (:bold, rp.bold), (:italic, rp.italic), (:under, rp.under),
+                       (:strike, rp.strike), (:caps, rp.caps), (:baseline, rp.baseline),
                        (:kern, rp.kern), (:spacing, rp.spacing), (:line, rp.line), (:latin, rp.latin), (:ea, rp.ea), (:cs, rp.cs), (:lang, rp.lang),
                        (:fill, rp.fill === nothing || rp.fill.fgcolor === nothing ? nothing : "#" * rp.fill.fgcolor.rgb))
         v === nothing && continue
@@ -766,7 +766,8 @@ const _LEGEND_CORNERS = Dict(:tr => (:r, :t), :topRight => (:r, :t), :tl => (:l,
 The legend's place: `:b` (bottom), `:t`, `:l`, `:r`, and the corners `:tr`, `:tl`, `:bl`, `:br`; a
 corner is a custom position in that corner of the chart.
 `:inherit` removes the position, which LibreOffice reads as `:r`. Whether the legend may overlap the
-plot area, and the series whose entries are hidden. The first two make a legend if the chart has none.
+plot area, and the series whose entries are hidden (on a pie or doughnut, whose legend shows its points,
+the points'). The first two make a legend if the chart has none.
 `expansion` shapes the legend: `:wide`, `:high` or `:balanced` (not for a corner).
 """
 function setLegendPos(c::AbstractChart, pos::Symbol; overlay = nothing, expansion = nothing)
@@ -816,8 +817,20 @@ function setLegendEntryDeleted(c::AbstractChart, positions, deleted::Union{Bool,
     deleted isa Symbol && deleted !== :inherit && throw(ODSError("`deleted` is true, false or :inherit, not `:$deleted`."))
     o = _editable(c)
     _legend_tag(o)
+    v = deleted === true ? "true" : nothing
+    if _chart_class(o) in ("chart:circle", "chart:ring")
+        # a pie's or doughnut's legend shows its points: each its own `loext:hide-legend`
+        n = _series_length(o, 1)
+        for k in positions
+            1 <= k <= n || throw(ODSError("The chart's legend has $n entries, one for each point; there is no entry $k."))
+            v === nothing && getSeriesDataPoint(c, 1, k) === nothing && continue
+            _point_style!(o, 1, k)
+            _set_tag_attrs!(o, _nth_point(o, 1, k), ["loext:hide-legend" => v])
+        end
+        return c
+    end
     for i in positions
-        _set_tag_attrs!(o, _series_start(o, i), ["loext:hide-legend" => deleted === true ? "true" : nothing])
+        _set_tag_attrs!(o, _series_start(o, i), ["loext:hide-legend" => v])
     end
     return c
 end
@@ -942,7 +955,7 @@ function _axis_value(v, what)
 end
 
 """
-    setAxisScaling(c, ax; orientation, min, max) / setAxisMin / setAxisMax / setAxisOrientation -> Chart
+    setAxisScaling(c, ax; orientation, min, max, logBase) / setAxisMin / setAxisMax / setAxisOrientation -> Chart
     setAxisLogBase(c, ax, 10 | :inherit) -> Chart
     setAxisCrosses(c, ax, rule) / setAxisCrossesAt(c, ax, value) -> Chart
     setAxisMajorUnit / setAxisMinorUnit(c, ax, value) -> Chart
@@ -952,8 +965,13 @@ end
 
 An axis' scale and look, in LibreOffice's form. LibreOffice stores a minor unit as the number of
 minor intervals in a major one: it needs a major unit it divides.
+
+`logBase = 10` (or `setAxisLogBase`) makes a value axis logarithmic, and `:inherit` linear again.
+LibreOffice's logarithmic axes are base 10. Such an axis can't have a minimum or maximum of 0 or less:
+to change one that does, set both at once, as in `setAxisScaling(c, :y; logBase = 10, min = 1)`.
 """
-function setAxisScaling(c::AbstractChart, ax; orientation = nothing, min = nothing, max = nothing)
+function setAxisScaling(c::AbstractChart, ax; orientation = nothing, min = nothing, max = nothing, logBase = nothing)
+    _require_writable(c.package, "change a chart")      # first, as the other setters (it reads before it sets)
     attrs = Pair{String,Union{Nothing,String}}[]
     min === nothing || push!(attrs, "chart:minimum" => _axis_value(min, "`min`"))
     max === nothing || push!(attrs, "chart:maximum" => _axis_value(max, "`max`"))
@@ -965,17 +983,25 @@ function setAxisScaling(c::AbstractChart, ax; orientation = nothing, min = nothi
     lo = min isa Real ? min : min === :inherit ? nothing : getAxisMin(c, ax)
     hi = max isa Real ? max : max === :inherit ? nothing : getAxisMax(c, ax)
     lo !== nothing && hi !== nothing && lo >= hi && throw(ODSError("An axis' minimum must be less than its maximum."))
+    # a logarithmic axis (`chart:logarithmic`): LibreOffice's are base 10, and ODF stores no other base
+    if logBase !== nothing
+        logBase === :inherit || logBase isa Real && logBase == 10 ||
+            throw(ODSError("LibreOffice's logarithmic axes are base 10, and ODF stores no other base: give 10 or :inherit."))
+        logBase === :inherit || getChartAxis(c, ax).kind === :valAx ||
+            throw(ODSError("Only a value axis can be logarithmic, not a category or date axis."))
+        push!(attrs, "chart:logarithmic" => logBase === :inherit ? nothing : "true")
+    end
+    islog = logBase === nothing ? getAxisLogBase(c, ax) !== nothing : logBase !== :inherit
+    if islog && !(min === nothing && max === nothing && logBase === nothing)
+        for x in (lo, hi)
+            x === nothing || x > 0 ||
+                throw(ODSError("A logarithmic axis can't have a bound of 0 or less; got $x. Set `min` and `max` with " *
+                               "`setAxisScaling`, or give `:inherit` for automatic ones."))
+        end
+    end
     return _axis_set!(c, ax, attrs)
 end
-# A logarithmic axis (`chart:logarithmic`): LibreOffice's are base 10, and ODF stores no other base, so
-# another is refused. `:inherit` makes the axis linear again.
-function setAxisLogBase(c::AbstractChart, ax, base)
-    base === :inherit && return _axis_set!(c, ax, ["chart:logarithmic" => nothing])
-    base isa Real && base == 10 ||
-        throw(ODSError("LibreOffice's logarithmic axes are base 10, and ODF stores no other base: give 10 or :inherit."))
-    _check_value_axis(c, ax)
-    return _axis_set!(c, ax, ["chart:logarithmic" => "true"])
-end
+setAxisLogBase(c::AbstractChart, ax, base) = setAxisScaling(c, ax; logBase = base)
 setAxisMin(c::AbstractChart, ax, v) = setAxisScaling(c, ax; min = v)
 setAxisMax(c::AbstractChart, ax, v) = setAxisScaling(c, ax; max = v)
 setAxisOrientation(c::AbstractChart, ax, v::Symbol) = setAxisScaling(c, ax; orientation = v)
@@ -1110,28 +1136,86 @@ end
 
 """
     addSeriesTrendline(c, i, kind = :linear; order, period, name, forward, backward, intercept,
-                 displayEquation = false, displayRSquared = false) -> Chart
+                       displayEquation = false, displayRSquared = false) -> Chart
     deleteSeriesTrendlines(c, i) -> Chart
 
-A trendline on series `i`, LibreOffice's Insert ▸ Trend Line: `kind` `:linear`, `:log`,
-`:exp`, `:power`, `:poly` (with `order`, 2 to 6) or `:movingAvg` (with `period`); its `name`;
-extrapolation `forward` and `backward`; a forced `intercept`; the equation and R² shown.
+Add a trendline to series `i`, as LibreOffice's *Insert ▸ Trend Line* does. A series can have
+several. A new one is a dotted line in the series' colour, 1.5 points wide.
+
+`kind` is one of:
+
+| `kind` | Trendline |
+|:-------|:----------|
+| `:linear` | straight line |
+| `:log` | logarithmic |
+| `:exp` | exponential |
+| `:power` | power |
+| `:poly` | polynomial of the given `order`, 2 to 6 |
+| `:movingAvg` | moving average over `period` points: 2 or more, but fewer than the series has |
+
+- `name` is what the legend calls it. Without one LibreOffice makes a name, such as `Linear (Sales)`.
+- `forward` and `backward` carry the line on past the data, by so many categories, or units of
+  the X axis on a scatter chart. Neither may be negative.
+- `intercept` is where the line must cross the Y axis: for `:linear`, `:exp` and `:poly` only.
+- `displayEquation` and `displayRSquared` show its equation and R² on the chart.
+
+A moving average takes only `period` and `name`: LibreOffice draws one given more as a straight line.
+
+LibreOffice draws trendlines on column, bar, line, area and scatter charts that aren't stacked
+or 3-D, and on histograms. On any other it is an error: on a stacked chart it would draw the
+line from the series' own values, not where the series is drawn.
+
+```julia
+using OpenDocumentSpreadsheets.Charts
+
+ods = openods("budget.ods"; mode = "rw")
+c = addChart(ods["Income"], :line; anchor = "F2:M18")
+addSeries(c, "B2:B13"; categories = "A2:A13")
+addSeriesTrendline(c, 1; forward = 2, displayRSquared = true)
+addSeriesTrendline(c, 1, :movingAvg; period = 3, name = "3-month average")
+```
+
+[`getSeriesTrendlines`](@ref) reads them, and `deleteSeriesTrendlines` deletes them all.
 """
 function addSeriesTrendline(c::AbstractChart, i::Integer, kind::Symbol = :linear; order = nothing, period = nothing, name = nothing,
                       forward = nothing, backward = nothing, intercept = nothing, displayEquation::Bool = false,
                       displayRSquared::Bool = false)
     haskey(_TREND_ODF, kind) || throw(ODSError("Unknown trendline `:$kind`: use :linear, :log, :exp, :power, :poly or :movingAvg."))
-    kind === :poly && !(order isa Integer && 2 <= order <= 6) && throw(ODSError("A polynomial trendline needs an `order` of 2 to 6."))
-    kind === :movingAvg && !(period isa Integer && period >= 2) && throw(ODSError("A moving average needs a `period` of 2 or more."))
+    if kind === :poly
+        order isa Integer && 2 <= order <= 6 || throw(ODSError("A polynomial trendline needs an `order` of 2 to 6."))
+    elseif order !== nothing
+        throw(ODSError("`order` is only for a `:poly` trendline."))
+    end
+    if kind === :movingAvg
+        period isa Integer && period >= 2 || throw(ODSError("A moving average needs a `period` of 2 or more."))
+        all(isnothing, (forward, backward, intercept)) && !displayEquation && !displayRSquared ||
+            throw(ODSError("A moving average takes only `period` and `name`: LibreOffice draws one given more as a straight line."))
+    elseif period !== nothing
+        throw(ODSError("`period` is only for a `:movingAvg` trendline."))
+    end
+    intercept === nothing || kind in (:linear, :exp, :poly) ||
+        throw(ODSError("LibreOffice sets the intercept only of `:linear`, `:exp` and `:poly` trendlines, not of a `:$kind` one."))
+    fwd, bwd = (v === nothing ? nothing : _number_arg(v, w; least = 0) for (v, w) in ((forward, "`forward`"), (backward, "`backward`")))
+    cross = intercept === nothing ? nothing : _number_arg(intercept, "`intercept`")
+    tag, stack = _series_drawing(c, i)
+    tag in (:barChart, :lineChart, :areaChart, :scatterChart, :histogram) && stack === :none ||
+        throw(ODSError("LibreOffice draws trendlines only on column, bar, line, area and scatter charts that aren't stacked or 3-D, and on histograms, not on a $(_kind_words(c)) chart."))
+    if kind === :movingAvg
+        n = _point_count(c, i)
+        n > 0 && period >= n && throw(ODSError("The `period` of a moving average must be less than the number of points, $n; got $period: LibreOffice would draw nothing."))
+    end
     o = _editable(c)
     p = ["chart:regression-type" => _TREND_ODF[kind]]
     order === nothing || push!(p, "chart:regression-max-degree" => string(order))
     period === nothing || push!(p, "chart:regression-period" => string(period))
     name === nothing || push!(p, "chart:regression-name" => String(name))
-    forward === nothing || push!(p, "loext:regression-extrapolate-forward" => _num_text(forward))
-    backward === nothing || push!(p, "loext:regression-extrapolate-backward" => _num_text(backward))
-    intercept === nothing || append!(p, ["chart:regression-force-intercept" => "true", "chart:regression-intercept-value" => _num_text(intercept)])
-    st = _add_style!(o, "<style:chart-properties" * join(" $k=\"$(_esc(v))\"" for (k, v) in p) * "/>")
+    fwd === nothing || push!(p, "loext:regression-extrapolate-forward" => fwd)
+    bwd === nothing || push!(p, "loext:regression-extrapolate-backward" => bwd)
+    cross === nothing || append!(p, ["chart:regression-force-intercept" => "true", "chart:regression-intercept-value" => cross])
+    col = _series_color(c, i, tag in (:barChart, :areaChart))
+    look = "<style:graphic-properties draw:stroke=\"dash\" draw:stroke-dash=\"$(_ensure_dash!(o, :sysDot))\" " *
+           "svg:stroke-width=\"$(_pts(1.5))\" svg:stroke-color=\"$col\" svg:stroke-linecap=\"round\"/>"
+    st = _add_style!(o, "<style:chart-properties" * join(" $k=\"$(_esc(v))\"" for (k, v) in p) * "/>" * look)
     eq = displayEquation || displayRSquared ? "<chart:equation chart:display-equation=\"$displayEquation\" chart:display-r-square=\"$displayRSquared\"/>" : ""
     _insert_in_series!(o, i, "<chart:regression-curve chart:style-name=\"$st\"" * (isempty(eq) ? "/>" : ">" * eq * "</chart:regression-curve>");
                        before = ("<chart:error-indicator", "<chart:data-point", "<chart:data-label"))
@@ -1139,31 +1223,112 @@ function addSeriesTrendline(c::AbstractChart, i::Integer, kind::Symbol = :linear
 end
 deleteSeriesTrendlines(c::AbstractChart, i::Integer) = (o = _editable(c); _remove_in_series!(o, i, c -> XML.tag(c) == "chart:regression-curve"); c)
 
-const _ERR_ODF = Dict(:fixed => "constant", :percent => "percentage", :stdDev => "standard-deviation", :stdErr => "standard-error",
-                      :range => "cell-range")
+# A finite number as text, at least `least`.
+function _number_arg(v, what; least = nothing)
+    v isa Real && !(v isa Bool) && isfinite(v) || throw(ODSError("$what must be a finite number; got $(repr(v))."))
+    least === nothing || v >= least || throw(ODSError("$what must be at least $least; got $v."))
+    return _num_text(v)
+end
+
+# What series `i` is drawn as, for the checks of trendlines and error bars: its group's type
+# (`:barChart`, …, a 3-D one's `:bar3DChart`, …), and the chart's stacking: `:none`,
+# `:stacked` or `:percent`.
+function _series_drawing(c::AbstractChart, i::Integer)
+    doc = _doc(c)
+    ss = _series_nodes(doc)
+    1 <= i <= length(ss) || throw(ODSError("The chart has $(length(ss)) series; there is no series $i."))
+    pa = _plot_area(doc)
+    st = pa === nothing ? Dict{String,String}() : _style(doc, pa)
+    stack = get(st, "chart:percentage", "") == "true" ? :percent : get(st, "chart:stacked", "") == "true" ? :stacked : :none
+    return _series_tag(doc, ss[i]), stack
+end
+# The chart's kind in a message: "`:column`", "3-D `:column`".
+_kind_words(c::AbstractChart) = (any(g -> endswith(string(g.kind), "3DChart"), getChartGroups(c)) ? "3-D " : "") * "`$(repr(getChartKind(c)))`"
+# How many cells series `i`'s values have (0 when they can't be read).
+function _point_count(c::AbstractChart, i::Integer)
+    a = _series_addrs(_doc(c))[i]
+    return a.values === nothing ? 0 : length(_chart_ref(c.package, a.values).data)
+end
+# The colour series `i` is drawn in: its own fill (bars, areas) or line, else the palette's
+# colour for its place, as LibreOffice gives it.
+function _series_color(c::AbstractChart, i::Integer, filled::Bool)
+    doc = _doc(c)
+    d = _style(doc, _series_nodes(doc)[i])
+    for k in (filled ? ("draw:fill-color", "svg:stroke-color") : ("svg:stroke-color", "draw:fill-color"))
+        v = get(d, k, nothing)
+        v === nothing || return v
+    end
+    return _PALETTE[mod1(i, length(_PALETTE))]
+end
+
+# (`_ERR_ODF`, the error bar types as ODF writes them, is in format.jl, beside the getter's table.)
 
 """
     setSeriesErrorBars(c, i; type, value, plus, minus, bars = :both, direction = :y) -> Chart
     deleteSeriesErrorBars(c, i) -> Chart
 
-Error bars on series `i`, LibreOffice's Insert ▸ Y Error Bars: `type` `:fixed`,
-`:percent` or `:stdDev` (with `value`), `:stdErr`, or `:range` (with the cells `plus` and `minus`);
-`bars` `:both`, `:plus` or `:minus`; `direction` `:y` or `:x` (XY charts).
+Give series `i` error bars, as LibreOffice's *Insert ▸ Y Error Bars* does, in place of any it
+has in the same direction.
+
+`type` says how long they are:
+
+| `type` | Length |
+|:-------|:-------|
+| `:fixed` | `value`, in the units of the axis |
+| `:percent` | `value` percent of each point |
+| `:stdDev` | `value` standard deviations of the series |
+| `:stdErr` | the standard error of the series |
+| `:range` | from the cells `plus` and `minus`, one for each point. References are as for [`addSeries`](@ref) |
+
+`value` may not be negative. `bars` is `:both`, `:plus` or `:minus`. `direction` is `:y`, along
+the value axis, or `:x` for horizontal ones on a scatter chart, which can have both.
+
+LibreOffice draws error bars on column, bar, line, area and scatter charts, stacked or not,
+but not percent-stacked or 3-D, and on histograms. On any other it is an error: it draws none
+on a bubble chart, and on a stock chart it wouldn't even save the file.
+
+```julia
+using OpenDocumentSpreadsheets.Charts
+
+ods = openods("budget.ods"; mode = "rw")
+sh = ods["Income"]
+c = addChart(sh, :column; anchor = "F2:M18")
+addSeries(c, "B2:B13"; categories = "A2:A13")
+setSeriesErrorBars(c, 1; type = :percent, value = 5)
+
+for r in 2:13; sh[r, 4] = 50.0; sh[r, 5] = 20.0; end   # how far above and below
+setSeriesErrorBars(c, 1; type = :range, plus = "D2:D13", minus = "E2:E13")
+```
+
+[`getSeriesErrorBars`](@ref) reads them, and `deleteSeriesErrorBars` deletes them, in both directions.
 """
 function setSeriesErrorBars(c::AbstractChart, i::Integer; type::Symbol, value = nothing, plus = nothing, minus = nothing,
                       bars::Symbol = :both, direction::Symbol = :y)
     haskey(_ERR_ODF, type) || throw(ODSError("Unknown error bar type `:$type`: use :fixed, :percent, :stdDev, :stdErr or :range."))
     bars in (:both, :plus, :minus) || throw(ODSError("`bars` is :both, :plus or :minus."))
     direction in (:x, :y) || throw(ODSError("`direction` is :x or :y."))
-    type in (:fixed, :percent, :stdDev) && !(value isa Real) && throw(ODSError("Error bars of type `:$type` need a `value`."))
-    type === :range && plus === nothing && minus === nothing && throw(ODSError("Error bars from cells need `plus` or `minus`."))
+    val = nothing
+    if type in (:fixed, :percent, :stdDev)
+        value === nothing && throw(ODSError("Error bars of type `:$type` need a `value`."))
+        val = _number_arg(value, "`value`"; least = 0)
+    end
+    if type === :range
+        plus === nothing && minus === nothing && throw(ODSError("Error bars from cells need `plus` or `minus`."))
+    elseif !(plus === nothing && minus === nothing)
+        throw(ODSError("`plus` and `minus` are only for error bars of type `:range`."))
+    end
+    tag, stack = _series_drawing(c, i)
+    tag in (:barChart, :lineChart, :areaChart, :scatterChart, :histogram) && stack !== :percent ||
+        throw(ODSError("LibreOffice draws error bars only on column, bar, line, area and scatter charts that aren't percent-stacked or 3-D, and on histograms, not on a $(_kind_words(c)) chart."))
+    direction === :y || tag === :scatterChart ||
+        throw(ODSError("Only scatter charts have error bars in the `:x` direction, not a $(_kind_words(c)) chart."))
     o = _editable(c)
     _delete_error_bars!(o, i, direction)          # this direction's only: the other's were lost
     p = ["chart:error-category" => _ERR_ODF[type], "chart:error-upper-indicator" => string(bars !== :minus),
          "chart:error-lower-indicator" => string(bars !== :plus)]
-    type === :fixed && append!(p, ["chart:error-upper-limit" => _num_text(value), "chart:error-lower-limit" => _num_text(value)])
-    type === :percent && push!(p, "chart:error-percentage" => _num_text(value))
-    push!(p, "loext:std-weight" => type === :stdDev ? _num_text(value) : "1")
+    type === :fixed && append!(p, ["chart:error-upper-limit" => val, "chart:error-lower-limit" => val])
+    type === :percent && push!(p, "chart:error-percentage" => val)
+    push!(p, "loext:std-weight" => type === :stdDev ? val : "1")
     plus === nothing || push!(p, "chart:error-upper-range" => _odf_range(plus, c.sheet))
     minus === nothing || push!(p, "chart:error-lower-range" => _odf_range(minus, c.sheet))
     st = _add_style!(o, "<style:chart-properties" * join(" $k=\"$(_esc(v))\"" for (k, v) in p) * "/>" *
@@ -1208,16 +1373,42 @@ function setAxisLabelArrangement(c::AbstractChart, ax; stagger = nothing, overla
 end
 
 """
-    setSeriesExplosion(c, i, pct; point = nothing) -> Chart
+    setSeriesExplosion(c, i, percent; point = nothing) -> Chart
 
-How far a pie or doughnut series (or one point) is pulled out, in percent of the radius (LibreOffice's
-`chart:pie-offset`).
+Pull the slices of a pie or doughnut chart out from its centre, or only that of data point
+`point`, counting from 1. `percent` is how far, from 0 to 400 percent of the radius, and
+`:inherit` removes the setting.
+
+Without `point` it moves every slice, those set one by one included. So set single slices
+afterwards.
+
+```julia
+using OpenDocumentSpreadsheets.Charts
+
+ods = openods("budget.ods"; mode = "rw")
+c = addChart(ods["Income"], :pie; anchor = "F2:M18")
+addSeries(c, "B2:B7"; categories = "A2:A7")
+setSeriesExplosion(c, 1, 5)                  # every slice a little
+setSeriesExplosion(c, 1, 25; point = 2)      # the second slice further
+```
+
+See [`getSeriesExplosion`](@ref).
 """
-function setSeriesExplosion(c::AbstractChart, i::Integer, pct::Integer; point = nothing)
-    0 <= pct <= 100 || throw(ODSError("An explosion is 0 to 100 percent."))
+function setSeriesExplosion(c::AbstractChart, i::Integer, pct::Union{Integer,Symbol}; point = nothing)
+    pct === :inherit || (pct isa Integer && 0 <= pct <= 400) || throw(ODSError("An explosion is 0 to 400 percent, or `:inherit`; got $(repr(pct))."))
     o = _editable(c)
-    _chart_class(o) in ("chart:circle", "chart:ring") || throw(ODSError("Explosion is for pie and doughnut charts."))
-    st = point === nothing ? _series_style!(o, i) : _point_style!(o, i, point)
-    _set_style_attrs!(o, st, ["chart:pie-offset" => string(pct)])
+    _chart_class(o) in ("chart:circle", "chart:ring") || throw(ODSError("Only the slices of pie and doughnut charts can be pulled out, not a $(_kind_words(c)) chart."))
+    set!(st) = pct === :inherit ? _del_style_attrs!(o, st, ["chart:pie-offset"]) : _set_style_attrs!(o, st, ["chart:pie-offset" => string(pct)])
+    if point !== nothing
+        set!(_point_style!(o, i, point))
+        return c
+    end
+    # the points' own settings go: a point's style may be another point's too, so each its own first
+    for p in _tkids(o, _series_start(o, i), "chart:data-point")
+        st = _tget(o, p, "chart:style-name")
+        (st === nothing || _style_attr(o, st, "chart:pie-offset"; element = "style:chart-properties") === nothing) && continue
+        _del_style_attrs!(o, _own_style!(o, p), ["chart:pie-offset"])
+    end
+    set!(_series_style!(o, i))
     return c
 end

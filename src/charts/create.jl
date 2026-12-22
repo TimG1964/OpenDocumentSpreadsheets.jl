@@ -98,6 +98,7 @@ function _new_chart_text(kind::Symbol; title, subtitle, xtitle, ytitle, threeD::
           """<style:style style:name="ch10" style:family="chart"><style:graphic-properties draw:fill-color="#d9d9d9"/></style:style>""",
           """<style:style style:name="ch11" style:family="chart"><style:chart-properties chart:auto-position="true"/>""", _text_pt(11), "</style:style>",
           """<style:style style:name="ch12" style:family="chart"><style:chart-properties chart:auto-position="true" style:rotation-angle="90"/>""", _text_pt(11), "</style:style>",
+          pie ? _PIE_X_STYLE("ch13") : "",
           "</office:automatic-styles><office:body><office:chart>",
           """<chart:chart svg:width="16cm" svg:height="9cm" xlink:href=".." xlink:type="simple" chart:class="$class\"""",
           kind === :pieOfPie ? " loext:sub-pie=\"true\" loext:split-position=\"2\"" : kind === :barOfPie ? " loext:sub-bar=\"true\" loext:split-position=\"2\"" : "",
@@ -113,6 +114,10 @@ function _new_chart_text(kind::Symbol; title, subtitle, xtitle, ytitle, threeD::
         ytitle === nothing || print(io, """<chart:title chart:style-name="ch12">""", _title_paras(ytitle), "</chart:title>")
         print(io, """<chart:grid chart:style-name="ch8" chart:class="major"/></chart:axis>""")
         threeD && print(io, """<chart:axis chart:dimension="z" chart:name="primary-z" chart:style-name="ch6"/>""")
+    else
+        # LibreOffice's pie: axes it doesn't draw, the x axis holding the categories, reversed (clockwise)
+        print(io, """<chart:axis chart:dimension="x" chart:name="primary-x" chart:style-name="ch13"/>""",
+              """<chart:axis chart:dimension="y" chart:name="primary-y" chart:style-name="ch7"><chart:grid chart:style-name="ch8" chart:class="major"/></chart:axis>""")
     end
     print(io, """<chart:wall chart:style-name="ch9"/><chart:floor chart:style-name="ch10"/></chart:plot-area>""",
           "</chart:chart></office:chart></office:body></office:document-content>")
@@ -503,8 +508,9 @@ function addSeries(c::Chart, values; categories = nothing, name = nothing, name_
     xy && markers === false && line !== true && throw(ODSError("An XY series without markers needs `line = true`."))
     (pie && color !== nothing) && throw(ODSError("A $(class == "chart:ring" ? "doughnut" : "pie")'s points are coloured one by one: `color` is for other charts."))
     pie && _has_series(o) && throw(ODSError("A pie or doughnut chart has one series."))
-    vals = _odf_range(values, c.sheet)
-    cats = categories === nothing ? nothing : _odf_range(categories, c.sheet)
+    sheet = c.sheet
+    vals = _odf_range(values, sheet)
+    cats = categories === nothing ? nothing : _odf_range(categories, sheet)
     # categories belong to the x axis
     if cats !== nothing && !xy && !bubble
         cp = _tfirst(o, "chart:categories")
@@ -526,7 +532,7 @@ function addSeries(c::Chart, values; categories = nothing, name = nothing, name_
     end
     smooth === true && !smoothed && _set_style_attrs!(o, plot, ["chart:interpolation" => "cubic-spline"])
     k = nseries + 1
-    col, slot = something(_color_spec(xf, color), (_PALETTE[mod1(k, length(_PALETTE))], nothing))
+    col, slot = color === nothing ? (_new_series_color(o, k), nothing) : _color_spec(xf, color)
     # the series' style
     chartprops = Pair{String,String}[]
     autosym = plotattr("chart:symbol-type") == "automatic"
@@ -557,11 +563,11 @@ function addSeries(c::Chart, values; categories = nothing, name = nothing, name_
     io = IOBuffer()
     serclass = combo ? (group === :line ? "chart:line" : "chart:bar") : class == "chart:ring" ? "chart:circle" : class
     if bubble
-        print(io, "<chart:series chart:style-name=\"$st\" chart:values-cell-range-address=\"", _esc(_odf_range(bubble_sizes, c.sheet)), "\"")
+        print(io, "<chart:series chart:style-name=\"$st\" chart:values-cell-range-address=\"", _esc(_odf_range(bubble_sizes, sheet)), "\"")
     else
         print(io, "<chart:series chart:style-name=\"$st\" chart:values-cell-range-address=\"", _esc(vals), "\"")
     end
-    name_ref === nothing || print(io, " chart:label-cell-address=\"", _esc(_odf_range(name_ref, c.sheet)), "\"")
+    name_ref === nothing || print(io, " chart:label-cell-address=\"", _esc(_odf_range(name_ref, sheet)), "\"")
     name === nothing || print(io, " loext:label-string=\"", _esc("\"" * replace(String(name), "\"" => "\"\"") * "\""), "\"")
     combo && group === :line && print(io, " chart:attached-axis=\"secondary-y\"")
     print(io, " chart:class=\"$serclass\">")
@@ -576,6 +582,24 @@ function addSeries(c::Chart, values; categories = nothing, name = nothing, name_
     print(io, "</chart:series>")
     _insert_before!(o, _tfirst(o, "chart:stock-gain-marker") !== nothing ? "<chart:stock-gain-marker" : "<chart:wall", String(take!(io)))
     return c
+end
+
+# The colour of a new `k`th series: LibreOffice's for its place, or, when another series has that one,
+# the first of LibreOffice's colours not in use (its place's, when all are).
+function _new_series_color(o, k::Int)
+    used = Set{String}()
+    for p in _tall(o, "chart:series")
+        st = _tget(o, p, "chart:style-name")
+        st === nothing && continue
+        for key in ("draw:fill-color", "svg:stroke-color")
+            v = _style_attr(o, st, key)
+            v === nothing || push!(used, lowercase(v))
+        end
+    end
+    col = _PALETTE[mod1(k, length(_PALETTE))]
+    col in used || return col
+    j = findfirst(x -> !(x in used), _PALETTE)
+    return j === nothing ? col : _PALETTE[j]
 end
 
 # A stock chart's series, by position (LibreOffice's): with volume, the first is
@@ -608,9 +632,21 @@ function _add_stock_series!(c::Chart, o, vals, name, name_ref, color)
     return c
 end
 
+# The style of a pie's x axis, as LibreOffice writes it: reversed, so the slices go clockwise.
+_PIE_X_STYLE(name) = """<style:style style:name="$name" style:family="chart" style:data-style-name="N0"><style:chart-properties chart:display-label="true" chart:logarithmic="false" chart:reverse-direction="true" text:line-break="false" chart:link-data-style-to-source="true" chart:axis-position="0"/><style:graphic-properties svg:stroke-color="#b3b3b3"/>""" * _TEXT10 * "</style:style>"
+
 function _add_categories!(o, cats::AbstractString)
     p = _tfirst(o, "chart:axis"; pred = n -> _tattr(n, "chart:name") == "primary-x")
-    p === nothing && return                    # a pie: no axes; its categories are the chart's
+    if p === nothing
+        # a pie made without axes (as this package made them before): LibreOffice keeps its categories
+        # on its x axis, so it gets one
+        _chart_class(o) in ("chart:circle", "chart:ring") || return
+        st = _next_style_name(o)
+        _tappend!(o, _auto_styles(o), _tfrag1(_PIE_X_STYLE(st)))
+        _insert_before!(o, _has_series(o) ? "<chart:series" : "<chart:wall",
+                        "<chart:axis chart:dimension=\"x\" chart:name=\"primary-x\" chart:style-name=\"$st\"/>")
+        p = _tfirst(o, "chart:axis"; pred = n -> _tattr(n, "chart:name") == "primary-x")
+    end
     _check_xml_text(cats)
     cat = XML.Element("chart:categories"; Symbol("table:cell-range-address") => cats)
     # after the axis' title: ODF's order is title, categories, grids
@@ -666,8 +702,8 @@ end
 """
     deleteChart(c::AbstractChart) -> Nothing
 
-Removes a chart: its frame and, at the next save, its object. A chart anchored to the page (not
-to a cell) can't be removed, as pictures on the page can't.
+Removes a chart: its frame and, at the next save, its object. A chart anchored to the page, as a
+chart sheet's is, goes too: its sheet stays, without it.
 """
 function deleteChart(c::AbstractChart)
     xf = c.package
@@ -697,8 +733,11 @@ function deleteChart(c::AbstractChart)
             return nothing
         end
     end
-    _is_page_frame(ws, c.name) &&
-        throw(ODSError("The chart `$(c.name)` is anchored to the page, and can't be removed here (as pictures on the page can't)."))
+    if _is_page_frame(ws, c.name)                    # the file's, on the page: left out of its `table:shapes`
+        _page_gone!(ws, c.name)
+        delete!(xf.chartobjs, c.name)
+        return nothing
+    end
     fe = _frame_edit!(ws, rc...)
     k = findfirst(m -> _href_object(m.first) == c.name, fe.moved)   # a frame a delete moved here
     k === nothing ? push!(fe.objremoved, c.name) : deleteat!(fe.moved, k)
@@ -707,4 +746,6 @@ function deleteChart(c::AbstractChart)
     return nothing
 end
 
-_is_page_frame(ws, name) = any(ff -> ff.row == 0 && _href_object(ff.xml) == name, _file_frames(ws))
+_is_page_frame(ws, name) = !(ws.pagegone !== nothing && name in ws.pagegone) &&
+    any(ff -> ff.row == 0 && _href_object(ff.xml) == name, _file_frames(ws))
+_page_gone!(ws, name) = (ws.pagegone === nothing && (ws.pagegone = Set{String}()); push!(ws.pagegone, name))

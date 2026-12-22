@@ -14,7 +14,7 @@ const _REF_ATTRS = Set(["table:formula", "table:expression", "table:condition", 
     "draw:notify-on-update-of-ranges", "chart:values-cell-range-address", "chart:label-cell-address",
     "chart:cell-range-address", "chart:error-upper-range", "chart:error-lower-range", "calcext:value", "calcext:base-cell-address", "calcext:target-range-address",
     "style:condition", "style:base-cell-address",
-    "calcext:cell-address", "calcext:data-range"])
+    "calcext:cell-address", "calcext:data-range", "table:buttons"])
 
 """
     RefRewriter(ops, src)
@@ -37,7 +37,7 @@ end
 RefRewriter(ops::Vector{RefOp}, cf::Dict{Tuple{String,String},Tuple{String,String}}, src::String, hits::Vector{Int}) =
     RefRewriter(ops, cf, src, hits, RefOp[op for op in ops if !(op isa SheetCopy)])
 
-const _REF_RX = r"(?:formula|expression|condition|range-address|cell-address|print-ranges|calcext:value|notify-on-update-of-ranges|error-upper-range|error-lower-range|data-range)="
+const _REF_RX = r"(?:formula|expression|condition|range-address|cell-address|print-ranges|calcext:value|notify-on-update-of-ranges|error-upper-range|error-lower-range|data-range|table:buttons)="
 
 # The start tags in s[a:b] holding a registered attribute (sorted).
 function _ref_hits(s::String, a::Int = 1, b::Int = ncodeunits(s))
@@ -158,13 +158,14 @@ function _new_attr_values(rw::RefRewriter, tag::AbstractString, attrs::Vector{Pa
         base = get_("table:base-cell-address")
         bs = _ctx_sheet(base, sheet)
         # elements LibreOffice drops: a validation based on a deleted sheet, and a
-        # conditional format or database range whose target is gone
+        # conditional format, database range or pivot table whose target is gone
         if tag == "table:content-validation" && base !== nothing
             sheetops = RefOp[op for op in rw.ops if !(op isa LineShift)]
             _replay(_rl, base, sheetops, bs, 0, 0) == "#REF!" && return :drop
         end
         for (k, dropk) in (("calcext:target-range-address", "calcext:conditional-format"),
-                           ("table:target-range-address", "table:database-range"))
+                           ("table:target-range-address", "table:database-range"),
+                           ("table:target-range-address", "table:data-pilot-table"))
             tag == dropk || continue
             v = get_(k)
             v === nothing && continue

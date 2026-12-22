@@ -62,6 +62,7 @@ Base.@kwdef mutable struct Worksheet
     sortclear::Union{Nothing,Set{Tuple{Int,Int}}} = nothing  # cells a sort filled from others: the paragraphs and shapes of their original are not theirs
     cfs::Union{Nothing,CfState} = nothing    # its conditional formats, once read
     pagecharts::Union{Nothing,Vector{ImageData}} = nothing  # charts added anchored to the page: a chart sheet's
+    pagegone::Union{Nothing,Set{String}} = nothing  # its file's charts on the page deleted or moved to cells, by object name
     sparks::Union{Nothing,SparkState} = nothing  # its sparkline groups, once read
     filerich::Union{Nothing,Vector{Tuple{Int,Int,Int,Int,String,String}}} = nothing  # the cells of its file with rich text, once read
     # whether a setter has run on it (`_require_writable`): a patched save then writes it again, so an
@@ -76,7 +77,7 @@ Worksheet(xf, name, index, entry, visible, store, localnames, lock) =
 isnewsheet(ws::Worksheet) = ws.entry === nothing
 
 # A structural edit whose references the save rewrites: `LineShift`, `SheetRename`, `SheetDelete`,
-# `SheetCopy`, `RowMove` (formula/refs.jl).
+# `SheetCopy`, `CopyMove` (formula/refs.jl).
 abstract type RefOp end
 
 """
@@ -115,10 +116,15 @@ Base.@kwdef mutable struct ODSFile
     hasdraw::Union{Nothing,Bool} = nothing   # whether the content holds any `<draw:` element, once known
     valedits::ValEdits = ValEdits()          # validation rules read and added
     dbedits::DBEdits = DBEdits()             # database ranges (tables) read, added and changed
+    pivots::Union{Nothing,Vector{PivotPlace}} = nothing  # the file's pivot tables, and where they are now
     chartobjs::Dict{String,ChartObj} = Dict{String,ChartObj}()  # charts added or edited, by object name
     # what failed part-way through a structural edit, which leaves the model half-changed: the
     # file can still be read, but not edited or saved
     broken::Union{Nothing,String} = nothing
+    # what may have put the saved results of formulas out of date (`_results_out_of_date`): a value, a
+    # formula, a name, or the rows, columns or sheets changed; or only rows hidden or shown
+    changed::Bool = false
+    rowshidden::Bool = false
     # the charts' documents as their getters read them, by object name: (the object's version and the
     # operations so far, the document), parsed once per version
     chartdocs::Dict{String,Any} = Dict{String,Any}()

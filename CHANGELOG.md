@@ -1,5 +1,133 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **`clearFormulaValues`** removes the results saved with formulas, in a file, a sheet or some cells, and
+  returns how many formulas had one. It takes XLSX.jl's arguments.
+- **Formulas can refer to tables by name**, in `setFormula` and in a defined name's formula:
+  `=SUM(Sales[Qty])`, `=SUM(Sales[[Qty]:[Total]])`, `=COUNTA(Sales[#All])`, and, in a cell of the
+  table, `=[@Qty]*[@Price]`. They are stored as cell ranges, as LibreOffice saves them. An unknown
+  table or column is an error, and so is `[@Qty]` outside a table. Before, the text was stored as
+  given, and LibreOffice showed an error. `settotals!`'s custom formulas take the same references.
+- **`renamecolumn!`, `resizetable!` and `addtablecolumn!`** rename a table's column, change the cells a
+  table covers, and add a column at its right, with values or a formula. They take XLSX.jl's
+  arguments and make its checks, except where LibreOffice allows more (a table may overlap others).
+- **`getSeriesName`, `getSeriesNameRange`, `getChartSeriesCount` and `setSeriesName` work on every
+  chart**, as XLSX.jl's do. Before, they worked only on histograms (`ChartEx`). `setSeriesName` takes a
+  `CellRef` or `SheetCellRef` to take the name from a cell; a string is always text.
+- **`setAxisScaling` takes `logBase`** (10, or `:inherit` for a linear axis), as XLSX.jl's does.
+- **Charts already made can be changed**, with XLSX.jl's functions: `setSeriesRange` changes the cells a
+  series plots, keeping its name and look; `deleteSeries` deletes a series, the others keeping their
+  colours, formatting and legend entries; `setChartAnchor` moves or resizes a chart; `setPlotAreaFill`
+  and `setChartSpaceFill` set the plot area's and the whole chart's fill; `setDataLabelPosition` sets
+  where a series' or a point's labels go, refusing a position LibreOffice would replace for that kind of
+  chart, and `getDataLabelPosition` takes a series and a point. `setChartAnchor` moves a chart anchored
+  to the page, as a chart sheet's is, onto cells; a flat file's (`.fods`) own charts can't be moved.
+- **`refreshChartData`** writes the copy of a chart's data LibreOffice keeps in the chart (its local
+  table) from the cells now, for a chart, a sheet or a file, as LibreOffice writes it. Programs that
+  show a chart without its cells, and LibreOffice for a chart copied out of the spreadsheet, draw from
+  it: a chart made here had none, and a file's own charts kept an old one. Histograms, whose bins
+  LibreOffice works out, are skipped.
+- **On a pie or doughnut chart, `setLegendEntryDeleted` and `getLegendEntryDeleted` work on its points**,
+  whose entries its legend shows, as XLSX.jl's do. Before, they took series, and a pie has one.
+- **`setSeriesExplosion` takes `:inherit`**, which removes the setting, and goes up to 400 percent, as
+  XLSX.jl's does. Before, it stopped at 100, though LibreOffice draws more.
+- **`deleteChart` deletes a file's own chart anchored to the page.** Before, that was an error.
+
+### Changed
+
+- **Breaking: chart settings that are one of a fixed list of words read back as a `Symbol`**, as they
+  are set, and as XLSX.jl's do. Before, they were a `String`. **Code such as `line.dash == "solid"`
+  now gives `false`, with no error.** The fields are `DrawingLine`'s `dash`, `cap`, `compound` and
+  `join`; `DrawingRunProps`' `under`, `strike` and `caps` (so `getLabelTextProp` too);
+  `DrawingParaProps`' `align`; `DrawingBodyProps`' `vertical`, `wrap`, `anchor`, `vertoverflow` and
+  `horzoverflow`; and `DrawingShapeProps`' `bwmode`. The keyword constructors take either.
+  A `DrawingFill`'s `preset` stays a `String`, unlike XLSX.jl's: in a LibreOffice file it is a name
+  anyone can give, such as `"Black 45 Degrees"`.
+- **Breaking: a dash made here reads back as the name `setSeriesLine` took**: `dash = :sysDot` reads
+  back as `:sysDot`. Before, it was the name in the file, `"odsfDashSysDot"`. Another file's dash
+  reads as its name in the file, as a `Symbol`.
+- **Breaking: error bars read back with the words that set them.** A `ChartErrorBars`' `value_type`
+  is `:fixed`, `:percent`, `:stdDev`, `:stdErr` or `:range`, as `setSeriesErrorBars` takes, and its
+  `direction` and `bar_type` are `:x`/`:y` and `:both`/`:plus`/`:minus`. Before, they were the
+  strings `"fixedVal"`, `"percentage"`, `"stdDev"`, `"stdErr"`, `"cust"`, `"x"`, `"both"` and so on.
+- **The charts API page says which parts stay the same between versions**: the names and arguments
+  of the functions, the names of the types, the fields their docstrings describe, and their keyword
+  constructors. Not the `raw` fields, a `FormatSite`'s `container` and `props`, or building a type
+  from all its fields.
+- `getDataLabelPosition` takes `pareto`, as XLSX.jl's does; `pareto = true` is an error, as
+  LibreOffice has no Pareto charts. `DrawingBodyProps` has a keyword constructor for every field.
+- **Trendlines and error bars are refused where LibreOffice doesn't draw them, or draws them wrong**,
+  with an `ODSError` naming the kind of chart. `addSeriesTrendline` works on column, bar, line, area
+  and scatter charts that aren't stacked or 3-D, and on histograms (on a stacked chart LibreOffice drew the line from
+  the series' own values, not where it is drawn); `setSeriesErrorBars` on the same charts stacked or
+  not, but not percent-stacked, and `direction = :x` only on a scatter chart. Before, they were stored
+  on any chart: LibreOffice drew nothing on a pie, doughnut, radar, bubble or 3-D chart, and didn't
+  save a stock chart with error bars at all.
+- **They refuse arguments that don't apply, as XLSX.jl's do**: `order` except on `:poly`, `period`
+  except on `:movingAvg`, `intercept` except on `:linear`, `:exp` and `:poly`, anything but `period`
+  and `name` on a moving average (LibreOffice drew it as a straight line), a `period` not less than
+  the number of points (it drew nothing), a negative `forward`, `backward` or error bar `value` (it
+  drew them as positive), and `plus` or `minus` except with `type = :range`.
+- **A new trendline is a dotted line in its series' colour, 1.5 points wide**, as XLSX.jl's are.
+  Before, it was LibreOffice's thin black line.
+- **`setSeriesExplosion` without `point` clears the points' own settings**, so every slice moves, as
+  in XLSX.jl. Before, slices set one by one kept their own.
+- **A chart's handle gives where the chart is now.** `c.sheet`, `c.from` and `c.to` are found again
+  each time, as XLSX.jl's are. Before, they kept the values from when the handle was made: after the
+  sheet was renamed, `addSeries(c, "C1:C5")`, `setSeriesName` and error bars from cells referred to
+  the old name, and the chart showed nothing, with no error.
+- **A chart function given the wrong type of chart is an `ODSError`** that says so and, where there is
+  one, names the function to use instead (`getLabelPosition` on a `Chart`: use `getDataLabelPosition`).
+  Before, it was a `MethodError`. `setSeriesSubtotals` and the other functions for chart kinds
+  LibreOffice doesn't have give their own error on every chart.
+- **A logarithmic axis can't have a bound of 0 or less**: `setAxisScaling`, `setAxisMin`,
+  `setAxisMax` and `setAxisLogBase` refuse one, as XLSX.jl's do. Before, the bound was stored, and
+  LibreOffice ignored it. A date axis can't be made logarithmic.
+- **A new series' colour is one no other series has.** Without `color`, `addSeries` gives a series
+  LibreOffice's colour for its place, as before, unless another series already has it; then the first
+  of LibreOffice's colours not in use. Before, two series could have the same colour.
+
+- **An edited file is saved without the results of its formulas**, so that LibreOffice calculates them when
+  it opens it. Before, it showed many of the old results (those of text, dates, percentages and
+  `TRUE`/`FALSE`, and in any cell with formatting), though a cell they use had changed. This happens once
+  a value, a formula, a defined name, or the rows, columns or sheets change. **The formulas then read as
+  `missing` in the saved file** until a spreadsheet program has saved it. `writeods` and `saveods` take
+  `keep_results=true` to save the old results as before.
+- **`setFormula` over a range shifts relative references from cell to cell**, as XLSX.jl's does and
+  as LibreOffice fills a range: `setFormula(sh, "D2:D4"; val = "=A2*2")` gives `=A2*2`, `=A3*2` and
+  `=A4*2`. Before, every cell got `=A2*2`. Write `=A$2*2` for a reference that stays.
+- **Inserting rows or columns inside a pivot table or just after it, and deleting any of one, are
+  errors**, as in LibreOffice, and leave the file unchanged. Before, the edit was made, and left the
+  pivot table damaged.
+
+### Deprecated
+
+- **`getLabelPosition`**: use `getDataLabelPosition`, which does the same on every chart.
+- **`getChartLegend`**, which gives the file's XML: use `getLegendPos`, `getLegendOverlay`,
+  `getLegendShapeProps` and `getLegendTextProps`.
+
+Both still work, with a warning when Julia is started with `--depwarn=yes`, and will be removed.
+
+### Fixed
+
+- **An XY or bubble series without x values of its own takes the first series'**, as LibreOffice reads
+  it. It took the series before's, so the third series of a scatter chart LibreOffice saved could read
+  the second's x values. Deleting the first series, or changing its x values, gives the series sharing
+  them their own copy.
+- **A series named by a cell holding a number has the number's name as LibreOffice shows it**: `3`,
+  not `3.0`.
+- **A pie or doughnut chart made here keeps its categories.** `addSeries(c, …; categories)` lost them,
+  so the legend and labels showed 1, 2, 3…, and `getChartSeries` gave none. New pies have the axes
+  LibreOffice's own have, which hold the categories, and their slices now go clockwise, as in
+  LibreOffice.
+- `settotals!` and `appendtable!` no longer write over a formula below the table that has not been
+  calculated yet: it counted as an empty cell.
+- A pivot table's buttons follow it when it moves or its sheet is renamed, and a pivot table goes
+  with its sheet when the sheet is deleted, as in LibreOffice.
+
 ## [v0.2.1](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.2.1) - 2026-12-16
 
 ### Added

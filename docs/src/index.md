@@ -14,6 +14,7 @@ LibreOffice and no other program is needed.
   here opens in LibreOffice Calc looking as it would had you made it there.
 - **Editing keeps the rest of a file.** Open a file made in LibreOffice, change some cells, and save:
   everything you didn't change (styles, charts, pictures, notes, settings) stays exactly as it was.
+  Formulas' results are left for LibreOffice to calculate again.
 - **Tables go straight to and from Julia.** A sheet reads into a DataFrame, or any Tables.jl sink,
   and a table writes to a sheet.
 

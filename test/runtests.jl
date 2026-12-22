@@ -14,7 +14,12 @@ const SOFFICE = get(ENV, "ODS_SOFFICE",
 
 # A LibreOffice profile folder as the file URL `-env:UserInstallation` takes: file:///C:/… on
 # Windows, file:///tmp/… elsewhere.
-lo_profile_url(path) = "file://" * (startswith(path, "/") ? "" : "/") * replace(path, "\\" => "/")
+lo_profile_url(path) = "file://" * (startswith(path, "/") ? "" : "/") * replace(path, "\\" => "/", "%" => "%25", " " => "%20")
+
+# On Windows, the temporary folder can be given by its short name (`C:\Users\JSMITH~1\…`, where the
+# user's name has a space or is long). LibreOffice resolves a relative link to the full name, and then
+# no longer sees that the link is beside the file. So the tests use the full name.
+Sys.iswindows() && (ENV["TMP"] = ENV["TEMP"] = realpath(tempdir()))
 
 # The version of a LibreOffice (`soffice --version`: "LibreOffice 24.2.7.2 …"), major and minor, or
 # v"0" if unknown; read once. Features newer than a distribution's LibreOffice (threaded comments in
@@ -122,6 +127,7 @@ _group("formulas", "formulas") do
     @testfile "OpenFormula" "formula/test_openformula.jl"
     @testfile "references" "formula/test_refs.jl"
     @testfile "array formulas" "formula/test_arrays.jl"
+    @testfile "formula results" "formula/test_results.jl"
 end
 _group(("write", "write-cells"), "write: cells and sheets") do
     @testfile "writing" "write/test_write.jl"
@@ -163,7 +169,10 @@ _group("charts", "charts") do
     @testfile "creating" "charts/test_create.jl"
     @testfile "formatting setters" "charts/test_setters.jl"
     @testfile "histograms and chart sheets" "charts/test_chartex.jl"
+    @testfile "handles, names, wrong types" "charts/test_handles.jl"
+    @testfile "changing charts already made" "charts/test_edit.jl"
     @testfile "sparklines" "charts/test_sparklines.jl"
+    @testfile "words and deprecated names" "charts/test_words.jl"
 end
 _group("styles", "styles") do
     @testfile "style sheet" "styles/test_stylesheet.jl"

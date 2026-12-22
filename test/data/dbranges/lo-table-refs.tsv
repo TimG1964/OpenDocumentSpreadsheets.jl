@@ -1,0 +1,25 @@
+sheet	cell	typed	saved
+Data	I5	=SUM(Sales[Qty])	=SUM($Data.$C$4:$C$6)
+Data	J5	=SUM(sales[qty])	=SUM($Data.$C$4:$C$6)
+Data	K5	=SUM(Sales[])	=SUM($Data.$B$4:$E$6)
+Data	L5	=SUM(Sales[#Data])	=SUM($Data.$B$4:$E$6)
+Data	M5	=COUNTA(Sales[#All])	=COUNTA($Data.$B$3:$E$7)
+Data	N5	=COUNTA(Sales[#Headers])	=COUNTA($Data.$B$3:$E$3)
+Data	O5	=SUM(Sales[#Totals])	=SUM($Data.$B$7:$E$7)
+Data	P5	=SUM(Sales[[#All],[Qty]])	=SUM($Data.$C$3:$C$7)
+Data	Q5	=COUNTA(Sales[[#Headers],[#Data]])	=COUNTA($Data.$B$3:$E$6)
+Data	R5	=COUNTA(Sales[[#Headers],[#Data],[Qty]])	=COUNTA($Data.$C$3:$C$6)
+Data	S5	=SUM(Sales[[#Data],[#Totals],[Total]])	=SUM($Data.$E$4:$E$7)
+Data	T5	=SUM(Sales[[Qty]:[Total]])	=SUM($Data.$C$4:$E$6)
+Data	U5	=SUM(Sales[[#All],[Qty]:[Total]])	=SUM($Data.$C$3:$E$7)
+Data	V5	=Sales[[#Headers],[Qty]]	=$Data.$C$3
+Data	W5	=Sales[[#Totals],[Total]]	=$Data.$E$7
+Data	X5	=Sales[[#This Row],[Qty]]*2	=$Data.$C5*2
+Data	Y5	=Sales[[#This Row],[Unit Price]]	=$Data.$D5
+Data	Z5	=SUM(Sales[[#This Row],[Qty]:[Total]])	=SUM($Data.$C5:$E5)
+Data	AA5	=COUNTA(Sales[#This Row])	=COUNTA($Data.$B5:$E5)
+Data	AB5	="Sales[Qty]"&Sales[[#This Row],[Item]]	="Sales[Qty]"&$Data.$B5
+Other	A5	=Sales[[#This Row],[Qty]]	=$Data.$C5
+Other	A6	=SUM(Sales[Qty])	=SUM($Data.$C$4:$C$6)
+Data	I3	=Sales[[#This Row],[Qty]]	=$Data.$C3
+Data	I7	=Sales[[#This Row],[Qty]]	=$Data.$C7

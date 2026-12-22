@@ -70,6 +70,10 @@ clearConditionalFormats
   results fill. XLSX.jl's `spill` is an error. [`getFormula`](@ref) shows the formula in braces on
   every cell of its range, as LibreOffice's formula bar does, and
   [`getArrayFormulas`](@ref) lists the ranges.
+- **Results of formulas** that an edit may have put out of date are left out of the saved file, unless
+  `keep_results=true`. XLSX.jl saves them, as Excel calculates every formula when it opens a file;
+  LibreOffice would show many of the old results. [`clearFormulaValues`](@ref) works as in XLSX.jl
+  ([Results that go out of date](data/formulas.md#Results-that-go-out-of-date)).
 - **Durations:** a time cell of 24 hours or more, or a negative one, reads as a
   `Dates.CompoundPeriod`, not a `Time`.
 - **Cells:** a [`Cell`](@ref) holds its decoded value, its ODF value type as a symbol, its style's
@@ -111,7 +115,8 @@ clearConditionalFormats
   [`deleteRows`](@ref), [`deleteColumns`](@ref)) take XLSX.jl's arguments and behave as
   LibreOffice does: a deleted reference is stored as `#REF!` without its sheet, 3-D references
   follow, new rows copy the formatting of the row above (borders included), and new columns
-  that of the column to their left, with the width of the column they push right.
+  that of the column to their left, with the width of the column they push right. Inserting inside
+  or just after a pivot table, or deleting any of one, is an error, as in LibreOffice.
 - **Sheet operations** ([`renamesheet!`](@ref), [`deletesheet!`](@ref), [`copysheet!`](@ref),
   [`movesheet!`](@ref)) take XLSX.jl's arguments and behave as LibreOffice does; a copy repoints only
   references whose sheet name is relative, and a name already in use is an error.
@@ -173,12 +178,17 @@ clearConditionalFormats
   is an error.
 - **Data validation** ([`addDataValidation`](@ref)) is LibreOffice's Data ▸ Validity, stored as its
   import stores XLSX.jl's. A cell has one rule.
-- **Tables** ([`addtable!`](@ref), [`settotals!`](@ref), [`appendtable!`](@ref), [`table`](@ref),
+- **Tables** ([`addtable!`](@ref), [`settotals!`](@ref), [`appendtable!`](@ref), [`resizetable!`](@ref),
+  [`addtablecolumn!`](@ref), [`renamecolumn!`](@ref), [`table`](@ref),
   `readtable(…; table_name)`, `writetable(…; as_table)` and the rest) are LibreOffice's database
   ranges. LibreOffice has no table styles (`style` is an error) and keeps no totals settings: a
   totals cell's setting is read from its formula, written as LibreOffice saves a structured
   reference (`SUBTOTAL(109,$Sheet.$B$2:$B$5)`). As in LibreOffice, a table's name is formed as a
   defined name's but is apart from them, tables may overlap, and a table may be its header alone.
+  Formulas with table references (`Sales[Qty]`, `[@Qty]`) are stored as the cell ranges LibreOffice
+  saves them as, so they read back as ranges and don't grow with [`appendtable!`](@ref).
+  LibreOffice has no calculated columns, so XLSX.jl's `setcalculatedcolumn!` and
+  `getcalculatedcolumn` aren't here.
 - **AutoFilters** ([`setAutoFilter`](@ref), [`getAutoFilter`](@ref), [`deleteAutoFilter`](@ref)) take
   XLSX.jl's arguments and criteria, stored in the sheet's anonymous database range as LibreOffice
   stores them. Rows are hidden as LibreOffice's Refresh Range hides them, not as Excel does: text
@@ -236,9 +246,24 @@ clearConditionalFormats
     ordinary chart in an OpenDocument file; its handle is still a `ChartEx`, with XLSX.jl's histogram
     functions, and `getChartSchema` gives `:cx`.
   - **Chart sheets** are ordinary sheets holding a page-anchored chart.
+  - **Changing charts:** `setSeriesRange`, `deleteSeries`, `setChartAnchor`, `setPlotAreaFill`,
+    `setChartSpaceFill` and `setDataLabelPosition` take XLSX.jl's arguments. The label positions
+    allowed are those LibreOffice keeps for each kind of chart, which differ from Excel's. A
+    category chart's categories are the chart's, so `setSeriesRange(c, i; categories)` changes
+    every series'. A chart anchored to the page is anchored to cells once moved; a flat file's
+    (`.fods`) own charts can't be moved. On a pie or doughnut, `setLegendEntryDeleted` hides points' entries, as in XLSX.jl.
+    `refreshChartData` writes the copy of its data LibreOffice keeps in a chart (its local table),
+    as XLSX.jl's writes the values Excel keeps. Histograms are skipped, as XLSX.jl skips
+    `addChartEx`'s charts.
   - **LibreOffice's own options:** 3-D, stock charts, subtitles, data tables, stepped and B-spline
     lines, empty and hidden cells, the chart wizard's `data`, gradients and hatches, trendlines and
-    error bars, explosion, and axis label arrangement.
+    error bars, explosion, and axis label arrangement. Trendlines, error bars and explosion take
+    XLSX.jl's arguments and refuse what XLSX.jl refuses; the kinds of chart allowed are those
+    LibreOffice draws them on, which differ from Excel's (none on a bubble chart, for one).
+  - **Values read back:** fixed words are Symbols, as in XLSX.jl (`dash = :sysDot` reads back as
+    `:sysDot`), but a fill's `preset` is a `String`: in a LibreOffice file it is a hatch's,
+    gradient's or bitmap's name, which anyone can give. `getLabelPosition` and `getChartLegend` are
+    deprecated, as in XLSX.jl.
 - **Sparklines** ([`addSparklines`](@ref), [`getSparklines`](@ref), [`deleteSparklines`](@ref)) are
   LibreOffice's sparkline groups. `dateRange` is an error, since LibreOffice keeps none. A sparkline
   goes with its cell through inserts and deletes, and its data moves as a chart's does.

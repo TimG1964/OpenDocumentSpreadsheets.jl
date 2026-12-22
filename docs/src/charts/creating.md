@@ -32,7 +32,12 @@ writeods("sales.ods", ods)
 
 The frame sits in the anchor's first cell and resizes with its cells up to the last. A series takes
 its values, and optionally its categories and its name, as references: `"B2:B7"` on the chart's
-sheet, or `"Data.B2:B7"` on another.
+sheet, or `"Data.B2:B7"` on another. [`setSeriesName`](@ref) changes a series' name later, to text or
+to what a cell holds.
+
+A chart's handle (`c`) stays valid as the file changes: when the chart's sheet is renamed or rows are
+inserted above it, `c.sheet`, `c.from` and `c.to` give where it is now, and a reference without a sheet
+is to the chart's sheet as it is now called.
 
 ## The kinds
 
@@ -169,7 +174,32 @@ LibreOffice's model shows in a few rules:
 - Smoothing is the chart's: all its lines or none.
 - Titles are text.
 
-[`deleteChart`](@ref) removes a chart and its frame.
+[`deleteChart`](@ref) removes a chart and its frame, a chart anchored to the page too: a chart sheet
+stays, without its chart.
+
+## Changing a chart
+
+A chart made here, or one of a file's own, can be changed later: the cells a series plots
+([`setSeriesRange`](@ref)), its name ([`setSeriesName`](@ref)), its series ([`deleteSeries`](@ref)), and
+where it is ([`setChartAnchor`](@ref)):
+
+```julia
+setSeriesRange(c, 1; values = "B2:B5", categories = "A2:A5")   # the first four months
+deleteSeries(c, 2)
+setChartAnchor(c, "E20:P40")
+```
+
+The other series keep their colours and formatting. A chart anchored to the page, as a chart sheet's
+is, is anchored to the cells from then on. A flat file's (`.fods`) own charts can't be moved.
+
+LibreOffice keeps a copy of each chart's data in the chart, for programs that show a chart without
+its cells. Charts made here have none, and changing cells leaves a file's own charts with an old one.
+[`refreshChartData`](@ref) writes it from the cells now, for a chart, a sheet or a file. Call it after
+the last change:
+
+```julia
+refreshChartData(ods)          # every chart in the file
+```
 
 ## Not available
 

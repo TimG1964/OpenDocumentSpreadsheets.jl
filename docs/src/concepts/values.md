@@ -62,6 +62,9 @@ iserror(sh, "C2")      # true
 geterror(sh, "C2")     # "#DIV/0!", or a code such as "Err:502"
 ```
 
+A formula's value is the result last saved with it. After a change to the cells it uses, it may be [out
+of date](../data/formulas.md#Results-that-go-out-of-date).
+
 ## Cells
 
 [`getcell`](@ref) gives the whole cell: its value type, value, formula, style name, currency, error

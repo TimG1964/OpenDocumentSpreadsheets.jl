@@ -1,12 +1,13 @@
 # How the chart types show at the REPL (issue #1's audit). XLSX.jl's displays for the types it has them
 # for (`charts/discovery.jl`, `charts/drawingml.jl`), without its `XLSX.Charts.` prefix, as `Chart`'s
 # one-line form here has none; compact forms for the others. Nothing shows a `raw` XML node, and the
-# one-line forms read nothing from the chart, so a vector of charts displays at once.
+# one-line forms read only where the chart is, not its object, so a vector of charts displays at once.
 
 function Base.show(io::IO, ::MIME"text/plain", c::AbstractChart)
     print(io, nameof(typeof(c)), " ", repr(c.name))
-    c.sheet === nothing || print(io, " on sheet ", repr(c.sheet))
-    c.from === nothing || print(io, " at ", c.from, ":", something(c.to, c.from))
+    sheet, from, to = _place(c)
+    sheet === nothing || print(io, " on sheet ", repr(sheet))
+    from === nothing || print(io, " at ", from, ":", something(to, from))
     t = getChartTitle(c)
     t === nothing || print(io, "\n  title: ", repr(t))
     if c isa ChartEx
@@ -88,7 +89,7 @@ function Base.show(io::IO, ln::DrawingLine)
                      _show_color(ln.fill.fgcolor))
     end
     ln.width === nothing || push!(parts, string(ln.width) * "pt")
-    ln.dash === nothing || push!(parts, ln.dash)
+    ln.dash === nothing || push!(parts, string(ln.dash))
     print(io, "DrawingLine(", isempty(parts) ? "inherited" : join(parts, ", "), ")")
 end
 function Base.show(io::IO, ::MIME"text/plain", ln::DrawingLine)
@@ -168,7 +169,7 @@ function Base.show(io::IO, t::ChartTrendline)
     print(io, ", series idx ", t.series_idx, ")")
 end
 Base.show(io::IO, b::ChartErrorBars) =
-    print(io, "ChartErrorBars(", something(b.direction, "y"), ", ", something(b.bar_type, "both"), ", ",
+    print(io, "ChartErrorBars(", something(b.direction, :y), ", ", something(b.bar_type, :both), ", ",
           something(b.value_type, "?"), b.value === nothing ? "" : " $(b.value)", ", series idx ", b.series_idx, ")")
 Base.show(io::IO, p::ChartDataPoint) = print(io, "ChartDataPoint(series idx ", p.series_idx, ", idx ", p.idx, ")")
 Base.show(io::IO, l::ChartDataLabel) =

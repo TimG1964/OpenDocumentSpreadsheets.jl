@@ -219,7 +219,7 @@ end
     for name in SHIFT_OPS
         xf = openods(joinpath(SHIFT, "lo-shift-before.fods"); mode = "rw")
         apply_op!(xf, name)
-        path = writeods(joinpath(dir, name * ".fods"), xf)
+        path = writeods(joinpath(dir, name * ".fods"), xf; keep_results = true)
         got = saved_refs(path)
         want = o[name]
         for ((k, a), v) in want
@@ -258,7 +258,7 @@ end
     # rows inserted on Z, below anything the other sheets refer to: the other sheets are byte-identical
     xf = openods(joinpath(SHIFT, "lo-shift-before.fods"); mode = "rw")
     insertRows(xf["Z"], 20)
-    out = read(writeods(joinpath(dir, "z.fods"), xf), String)
+    out = read(writeods(joinpath(dir, "z.fods"), xf; keep_results = true), String)
     for s in ("Data", "Other", "My Sheet")
         @test table(out, s) == table(src, s)
     end
@@ -335,7 +335,7 @@ end
     for (i, seq) in enumerate(seqs), ext in (".fods", ".ods")
         xf = openods(joinpath(SHIFT, "lo-shift-before" * ext); mode = "rw")
         seq(xf)
-        path = writeods(joinpath(dir, "seq$i$ext"), xf)
+        path = writeods(joinpath(dir, "seq$i$ext"), xf; keep_results = true)
         back = openods(path)
         for ws in _sheets(xf)
             b = back[ws.name]
@@ -358,5 +358,61 @@ end
         @test isequal(back[:], ws[:])
         @test getFormula(back, "F1") == getFormula(ws, "F1")
         @test isequal(getMergedCells(back), getMergedCells(ws))
+    end
+end
+
+const PIVOTS = joinpath(@__DIR__, "..", "data", "pivots")
+# The pivot tables of a saved flat file, as the oracle lists them: name, target, buttons, source.
+function pivotlist(path)
+    un(t) = replace(t, "&apos;" => "'", "&amp;" => "&")
+    return join([join([un(match(Regex(k * "=\"([^\"]*)\""), m.match).captures[1]) for k in
+                       ("table:name", "table:target-range-address", "table:buttons", "table:cell-range-address")], ';')
+                 for m in eachmatch(r"<table:data-pilot-table .*?</table:data-pilot-table>"s, read(path, String))], '|')
+end
+
+@testset "pivot tables through LibreOffice's operations" begin
+    dir = mktempdir()
+    rows = [split(l, '\t') for l in readlines(joinpath(PIVOTS, "lo-pivot-ops.tsv"))[2:end]]
+    @test length(rows) == 41
+    open_() = openods(joinpath(PIVOTS, "lo-pivots.ods"); mode = "rw")
+    for (sheet, what, op, at, n, result, want) in rows
+        xf = open_(); ws = xf[sheet]; a = parse(Int, at); k = parse(Int, n)
+        before = ws[:]
+        edit() = what == "sheet" ? (op == "rename" ? renamesheet!(ws, "It's new") : deletesheet!(ws)) :
+                 op == "insert" ? (what == "row" ? insertRows : insertColumns)(ws, a; count = k) :
+                 (what == "row" ? deleteRows : deleteColumns)(ws, a:a+k-1)
+        if result == "refused"
+            @test_throws ODSError edit()
+            @test isempty(xf.ops) && isequal(ws[:], before)
+        else
+            edit()
+            @test pivotlist(writeods(joinpath(dir, "p.fods"), xf; overwrite = true)) == want
+        end
+    end
+    # several spans: refused before any goes
+    xf = open_()
+    @test_throws ODSError deleteRows(xf["Filters"], [2, 8, 20])
+    @test isempty(xf.ops)
+    # one edit after another, with a save between: the rule is for where the pivot table is now (C7:D15)
+    insertRows(xf["Filters"], 2; count = 3)
+    writeods(joinpath(dir, "q.ods"), xf; overwrite = true)
+    renamesheet!(xf["Filters"], "F 2")
+    @test_throws "`FilterPivot` is in C7:D15" deleteRows(xf["F 2"], 15)
+    deleteRows(xf["F 2"], 16)
+    # a new sheet with a deleted one's name has no pivot table, nor has a copy
+    copysheet!(xf["F 2"], "Copy")
+    deleteRows(xf["Copy"], 10)
+    deletesheet!(xf["F 2"])
+    addsheet!(xf, "F 2")
+    insertRows(xf["F 2"], 9)
+    # LibreOffice opens the files: all the pivot tables gone, and moved ones
+    none = open_()
+    foreach(s -> deletesheet!(none[s]), ("Plain Pivot", "Filters", "From Table", "Wide Filters"))
+    if lo_ok(; what = "the pivot table files")
+        a = writeods(joinpath(dir, "moved.ods"), xf); b = writeods(joinpath(dir, "none.ods"), none)
+        lo_convert([a, b], "fods"; outdir = joinpath(dir, "lo"), profile = lo_profile_url(joinpath(dir, "lo-profile")))
+        mine = writeods(joinpath(dir, "moved.fods"), xf)
+        @test pivotlist(joinpath(dir, "lo", "moved.fods")) == pivotlist(mine) != ""
+        @test pivotlist(joinpath(dir, "lo", "none.fods")) == ""
     end
 end

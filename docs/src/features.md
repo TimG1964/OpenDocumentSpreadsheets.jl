@@ -11,13 +11,16 @@ CurrentModule = OpenDocumentSpreadsheets
 - **Tables of data:** `readtable`, `gettable`, `eachtablerow` and the Tables.jl interface, so a
   sheet goes straight into a DataFrame and back ([Getting started](tutorial/tutorial.md)).
 - **Writing:** new files, edits to an existing file, whole tables, and very large files streamed row
-  by row. An edited file keeps everything you didn't change exactly as it was
+  by row. An edited file keeps everything you didn't change exactly as it was, except
+  formulas' results, which LibreOffice calculates again
   ([Creating and editing files](tutorial/creatingFiles.md), [Saving and large files](saving.md)).
 - **Formats:** `.ods`, flat `.fods` and `.ots` templates, in ODF 1.4 (as LibreOffice writes) or 1.3.
   A file read in one form can be saved in the other, as LibreOffice's Save As does
   ([Saving and large files](saving.md)).
 - **Formulas**, array formulas included, in the notation LibreOffice's formula bar shows, and **named ranges and
   expressions** ([Formulas](data/formulas.md), [Named ranges](data/namedRanges.md)).
+  Formulas are not calculated: LibreOffice does that when it opens a file edited or made here
+  ([Results that go out of date](data/formulas.md#Results-that-go-out-of-date)).
 - **Database ranges** with totals rows, **AutoFilters** that filter and sort as LibreOffice does,
   and **Validity** rules with drop-down lists ([Database ranges](data/tables.md),
   [AutoFilter and sorting](data/autoFilter.md), [Validity](data/validity.md)).

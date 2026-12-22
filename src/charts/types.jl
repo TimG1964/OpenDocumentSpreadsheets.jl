@@ -75,8 +75,8 @@ abstract type AbstractChart end
 """
     Chart
 
-A handle to one chart: its object and anchor. Its content is read from the chart as it is now, on
-each call.
+A handle to one chart. Its content, and the sheet and cells it is on, are read from the chart as it is
+now, on each call.
 
 # Fields
 - `package`: the [`ODSFile`](@ref OpenDocumentSpreadsheets.ODSFile).
@@ -85,6 +85,9 @@ each call.
 - `rId`: always `nothing` (ODF has no relationships).
 - `sheet`: the sheet the chart is on.
 - `from`, `to`: the cells its frame starts and ends in (a page-anchored frame's, from its position).
+
+`sheet`, `from` and `to` are where the chart is now, after the sheet is renamed or rows or columns are
+inserted or deleted. A chart deleted since gives where it was when the handle was made.
 """
 struct Chart <: AbstractChart
     package::ODSFile
@@ -116,11 +119,26 @@ struct ChartEx <: AbstractChart
     to::Union{Nothing,String}
 end
 
+# Where a chart is can change after its handle is made, as when its sheet is renamed or rows are
+# inserted above it, so these are found again each time. A chart deleted since gives what it had.
+function Base.getproperty(c::Union{Chart,ChartEx}, s::Symbol)
+    s === :sheet || s === :from || s === :to || return getfield(c, s)
+    f = _find_frame(c; positions = s !== :sheet)
+    return f === nothing ? getfield(c, s) : s === :sheet ? f.ws.name : getfield(f, s)
+end
+# The sheet and the cells together, from one search.
+function _place(c::AbstractChart)
+    f = _find_frame(c; positions = true)
+    return f === nothing ? (getfield(c, :sheet), getfield(c, :from), getfield(c, :to)) : (f.ws.name, f.from, f.to)
+end
+
 Base.:(==)(a::T, b::T) where {T<:AbstractChart} = a.package === b.package && a.name == b.name
 Base.hash(c::AbstractChart, h::UInt) = hash(c.name, hash(objectid(c.package), hash(typeof(c), h)))
-Base.show(io::IO, c::AbstractChart) =
-    print(io, nameof(typeof(c)), "(", repr(c.name), something(c.sheet, "") == "" ? "" : " on " * repr(c.sheet),
-          c.from === nothing ? "" : " at " * c.from * ":" * something(c.to, c.from), ")")
+function Base.show(io::IO, c::AbstractChart)
+    sheet, from, to = _place(c)
+    print(io, nameof(typeof(c)), "(", repr(c.name), something(sheet, "") == "" ? "" : " on " * repr(sheet),
+          from === nothing ? "" : " at " * from * ":" * something(to, from), ")")
+end
 
 """
     ChartGroup

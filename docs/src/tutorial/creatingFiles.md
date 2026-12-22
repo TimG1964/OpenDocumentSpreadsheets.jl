@@ -56,6 +56,9 @@ saveods(ods)                                      # back to plan.ods
 writeods("plan-copy.ods", ods; overwrite = true)  # or to another file
 ```
 
+If the file has formulas, an edited copy is saved without their old results, and LibreOffice calculates
+them when it opens it: see [Results that go out of date](../data/formulas.md#Results-that-go-out-of-date).
+
 ## Writing a table
 
 [`writetable`](@ref) writes any Tables.jl source (a DataFrame, a named tuple of vectors, …) with its
@@ -81,7 +84,8 @@ Editing a file changes only what you change:
 - the styles already in the file are never changed: new formatting adds styles of its own;
 - in a row you edit, the cells you didn't change keep their formatting, notes and links.
 
-A file saved without edits is identical to the original. So a file made in LibreOffice, even with
+The exception is the results of formulas, which an edit may put out of date. A file saved without edits
+is identical to the original. So a file made in LibreOffice, even with
 features this package doesn't know about, can be edited safely.
 
 This is because OpenDocumentSpreadsheets doesn't rebuild a file it edits. It copies the original and

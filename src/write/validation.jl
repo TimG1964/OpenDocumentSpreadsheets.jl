@@ -657,6 +657,10 @@ end
 # The API
 #
 
+# A block of `format_targets` as (rows, cols): whole rows and columns reach the sheet's edge.
+_block_area(b::FormatBlock) = b.kind === :cells ? (b.rows, b.cols) : b.kind === :rows ? (b.rows, 1:SheetCore.MAX_COLS) :
+                              (1:SheetCore.MAX_ROWS, b.cols)
+
 # The blocks a validation's range names on a sheet, as (rows, cols).
 # The areas a target names on `ws` (a range, or rows and columns), as (rows, cols): whole rows and
 # columns reach the sheet's edge. A target on another sheet, or one naming no cells, is an error.
@@ -666,7 +670,7 @@ function _sheet_areas(ws::Worksheet, target...)
     for (w, blocks) in format_targets(ws, target...)
         w === ws || throw(ODSError("The range names another sheet than `$(ws.name)`."))
         for b in blocks
-            push!(out, b.kind === :cells ? (b.rows, b.cols) : b.kind === :rows ? (b.rows, 1:SheetCore.MAX_COLS) : (1:SheetCore.MAX_ROWS, b.cols))
+            push!(out, _block_area(b))
         end
     end
     isempty(out) && throw(ODSError("The range names no cells."))

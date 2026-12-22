@@ -54,8 +54,10 @@ function _chart_frames(xf::ODSFile; positions::Bool = true)
         found = Tuple{Int,Int,_ChartFrame}[]
         for ff in (ws.entry === nothing ? FileFrame[] : _file_frames(ws))
             _is_chart_frame(ff.xml) || continue
-            if ff.row == 0 && !positions
+            if ff.row == 0 && !positions && !(ws.pagegone !== nothing && something(_href_object(ff.xml), "") in ws.pagegone)
                 r = c = er = ec = 1
+            elseif ff.row == 0 && ws.pagegone !== nothing && something(_href_object(ff.xml), "") in ws.pagegone
+                continue                                 # deleted, or moved to cells
             elseif ff.row == 0                           # the page: from where its position takes it
                 x = something(_attr_cm(ff.xml, "svg:x"), 0.0); y = something(_attr_cm(ff.xml, "svg:y"), 0.0)
                 r = _line_at(ws, 2, 1, y); c = _line_at(ws, 1, 1, x)
@@ -211,12 +213,18 @@ function _handle(f::_ChartFrame, doc::Union{Nothing,_ChartDoc} = nothing)
     return T(xf, f.name * "/content.xml", f.name, nothing, f.ws.name, f.from, f.to)
 end
 
-# A handle's frame, found again (a handle never goes stale: its object's name is its key).
-function _frame(c::AbstractChart)
-    for f in _chart_frames(c.package; positions = false)
+# A handle's frame, found again (a handle never goes stale: its object's name is its key), or `nothing`
+# when its chart has been deleted.
+function _find_frame(c::AbstractChart; positions::Bool = false)
+    for f in _chart_frames(c.package; positions)
         f.name == c.name && return f
     end
-    throw(ODSError("The chart `$(c.name)` is no longer in the workbook."))
+    return nothing
+end
+function _frame(c::AbstractChart)
+    f = _find_frame(c)
+    f === nothing && throw(ODSError("The chart `$(c.name)` is no longer in the workbook."))
+    return f
 end
 _doc(c::AbstractChart) = _cached_doc(_frame(c))
 

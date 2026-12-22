@@ -316,6 +316,14 @@ mutable struct DBEdits
 end
 DBEdits() = DBEdits(nothing, Set{Int}(), Set{Int}(), DBRange[])
 
+# A pivot table of the file: its name, and its cells (`table:target-range-address`) after the first
+# `nops` of the operations logged.
+mutable struct PivotPlace
+    name::String
+    target::String
+    nops::Int
+end
+
 # The validation names of a sheet's original cells: `nrows` × `ncols` alike cells from (`row`, `col`).
 struct FileValRun
     row::Int

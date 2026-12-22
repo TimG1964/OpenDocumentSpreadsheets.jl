@@ -326,7 +326,19 @@ end
     setFormula(ws, "A1"; val = "=1+1")
     @test getFormula(ws, "A1") == "=1+1" && getFormula(ws, "A1"; raw = true) == "of:=1+1"
     setFormula(ws, "B1:B2"; val = "of:=[.A1]*2", raw = true)
-    @test getFormula(ws, "B2"; raw = true) == "of:=[.A1]*2"
+    @test getFormula(ws, "B1"; raw = true) == "of:=[.A1]*2" && getFormula(ws, "B2"; raw = true) == "of:=[.A2]*2"
+    # over a range: the relative references shift, in either direction
+    setFormula(ws, "D2:E3"; val = "=A2*\$B2+C\$1-\$A\$1+SUM(A:A)+SUM(\$1:2)&\"A2\"")
+    @test [getFormula(ws, c) for c in ("D2", "E2", "D3", "E3")] ==
+          ["=A2*\$B2+C\$1-\$A\$1+SUM(A:A)+SUM(\$1:2)&\"A2\"", "=B2*\$B2+D\$1-\$A\$1+SUM(B:B)+SUM(\$1:2)&\"A2\"",
+           "=A3*\$B3+C\$1-\$A\$1+SUM(A:A)+SUM(\$1:3)&\"A2\"", "=B3*\$B3+D\$1-\$A\$1+SUM(B:B)+SUM(\$1:3)&\"A2\""]
+    addsheet!(OpenDocumentSpreadsheets.get_odsfile(ws), "Other one")
+    setFormula(ws, "F1:F2"; val = "='Other one'.A1+SUM(\$'Other one'.B1:C\$9)+UNIQUE(A1:A3)")
+    @test getFormula(ws, "F2") == "='Other one'.A2+SUM(\$'Other one'.B2:C\$9)+UNIQUE(A2:A4)"
+    setFormula(ws, "G1:G2"; val = "=A1048576")              # shifted off the sheet
+    @test getFormula(ws, "G1") == "=A1048576" && getFormula(ws, "G2") == "=#REF!"
+    setFormula(ws, "H1:H2"; val = "=A1:A2*2", array = true)  # one array formula
+    @test getFormula(ws, "H2") == "{=A1:A2*2}"
     setFormula(ws, 3, 1; val = "=A1")
     @test getFormula(ws, "A3") == "=A1"
     @test_throws ODSError setFormula(ws, "A4"; val = "[.A1]", raw = true)

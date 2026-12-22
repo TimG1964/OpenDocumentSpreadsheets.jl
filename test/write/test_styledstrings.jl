@@ -95,7 +95,7 @@ end
     # a run's bold, italic and underline; `nothing` for none (LibreOffice gives a plain run empty properties)
     _tp(r) = r.props === nothing ? nothing : (x = (r.props.bold, r.props.italic, r.props.under); all(isnothing, x) ? nothing : x)
     tr(t) = [(r.text, _tp(r)) for p in t.paragraphs for r in p.runs]
-    want = [("Rich", (true, nothing, nothing)), (" ", nothing), ("title", (nothing, nothing, "wavy"))]
+    want = [("Rich", (true, nothing, nothing)), (" ", nothing), ("title", (nothing, nothing, :wavy))]
     @test tr(SSC.getChartTitleText(c)) == want
     @test SSC.getAxisTitle(c, :x) == "plain"
     @test tr(SSC.getAxisTitleText(c, :y)) == [("£", nothing), ("k", (nothing, true, nothing))]

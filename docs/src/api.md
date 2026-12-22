@@ -68,6 +68,7 @@ TableRowIterator
 ```@docs
 setdata!
 setFormula
+clearFormulaValues
 writetable
 writetable!
 streamods

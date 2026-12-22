@@ -16,9 +16,7 @@ ods = newods("Prices")
 sh = ods["Prices"]
 sh["A1:C1"] = ["Item" "Price" "With VAT"]
 sh["A2:B4"] = ["Tea" 3.5; "Cake" 4.25; "Soup" 6]
-for r in 2:4
-    setFormula(sh, "C$r"; val = "=B$r*1.2")
-end
+setFormula(sh, "C2:C4"; val = "=B2*1.2")      # =B2*1.2, =B3*1.2, =B4*1.2
 setFormula(sh, "C5"; val = "=SUM(C2:C4)")
 setFormula(sh, "D5"; val = "of:=[.C5]/3", raw = true)
 
@@ -31,6 +29,9 @@ getFormula(sh, "C5"; raw = true)    # "of:=SUM([.C2:.C4])"
 ```
 ![LibreOffice with the cursor on C5: the formula bar shows =SUM(C2:C4), and the sheet lists three items with their prices, a With VAT column of formulas, their sum in C5 and a third of it in D5](../images/formulas.png)
 
+Over a range, the formula given is the first cell's, and its relative references shift from cell to
+cell, as when LibreOffice fills a range. A `$` keeps a row or column fixed (`=B2*$E$1`).
+
 ## The notation
 
 - English function names, with `,` between arguments.
@@ -42,6 +43,30 @@ getFormula(sh, "C5"; raw = true)    # "of:=SUM([.C2:.C4])"
 `getFormula` and the getters on other pages are public but not exported: import them by name, as
 above, or write `OpenDocumentSpreadsheets.getFormula`.
 
+## Formulas that refer to a table
+
+A formula can refer to a [database range](tables.md) by the names of the range and its columns:
+
+```julia
+sh["F1:H1"] = ["Fruit" "Qty" "Cost"]
+sh["F2:G3"] = ["Apple" 10; "Pear" 4]
+addtable!(sh, "F1:H3"; name = "Fruit")
+setFormula(sh, "H2:H3"; val = "=[@Qty]*2")              # each row's own Qty
+setFormula(sh, "J1"; val = "=SUM(Fruit[Qty])")          # the whole column
+
+getFormula(sh, "J1")                # "=SUM($Prices.$G$2:$G$3)"
+getFormula(sh, "H3")                # "=$Prices.$G3*2"
+```
+
+- `Fruit[Qty]` is a column's data, `Fruit[[Qty]:[Cost]]` several columns', and `Fruit[#All]`,
+  `Fruit[#Headers]`, `Fruit[#Data]` and `Fruit[#Totals]` a part of the range.
+- `[@Qty]` is the cell in the formula's own row. A formula in the range can leave its name out;
+  elsewhere, write `Fruit[@Qty]`.
+- They are stored as cell references, as LibreOffice saves them. A reference follows inserted and
+  deleted rows as any other does, but doesn't take in rows that [`appendtable!`](@ref) adds at the
+  end: write the formula again after adding them.
+- An unknown range or column is an error.
+
 ## Array formulas
 
 An array formula is one formula over a range, whose results fill the range: in LibreOffice, it is
@@ -50,20 +75,20 @@ entered by selecting the range and pressing Ctrl+Shift+Enter. `array = true` wri
 ```julia
 using OpenDocumentSpreadsheets: getArrayFormulas
 
-sh["F1"] = "Items"
-setFormula(sh, "F2:F4"; val = "=SORT(A2:A4)", array = true)            # Cake, Soup, Tea
-setFormula(sh, "G2:G4"; val = "=B2:B4*1.2", array = true)              # one formula, three results
-setFormula(sh, "G5"; val = "=SUM(B2:B4*(B2:B4>4))", array = true)    # one result: 10.25
+sh["L1"] = "Items"
+setFormula(sh, "L2:L4"; val = "=SORT(A2:A4)", array = true)            # Cake, Soup, Tea
+setFormula(sh, "M2:M4"; val = "=B2:B4*1.2", array = true)              # one formula, three results
+setFormula(sh, "M5"; val = "=SUM(B2:B4*(B2:B4>4))", array = true)    # one result: 10.25
 
-getFormula(sh, "G3")                # "{=B2:B4*1.2}": every cell of the range shows it in braces
-getArrayFormulas(sh)                # [F2:F4, G2:G4, G5:G5]
+getFormula(sh, "M3")                # "{=B2:B4*1.2}": every cell of the range shows it in braces
+getArrayFormulas(sh)                # [L2:L4, M2:M4, M5:M5]
 ```
 
 - **The range is fixed.** LibreOffice fills the range it is given and doesn't spill into the cells
   next to it. Give a range the size of the results: in a larger one, LibreOffice shows `#N/A` in the
   cells left over, and a smaller one shows only part of the results.
 - **Its cells change together**, as in LibreOffice: writing to part of an array formula is an
-  error, and writing over all of it replaces it (`sh["G2:G4"] = missing` deletes it).
+  error, and writing over all of it replaces it (`sh["M2:M4"] = missing` deletes it).
 - **Rows and columns** can be inserted before or after it, and it moves. LibreOffice doesn't insert
   them inside it, or at its first row or column when it has more than one, and doesn't delete part
   of it: each of these is an error.
@@ -75,6 +100,55 @@ getArrayFormulas(sh)                # [F2:F4, G2:G4, G5:G5]
 OpenDocumentSpreadsheets doesn't calculate formulas. A formula written here has no result until the
 file is opened in LibreOffice (or another spreadsheet program), which calculates it. A formula read
 from a file gives the result LibreOffice last saved with it.
+
+### Results that go out of date
+
+After a change to a cell, the formulas that use it still have their old results, and so do the formulas
+that use those. OpenDocumentSpreadsheets can't correct them, so it doesn't save them: once a value, a
+formula, a defined name, or the rows, columns or sheets have changed, [`writeods`](@ref) and
+[`saveods`](@ref) leave out **every** formula's result, and LibreOffice calculates them all when it opens
+the file. The formulas and formats stay, and so do all other values.
+
+```julia
+setFormula(sh, "F5"; val = "=2*B2")     # suppose LibreOffice has saved the file since, with F5's result
+sh["B2"] = 50                           # F5 still reads as the old result
+writeods("new.ods", ods)                # F5 has no result in new.ods, until LibreOffice saves it again
+writeods("old.ods", ods; keep_results = true)   # F5 has its old result in old.ods
+```
+
+!!! warning "An edited file has no results until a spreadsheet program saves it"
+    In the saved file, every formula reads as `missing`, here and in any other program that doesn't
+    calculate, even where its old result was still right. [`readtable`](@ref) may then stop early or
+    leave out rows, where a table's cells are formulas. To have the results, open the file in
+    LibreOffice and save it, or read what you need before editing.
+
+Changes that can't affect a result, such as formats, notes and widths, leave the results as they are.
+
+`keep_results=true` saves the old results. Use it when you know that no formula uses what you
+changed. Otherwise the file is likely to be wrong in LibreOffice, with nothing to show it. Excel
+calculates every formula when it opens the file, but **LibreOffice doesn't**: it calculates
+array formulas and numbers in cells without formatting, but shows the old results of other formulas
+(text, dates, percentages, `TRUE` and `FALSE`, and any cell with formatting of its own).
+
+[`clearFormulaValues`](@ref) removes results from the file open in memory too, so that nothing reads an
+old one:
+
+```julia
+clearFormulaValues(ods)                 # every formula in the file now reads as `missing`
+```
+
+!!! warning "Old results can remain anywhere along a chain of formulas"
+    With `=A1*2` in B1 and `=B1+1` in C1, a change to A1 puts both out of date.
+    `clearFormulaValues(sh, "B1")` leaves the old result in C1: the forms for some cells don't look for
+    the formulas that use those cells. Only `clearFormulaValues(ods)` clears them all.
+
+A file that already has old results, from another program or saved with `keep_results=true`, can be put
+right in LibreOffice by whoever opens it:
+
+- **Ctrl+Shift+F9** calculates every formula in the open file again.
+- **Tools ▸ Options ▸ LibreOffice Calc ▸ Formula**, *Recalculation on File Load*, *ODF spreadsheet*:
+  *Always recalculate* does so for every file opened. This is a setting of LibreOffice, not of the file,
+  so a file can't ask for it.
 
 ## Not available
 

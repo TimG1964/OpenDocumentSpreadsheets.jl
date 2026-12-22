@@ -139,7 +139,7 @@ end
 function _shift_end_cell(x::String, d::Int, sheet::String)
     v = _tag_attr(x, "table:end-cell-address")
     v === nothing && return x
-    nv = rewrite_address(v, RowMove(d), RefContext(sheet; marked = false))
+    nv = rewrite_address(v, CopyMove(d, 0), RefContext(sheet; marked = false))
     (nv === nothing || nv == v) && return x
     return _set_attrs(x, Pair{String,Union{Nothing,String}}["table:end-cell-address" => _escape_attr(nv)])
 end
@@ -168,7 +168,7 @@ function _moved_data(ws::Worksheet, d::CellData, from::Int, to::Int, c::Int, lin
     if has_formula(d)
         pool = _cached_store(ws).pool
         f = from == to ? d.formula :
-            intern!(pool, rewrite_formula(_formula_of(pool, d)::String, RowMove(to - from), RefContext(ws.name; row = to, col = c)))
+            intern!(pool, rewrite_formula(_formula_of(pool, d)::String, CopyMove(to - from, 0), RefContext(ws.name; row = to, col = c)))
         return CellData(CK_EMPTY, cov, style, UInt64(0), NO_TEXT, f, cs, rs)
     end
     if link !== nothing
@@ -206,6 +206,7 @@ function _sort_rows!(ws::Worksheet, r1::Int, c1::Int, r2::Int, c2::Int, keys::Ve
     end
     now = _sort_now(ws, s, f, rows, r1, r2, c1, c2, perm, inv, moved, formats, cache, over)
     # everything is read: the changes
+    get_odsfile(ws).changed = true
     _all_or_nothing(get_odsfile(ws), "sorting `$(ws.name)`") do
         _sort_move_cells!(ws, s, f, rows, c1, c2, perm, moved, formats, now)
         _sort_move_objects!(ws, rows, r1, c1, c2, perm, inv, moved, now)

@@ -103,6 +103,7 @@ function mergeCells(x::Union{Worksheet,ODSFile}, ref...)
             old = cell_data(s, r, c)
             if old !== nothing
                 store_set!(s, r, c, nothing)
+                get_odsfile(ws).changed = true
                 _after_cell_edit!(ws, r, c, old, nothing)
                 _mark_dirty!(ws, r, c)
             end

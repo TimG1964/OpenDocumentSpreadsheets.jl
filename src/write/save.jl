@@ -273,14 +273,14 @@ function _patched_parts(xf::ODSFile; display::Bool = true)
 end
 
 """
-    writeods(dest, ods::ODSFile; overwrite=false, version="1.4") -> path or nothing
+    writeods(dest, ods::ODSFile; overwrite=false, version="1.4", display_text=true, keep_results=false) -> path or nothing
 
 Write `ods` to `dest`, a file path or an `IO`.
 
 - The format follows the extension of a path: `.ods`, `.ots` (a template) or `.fods` (flat
   XML). Writing to an `IO` keeps the format the file was read in (`.ods` for a new one).
 - A file that was read is written by patching it: what OpenDocumentSpreadsheets does not edit is
-  kept exactly as it was. It can be written as a template or a document, and zipped or flat:
+  kept exactly as it was, except formulas' results (below). It can be written as a template or a document, and zipped or flat:
   an `.ods` saved as `.fods` is one XML document, with its pictures and charts inside it, as
   LibreOffice's *Save As* ▸ *Flat XML ODF Spreadsheet* writes it, and a `.fods` can be saved as
   `.ods` again. Its links to files beside it still point at them. What a flat file has no place
@@ -290,6 +290,11 @@ Write `ods` to `dest`, a file path or an `IO`.
 - `display_text=false` leaves out the display text (`text:p`) of the number, date, time and
   boolean cells that OpenDocumentSpreadsheets writes; readers recompute it from the value. Files are then
   smaller (about half, for numeric data) and faster to write.
+- Results of formulas that an edit may have put out of date are left out, so that LibreOffice calculates
+  them when it opens the file: every formula's, once a value, a formula, a defined name, or the rows,
+  columns or sheets have changed. The formulas read as `missing` in the saved file until a spreadsheet
+  program has saved it again; `ods` itself still reads as before. `keep_results=true` saves the old
+  results. See [`clearFormulaValues`](@ref).
 - An existing file at `dest` is only replaced with `overwrite=true`.
 
 A path becomes the file's new `source` (for [`saveods`](@ref)). Returns the absolute path,
@@ -305,10 +310,23 @@ writeods("template.ots", newods("Sheet1"); overwrite = true)   # a template
 ```
 """
 function writeods(dest::Union{AbstractString,IO}, xf::ODSFile; overwrite::Bool = false,
-                  version::AbstractString = DEFAULT_ODF_VERSION, display_text::Bool = true)
+                  version::AbstractString = DEFAULT_ODF_VERSION, display_text::Bool = true, keep_results::Bool = false)
     _require_whole(xf, "save the file")
     _check_overwrite(dest, overwrite)
-    display = display_text
+    if keep_results || !_results_out_of_date(xf)
+        _writeods(dest, xf, version, display_text)
+    else
+        _without_results(() -> _writeods(dest, xf, version, display_text), xf)
+    end
+    if dest isa AbstractString
+        xf.source = String(dest)
+        xf.source_io = nothing
+        return abspath(dest)
+    end
+    return nothing
+end
+
+function _writeods(dest::Union{AbstractString,IO}, xf::ODSFile, version::AbstractString, display::Bool)
     fmt = _output_format(dest, xf)
     mt = _mediatype(fmt)
     if isnewfile(xf)
@@ -345,11 +363,6 @@ function writeods(dest::Union{AbstractString,IO}, xf::ODSFile; overwrite::Bool =
             write_package(dest, _patched_parts(xf; display); mediatype = mt, version = v, check_version = false)
         end
     end
-    if dest isa AbstractString
-        xf.source = String(dest)
-        xf.source_io = nothing
-        return abspath(dest)
-    end
     return nothing
 end
 
@@ -379,19 +392,20 @@ function _warn_dropped(lost, form)
 end
 
 """
-    saveods(ods::ODSFile)
+    saveods(ods::ODSFile; keep_results=false)
 
 Save `ods` back to where it was opened from: its file, or the `IO` it was read from (which
 must be writable and seekable; its content is replaced). A file made with
-[`newods`](@ref) has nowhere to go: use [`writeods`](@ref).
+[`newods`](@ref) has nowhere to go: use [`writeods`](@ref). Results of formulas that an edit may have
+put out of date are left out, unless `keep_results=true`, as in [`writeods`](@ref).
 """
-function saveods(xf::ODSFile)
+function saveods(xf::ODSFile; keep_results::Bool = false)
     _require_writable(xf, "save the file")
     if xf.source_io !== nothing
         io = xf.source_io
         # the file is made in full first, so a failure leaves the source as it was
         buf = IOBuffer()
-        writeods(buf, xf)
+        writeods(buf, xf; keep_results)
         try
             seekstart(io)
             truncate(io, 0)
@@ -405,5 +419,5 @@ function saveods(xf::ODSFile)
     end
     (xf.source == "blank.ods" || xf.source in ("IOBuffer", "IO")) &&
         throw(ODSError("This file has no file name to save to. Use `writeods(path, xf)`."))
-    return writeods(xf.source, xf; overwrite = true)
+    return writeods(xf.source, xf; overwrite = true, keep_results)
 end

@@ -91,12 +91,14 @@ include("write/notes.jl")
 include("write/images.jl")
 include("write/validation.jl")
 include("write/dbtables.jl")
+include("write/tablecolumns.jl")
 include("write/conditional.jl")
 include("write/sparklines.jl")
 include("write/cfrules.jl")
 include("write/collate.jl")
 include("write/autofilter.jl")
 include("write/sort.jl")
+include("write/formularesults.jl")
 include("write/save.jl")
 include("write/convert.jl")         # saving in the other container form
 include("write/stream.jl")
@@ -119,7 +121,7 @@ export
     CellRef, SheetCellRef, row_number, column_number, eachtablerow,
     readdata, getdata, gettable, readtable, readto,
     iserror, geterror,
-    setdata!, setFormula,
+    setdata!, setFormula, clearFormulaValues,
     writetable, writetable!, streamods, writerow!, writerows!,
     # formats
     setFont, setBorder, setFill, setAlignment,
@@ -147,6 +149,7 @@ export
     addImage, deleteImage,
     addDataValidation, deleteDataValidation,
     addtable!, deletetable!, settotals!, gettotals, deletetotals!, appendtable!, gettablerange,
+    renamecolumn!, resizetable!, addtablecolumn!,
     setAutoFilter, deleteAutoFilter,
     setConditionalFormat,
     # sparklines

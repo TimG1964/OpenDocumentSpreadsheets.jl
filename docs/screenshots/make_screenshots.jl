@@ -18,13 +18,16 @@ const SOFFICE = get(ENV, "ODS_SOFFICE", raw"C:\Program Files\LibreOffice\program
 const PROFILE = joinpath(WORK, "profile")
 const ONLY = Set(ARGS)
 
+# The profile as a file URL: a space or % in the folder's name escaped (LibreOffice crashes otherwise).
+profile_url() = "file:///" * replace(PROFILE, '\\' => '/', '%' => "%25", ' ' => "%20")
+
 # A throwaway profile, made by a headless run (a GUI start with a new profile shows first-start pages).
 function ensure_profile()
     if !isdir(joinpath(PROFILE, "user"))
         mkpath(WORK)
         csv = joinpath(WORK, "init.csv")
         write(csv, "x\n")
-        url = "file:///" * replace(PROFILE, '\\' => '/')
+        url = profile_url()
         run(pipeline(`$SOFFICE -env:UserInstallation=$url --headless --norestore --convert-to ods --outdir $WORK $csv`;
                      stdout = devnull, stderr = devnull))
         isdir(joinpath(PROFILE, "user")) || error("LibreOffice made no profile at $PROFILE")

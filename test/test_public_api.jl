@@ -6,6 +6,10 @@ import ExplicitImports as EI
 # Documented API that its owner does not mark with `public` (checked on Julia 1.11+):
 const DOCUMENTED_NOT_MARKED = (
     :HasLength, :SizeUnknown,               # Base: the iteration interface (manual: Interfaces, IteratorSize)
+    # Meta.parse, Dates.format, Unicode.normalize and Iterators.reverse: in the manual, but not
+    # marked public in Julia 1.11 (`normalize`: nor in 1.12):
+    (VERSION < v"1.12" ? (:parse, :format, :reverse) : ())...,
+    (VERSION < v"1.13" ? (:normalize,) : ())...,
     :CompoundPeriod, :value,                # Dates: in the Dates manual and API reference
     # Tables.jl does not use `public`; these are its documented interface:
     :istable, :rows, :columns, :getcolumn, :columnnames, :schema, :Schema, :rowaccess,

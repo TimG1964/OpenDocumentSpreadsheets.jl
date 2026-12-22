@@ -225,7 +225,8 @@ function _copy_chart_frames!(xf, ws)
 end
 
 # Whether a file's chart was deleted (its frame removed from its cell: `FrameEdit.objremoved`).
-_charts_removed(xf) = any(ws -> ws.frames !== nothing && any(fe -> !isempty(fe.objremoved), values(ws.frames)), _sheets(xf))
+_charts_removed(xf) = any(ws -> (ws.frames !== nothing && any(fe -> !isempty(fe.objremoved), values(ws.frames))) ||
+                                (ws.pagegone !== nothing && !isempty(ws.pagegone)), _sheets(xf))
 
 # A flat file's patched document: its own charts changed or deleted are put in place.
 # The document is written as before, its inline objects as the operations leave them; each changed
