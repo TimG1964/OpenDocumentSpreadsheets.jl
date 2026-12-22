@@ -368,3 +368,22 @@ end
         @test (k, all(_cell_same(a, b) for (x, y) in zip(t, u) for (a, b) in zip(x, y))) == (k, true)
     end
 end
+
+@testset "how a chart plots empty cells" begin
+    xf, ws = _chart_data_sheet()
+    c = OC.addChart(ws, :line; anchor = "H2:O18")
+    OC.addSeries(c, "B2:B7")
+    d = OC.addChart(ws, :line; anchor = "H20:O36", emptyCells = :zero)
+    @test OC.getChartDispBlanksAs(d) === :zero
+    for (how, reads) in (:gap => :gap, :zero => :zero, :span => :span, :blank => :gap, :connect => :span)
+        @test OC.setChartDispBlanksAs(c, how) === c
+        @test OC.getChartDispBlanksAs(c) === reads
+    end
+    @test OC.getChartDispBlanksAs(d) === :zero      # another chart's setting is its own
+    io = IOBuffer()
+    writeods(io, xf)
+    @test OC.getChartDispBlanksAs(OC.getCharts(readods(IOBuffer(take!(io))))[1]) === :span
+    OC.setChartDispBlanksAs(c, :inherit)
+    @test OC.getChartDispBlanksAs(c) === nothing
+    @test_throws _EE OC.setChartDispBlanksAs(c, :never)
+end

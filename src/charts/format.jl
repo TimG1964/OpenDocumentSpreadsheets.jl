@@ -225,6 +225,19 @@ getLegendPos(c::AbstractChart) = _maybe(_legend_node(_doc(c))) do n
 end
 _cm_value(s) = s === nothing ? nothing : (m = match(r"^(-?[\d.]+)cm$", s); m === nothing ? nothing : parse(Float64, m.captures[1]))
 
+"""
+    getChartDispBlanksAs(c) -> Union{Nothing,Symbol}
+
+How the chart plots empty cells in its data: `:gap` leaves a gap, `:zero` plots them as zero, and
+`:span` joins the points on either side. `nothing` when it isn't set. Set it with
+[`setChartDispBlanksAs`](@ref).
+"""
+function getChartDispBlanksAs(c::AbstractChart)
+    doc = _doc(c)
+    v = get(_style(doc, _plot_area(doc)), "chart:treat-empty-cells", nothing)
+    return v === nothing ? nothing : findfirst(==(v), _EMPTY_CELLS)
+end
+
 # A chart's size in cm: its object's page (`chart:chart`'s svg:width and svg:height, on which its
 # custom positions are), else its frame's.
 function _chart_size(c::AbstractChart)

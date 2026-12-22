@@ -190,3 +190,32 @@ import CSV
     writeods(out, ods)
     @test isequal(readto(out, DataFrames.DataFrame), CSV.read(joinpath(DATA, "iris.csv"), DataFrames.DataFrame))
 end
+
+@testset "transposed tables" begin
+    f = newods("s")
+    ws = f[1]
+    ws["B2"] = Any["Category" "A" "B" "C"; "var 1" 10 20 30; "var 2" 1.5 missing 3]
+    t = gettransposedtable(ws)
+    @test t.column_labels == [:Category, Symbol("var 1"), Symbol("var 2")]
+    @test t.data[1] == ["A", "B", "C"] && t.data[2] == [10, 20, 30] && t.data[2] isa Vector{Int64}
+    @test isequal(t.data[3], [1.5, missing, 3.0])
+    @test gettransposedtable(ws; normalizenames = true).column_labels == [:Category, :var_1, :var_2]
+    @test gettransposedtable(ws, "3:4").column_labels == [Symbol("var 1"), Symbol("var 2")]
+    n = gettransposedtable(ws, "2:4"; first_column = "C", header = false)
+    @test n.column_labels == [:Col_1, :Col_2, :Col_3] && n.data[2] == [10, 20, 30]
+    @test gettransposedtable(ws; first_column = 3, header = false, column_labels = ["a", "b", "c"]).column_labels == [:a, :b, :c]
+    io = IOBuffer()
+    writeods(io, f)
+    for args in ((), (1,), ("s",), ("s", "2:4"))
+        r = readtransposedtable(IOBuffer(take!(copy(seekstart(io)))), args...)
+        @test r.column_labels == t.column_labels && isequal(r.data, t.data)
+    end
+    for bad in ("2:9", "b:d")
+        @test_throws ODSError gettransposedtable(ws, bad)
+    end
+    @test_throws ODSError gettransposedtable(ws; first_column = 4.2)
+    @test_throws ODSError gettransposedtable(ws; first_column = 200)
+    @test_throws ODSError gettransposedtable(ws; column_labels = ["one"])
+    @test_throws ODSError gettransposedtable(newods("s")[1])
+    @test_throws ODSError readtransposedtable("no such file.ods")
+end

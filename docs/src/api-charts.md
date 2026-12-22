@@ -95,6 +95,8 @@ charts added here and for a file's own charts, and the copy of its data a chart 
 
 ```@docs
 setSeriesRange
+getChartDispBlanksAs
+setChartDispBlanksAs
 deleteSeries
 setChartAnchor
 setPlotAreaFill

@@ -135,6 +135,7 @@ const _RO_CHART_CALLS = [
     "setAxisTitleText" => (ws, c, h) -> _RO_C.setAxisTitleText(c, :x, "X"),
     "setAxisTitleTextProp" => (ws, c, h) -> _RO_C.setAxisTitleTextProp(c, :x, :bold, true),
     "setChartAnchor" => (ws, c, h) -> _RO_C.setChartAnchor(c, "B2:D9"),
+    "setChartDispBlanksAs" => (ws, c, h) -> _RO_C.setChartDispBlanksAs(c, :zero),
     "setChartSpaceFill" => (ws, c, h) -> _RO_C.setChartSpaceFill(c, "FF0000"),
     "setChartSpaceTextProp" => (ws, c, h) -> _RO_C.setChartSpaceTextProp(c, :size, 12),
     "setChartTitleText" => (ws, c, h) -> _RO_C.setChartTitleText(c, "T"),

@@ -90,7 +90,7 @@ export
     setSeriesName,
     setSeriesBinning,
     # changing charts already made
-    setSeriesRange, deleteSeries, setChartAnchor, setPlotAreaFill, setChartSpaceFill, setDataLabelPosition, refreshChartData
+    getChartDispBlanksAs, setChartDispBlanksAs, setSeriesRange, deleteSeries, setChartAnchor, setPlotAreaFill, setChartSpaceFill, setDataLabelPosition, refreshChartData
 
 # The functions for what LibreOffice can't store (they throw, or give `nothing`) are public,
 # not exported: code written for XLSX.jl that calls them gets their clear error.

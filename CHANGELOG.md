@@ -4,6 +4,17 @@
 
 ### Added
 
+- **`gettransposedtable` and `readtransposedtable`** read a table whose variables are in rows instead of
+  columns, from a sheet and from a file. They take XLSX.jl's arguments, and `readtransposedtable` an `IO`
+  or a sheet's number too.
+- **`setChartDispBlanksAs` and `getChartDispBlanksAs`** set and read how a chart plots empty cells, as
+  XLSX.jl's do. Before, only `addChart`'s `emptyCells` set it.
+- **`setFormula(sh, "B2", "=A1*2")`** takes the formula as an argument, as XLSX.jl's does, as well as
+  `val`.
+- **`getRowHeight(sh, 3)`, and `getColumnWidth(sh, "C")` or `getColumnWidth(sh, 3)`**, take a row or
+  column on its own.
+- **`getConditionalFormats(sh, "A1:B10")`** gives only the rules that apply to any of those cells, and takes
+  a file and a reference with its sheet.
 - **`clearFormulaValues`** removes the results saved with formulas, in a file, a sheet or some cells, and
   returns how many formulas had one. It takes XLSX.jl's arguments.
 - **Formulas can refer to tables by name**, in `setFormula` and in a defined name's formula:
@@ -38,6 +49,8 @@
 
 ### Changed
 
+- **Breaking: `getRowHeight` of a row the sheet doesn't have is `nothing`**, as for a row with no height
+  set. Before, it was `-1`.
 - **Breaking: chart settings that are one of a fixed list of words read back as a `Symbol`**, as they
   are set, and as XLSX.jl's do. Before, they were a `String`. **Code such as `line.dash == "solid"`
   now gives `false`, with no error.** The fields are `DrawingLine`'s `dash`, `cap`, `compound` and

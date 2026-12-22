@@ -459,6 +459,8 @@ function _set_formula_cell!(ws::Worksheet, r::Int, c::Int, f::String)
     _mark_dirty!(ws, r, c)
     return
 end
+setFormula(ws::Worksheet, ref::Union{AbstractString,CellRef,CellRange}, val::AbstractString; kw...) = setFormula(ws, ref; val, kw...)
+setFormula(ws::Worksheet, row::Integer, col::Integer, val::AbstractString; kw...) = setFormula(ws, row, col; val, kw...)
 function setFormula(ws::Worksheet, ref::AbstractString; kw...)
     p = _plain_ref(ref)
     if p !== nothing

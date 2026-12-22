@@ -12,7 +12,7 @@ end
 
 for f in (:addComment, :deleteComment, :getComment, :addThreadedComment, :addThreadedReply, :deleteThreadedComment,
           :getThreadedComment, :setThreadedCommentResolved, :addHyperlink, :deleteHyperlink, :getHyperlink, :addImage,
-          :deleteImage, :getDataValidation, :setFormula, :setColoredDataBars)
+          :deleteImage, :getDataValidation, :getConditionalFormats, :setFormula, :setColoredDataBars)
     @eval begin
         """
             $($(string(f)))(ods::ODSFile, "Sheet1.A1", args...; kw...)

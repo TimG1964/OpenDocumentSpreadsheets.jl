@@ -468,3 +468,20 @@ end
     @test length(setColoredDataBars(ws, "B1:B4"; bands = 2)) == 2            # and a good call still clears it
     @test length(getConditionalFormats(ws)) == 2
 end
+
+@testset "getConditionalFormats for some cells" begin
+    f = newods("s")
+    ws = f[1]
+    ws["A1"] = [i * j for i in 1:10, j in 1:3]
+    setConditionalFormat(ws, "A1:A10", :cellIs; operator = "greaterThan", value = "5")
+    setConditionalFormat(ws, "C1:C5", :colorScale)
+    get = OpenDocumentSpreadsheets.getConditionalFormats
+    all = get(ws)
+    @test length(all) == 2
+    @test get(ws, "A2") == all[1:1]
+    @test get(ws, "B5:C9") == all[2:2]              # the priority stays the sheet's
+    @test get(f, "s.C1:C2") == all[2:2]
+    @test get(ws, CellRef("A1")) == all[1:1]
+    @test get(ws, "C:C") == all[2:2]
+    @test isempty(get(ws, "B1:B10"))
+end

@@ -65,7 +65,7 @@ end
     setColumnWidth(s, "C"; width = 1, unit = :in); @test getColumnWidth(s, "C1"; unit = :pt) ≈ 72
     setColumnWidth(s, "D"; width = 10)                                 # LibreOffice's width for XLSX.jl's 10
     @test getColumnWidth(s, "D1"; unit = :cm) ≈ 0.2152 * (10 + EXCEL_COLUMN_WIDTH_PADDING)
-    @test getColumnWidth(s, "E1") === nothing && getRowHeight(s, "E1") == -1
+    @test getColumnWidth(s, "E1") === nothing && getRowHeight(s, "E1") === nothing
     @test_throws ODSError setColumnWidth(s, "B"; width = 1, unit = :furlong)
     # LibreOffice's widest column and tallest row: 115.596 cm (65535 twips)
     setColumnWidth(s, "F"; width = 115.596, unit = :cm); @test getColumnWidth(s, "F1"; unit = :cm) ≈ 115.596
@@ -234,4 +234,15 @@ end
         @test getAlignment(r, "A2").alignment["alignment"]["textRotation"] == "40"
         @test getAlignment(r, "A3").alignment["alignment"]["indent"] == "114"
     end
+end
+
+@testset "a row or column on its own" begin
+    s = newods("s")[1]
+    s["A1"] = 1
+    setColumnWidth(s, "C1"; width = 20)
+    setRowHeight(s, "A3"; height = 30)
+    @test getColumnWidth(s, "C") == getColumnWidth(s, 3) == getColumnWidth(s, "C1")
+    @test getColumnWidth(s, "C"; unit = :cm) == getColumnWidth(s, "C1"; unit = :cm)
+    @test getRowHeight(s, 3) == getRowHeight(s, "A3") > 30
+    @test getRowHeight(s, 500) === nothing
 end

@@ -812,6 +812,31 @@ function _legend_or_new!(o)
     _insert_before!(o, "<chart:plot-area", "<chart:legend chart:legend-position=\"end\" svg:x=\"0cm\" svg:y=\"0cm\" chart:style-name=\"$st\"/>")
     return _tfirst(o, "chart:legend")
 end
+"""
+    setChartDispBlanksAs(c, how) -> Chart
+
+How the chart plots empty cells in its data, as *Plot Missing Values* in LibreOffice's *Data Series*
+dialog sets it: `:gap` leaves a gap (`:blank` is accepted too), `:zero` plots them as zero, and `:span`
+joins the points on either side (`:connect` too). `:inherit` removes the setting.
+[`addChart`](@ref)'s `emptyCells` sets the same.
+
+```julia
+c = addChart(sh, :line; anchor = "D2:K15")
+addSeries(c, "A1:A6")
+setChartDispBlanksAs(c, :span)
+```
+"""
+function setChartDispBlanksAs(c::Chart, how::Symbol)
+    how = how === :blank ? :gap : how === :connect ? :span : how
+    how === :inherit || haskey(_EMPTY_CELLS, how) ||
+        throw(ODSError("Unknown way to show empty cells `:$how`: use :gap, :zero, :span or :inherit."))
+    o = _editable(c)
+    st = _own_style!(o, _tfirst(o, "chart:plot-area"))
+    how === :inherit ? _del_style_attrs!(o, st, ["chart:treat-empty-cells"]) :
+        _set_style_attrs!(o, st, ["chart:treat-empty-cells" => _EMPTY_CELLS[how]])
+    return c
+end
+
 function setLegendEntryDeleted(c::AbstractChart, positions, deleted::Union{Bool,Symbol})
     # any other Symbol showed the entries
     deleted isa Symbol && deleted !== :inherit && throw(ODSError("`deleted` is true, false or :inherit, not `:$deleted`."))

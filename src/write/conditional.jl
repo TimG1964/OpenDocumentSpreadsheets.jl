@@ -173,8 +173,10 @@ end
 
 """
     getConditionalFormats(sheet) -> Vector{Pair}
+    getConditionalFormats(sheet, ref) -> Vector{Pair}
 
-The sheet's conditional formats: each rule as `range => (type = "cellIs",
+The sheet's conditional formats, or those that apply to any of the cells of `ref` (given as for
+[`deleteConditionalFormats`](@ref)): each rule as `range => (type = "cellIs",
 priority = 1)`, `range` a `CellRange`, or a `NonContiguousRange` for several areas. `type` is
 the rule's name (`"cellIs"`, `"top10"`, `"aboveAverage"`, `"containsText"`,
 `"notContainsText"`, `"beginsWith"`, `"endsWith"`, `"timePeriod"`, `"containsErrors"`,
@@ -186,16 +188,19 @@ were set, and the ranges in the order they were first given rules. `priority` co
 the sheet. Rules made in LibreOffice, or by LibreOffice when it opened a file in another format,
 are read as they are stored.
 """
-function getConditionalFormats(ws::Worksheet)
+function getConditionalFormats(ws::Worksheet, ref = :)
+    wanted = ref isa Colon ? nothing : _sheet_areas(ws, ref)
+    applies(a) = wanted === nothing || any(b -> !isdisjoint(a[1], b[1]) && !isdisjoint(a[2], b[2]), wanted)
     out = Pair{Union{CellRange,NonContiguousRange},CfInfo}[]
     p = 0
     for x in _cf_state(ws).list
         areas = _cf_areas(_cf_target(x))
         isempty(areas) && continue
         rng = _cf_range(ws, areas)
+        wants = any(applies, areas)
         for (kind, tag) in _cf_entries(x)
             p += 1
-            push!(out, rng => (type = _cf_type(kind, tag), priority = Int64(p)))
+            wants && push!(out, rng => (type = _cf_type(kind, tag), priority = Int64(p)))
         end
     end
     return out

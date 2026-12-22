@@ -120,6 +120,7 @@ export
     # cells and data
     CellRef, SheetCellRef, row_number, column_number, eachtablerow,
     readdata, getdata, gettable, readtable, readto,
+    gettransposedtable, readtransposedtable,
     iserror, geterror,
     setdata!, setFormula, clearFormulaValues,
     writetable, writetable!, streamods, writerow!, writerows!,

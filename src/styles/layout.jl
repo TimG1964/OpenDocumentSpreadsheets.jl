@@ -114,12 +114,24 @@ setColumnWidth(ws::Worksheet, col::Union{Integer,AbstractVector{<:Integer}}; kw.
 """
     getColumnWidth(sheet, ref; unit=:chars) -> Union{Nothing, Float64}
     getColumnWidth(sheet, row, col; unit=:chars)
+    getColumnWidth(sheet, col; unit=:chars)
 
-The width of the column of one cell, or `nothing` if its column style gives none. In
+The width of the column of one cell, or of a column given by its letters or number (`"C"` or `3`), or `nothing` if its column style gives none. In
 characters by default, including the column's padding of 0.7109375 characters, so a width set
 as 20 reads back as 20.7109375; with `unit`, as a length. Works on read-only files.
 """
-function getColumnWidth(x::Union{Worksheet,ODSFile}, ref...; unit::Symbol = :chars)
+getColumnWidth(x::Union{Worksheet,ODSFile}, ref...; unit::Symbol = :chars) = _column_width(x, ref, unit)
+getColumnWidth(ws::Worksheet, col::Integer; unit::Symbol = :chars) = _column_width(ws, (1, col), unit)
+function getColumnWidth(ws::Worksheet, ref::AbstractString; unit::Symbol = :chars)
+    if SheetCore.is_valid_column_name(ref)       # `C`, unless it is a defined name for something else
+        w, blocks = only(format_targets(ws, ref))
+        cols = last(_block_area(only(blocks)))
+        length(cols) == 1 && return _column_width(w, (1, first(cols)), unit)
+    end
+    return _column_width(ws, (ref,), unit)
+end
+
+function _column_width(x::Union{Worksheet,ODSFile}, ref::Tuple, unit::Symbol)
     ws, _, c = format_cell(x, ref...)
     r = _fmt_at(sheet_formats(ws).cols, c)
     r === nothing && return nothing
@@ -154,16 +166,18 @@ setRowHeight(ws::Worksheet, row::Union{Integer,AbstractVector{<:Integer}}; kw...
 """
     getRowHeight(sheet, ref) -> Union{Nothing, Float64}
     getRowHeight(sheet, row, col)
+    getRowHeight(sheet, row)
 
-The height of the row of one cell, in points, including the row's padding of 0.2109375 points,
+The height of the row of one cell, or of a row given by its number, in points, including the row's padding of 0.2109375 points,
 so a height set as 30 reads back as 30.2109375.
-`nothing` if its row style gives no height, -1 if the sheet has no such row. Works on
+`nothing` if its row style gives no height, or the sheet has no such row. Works on
 read-only files.
 """
+getRowHeight(ws::Worksheet, row::Integer) = getRowHeight(ws, row, 1)
 function getRowHeight(x::Union{Worksheet,ODSFile}, ref...)
     ws, r, _ = format_cell(x, ref...)
     rf = _fmt_at(sheet_formats(ws).rows, r)
-    rf === nothing && return -1
+    rf === nothing && return nothing
     cm = _length_cm(getprop(line_props(get_odsfile(ws).styles, 2, rf.style), "style:row-height"))
     return cm === nothing ? nothing : round(cm * 72 / 2.54 + EXCEL_ROW_HEIGHT_PADDING; digits = 8)
 end

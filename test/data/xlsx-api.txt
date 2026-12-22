@@ -1,0 +1,457 @@
+XLSX AbstractChart
+XLSX Cell
+XLSX CellErrorType
+XLSX CellImage alt
+XLSX CellRef
+XLSX Chart
+XLSX ChartEx
+XLSX ChartRef
+XLSX ChartSeries
+XLSX Charts
+XLSX DataTable
+XLSX EmptyCell
+XLSX RichTextRun
+XLSX RichTextString
+XLSX SchemeColor alpha lumMod lumOff satMod shade tint
+XLSX SheetCellRef
+XLSX StreamSheet
+XLSX StreamWriter
+XLSX Table
+XLSX TableRow
+XLSX TableStyleInfo
+XLSX Workbook
+XLSX Worksheet
+XLSX XLSXError
+XLSX XLSXFile
+XLSX XL_DIV0
+XLSX XL_NA
+XLSX XL_NAME
+XLSX XL_NULL
+XLSX XL_NUM
+XLSX XL_REF
+XLSX XL_SPILL
+XLSX XL_VALUE
+XLSX addComment author height visible width
+XLSX addDataValidation allowBlank dropdown error errorStyle errorTitle formula1 formula2 operator prompt promptTitle showErrorMessage showInputMessage type values
+XLSX addDefinedName absolute
+XLSX addHyperlink display location tooltip url
+XLSX addImage alt inCell size
+XLSX addShape text
+XLSX addSparklines
+XLSX addTextBox
+XLSX addThreadedComment author date
+XLSX addThreadedReply author date
+XLSX addsheet!
+XLSX addtable! has_totals_row name style
+XLSX addtablecolumn!
+XLSX appendtable!
+XLSX autofitColumns max_width min_width
+XLSX clearConditionalFormats
+XLSX clearFormulaValues
+XLSX column_number
+XLSX copysheet!
+XLSX deleteAllDefinedNames force
+XLSX deleteAutoFilter
+XLSX deleteCheckbox
+XLSX deleteColumns
+XLSX deleteComment
+XLSX deleteConditionalFormats
+XLSX deleteCustomProperty
+XLSX deleteDataValidation
+XLSX deleteDefinedName force
+XLSX deleteHeaderFooter
+XLSX deleteHyperlink
+XLSX deleteIgnoredErrors
+XLSX deleteImage
+XLSX deleteMergedCells
+XLSX deletePanes
+XLSX deletePrintArea
+XLSX deletePrintTitles
+XLSX deleteRows
+XLSX deleteShape
+XLSX deleteSparklines group
+XLSX deleteTabColor
+XLSX deleteThreadedComment
+XLSX deletesheet!
+XLSX deletetable!
+XLSX deletetotals!
+XLSX eachtablerow
+XLSX freezePanes ncols nrows
+XLSX getAlignment
+XLSX getAllDefinedNames include_system
+XLSX getAutoFilter
+XLSX getBorder
+XLSX getCellImage
+XLSX getCellImages
+XLSX getCellProtection
+XLSX getChart
+XLSX getChartData get_external_refs
+XLSX getChartRanges
+XLSX getChartSchema
+XLSX getChartType
+XLSX getCharts
+XLSX getCheckboxes
+XLSX getColumnOutlineLevel
+XLSX getColumnWidth
+XLSX getComment
+XLSX getComments
+XLSX getConditionalFormats
+XLSX getCustomProperties
+XLSX getCustomProperty
+XLSX getDataValidation
+XLSX getDataValidations
+XLSX getDefinedNames include_system
+XLSX getDocumentProperties
+XLSX getFill
+XLSX getFont
+XLSX getFormat
+XLSX getFormula get_external_refs
+XLSX getHeaderFooter
+XLSX getHyperlink
+XLSX getHyperlinks
+XLSX getIgnoredErrors
+XLSX getImages
+XLSX getMergedBaseCell mergedCells
+XLSX getMergedCells
+XLSX getPageMargins
+XLSX getPageSetup
+XLSX getPrintArea
+XLSX getPrintOptions
+XLSX getPrintTitles
+XLSX getRichTextString
+XLSX getRowHeight
+XLSX getRowOutlineLevel
+XLSX getShapes
+XLSX getSheetProtection
+XLSX getSheetView
+XLSX getSheetVisibility
+XLSX getSparklines
+XLSX getTabColor
+XLSX getText
+XLSX getThreadedComment
+XLSX getThreadedComments
+XLSX getWorkbookProtection
+XLSX get_dimension allow_load
+XLSX getcalculatedcolumn
+XLSX getcell
+XLSX getcellrange
+XLSX getdata
+XLSX geterror
+XLSX gettable column_labels first_row header infer_eltypes keep_empty_rows missing_strings normalizenames stop_in_empty_row stop_in_row_function
+XLSX gettablerange header
+XLSX gettotals
+XLSX gettransposedtable column_labels first_column header normalizenames
+XLSX groupColumns collapsed
+XLSX groupRows collapsed
+XLSX hasCheckbox
+XLSX hassheet
+XLSX headerFooterField
+XLSX headerFooterFont bold color italic name size strike under vertAlign
+XLSX insertColumns count
+XLSX insertRows count
+XLSX isColumnHidden
+XLSX isMergedCell mergedCells
+XLSX isRowHidden
+XLSX isSheetProtected
+XLSX isWorkbookProtected
+XLSX iserror
+XLSX mergeCells
+XLSX movesheet! after before
+XLSX newxlsx update_timestamp
+XLSX opentemplate
+XLSX openxlsx enable_cache mode
+XLSX protectSheet password
+XLSX protectWorkbook password structure windows
+XLSX readdata
+XLSX readtable table_name
+XLSX readto
+XLSX readtransposedtable column_labels first_column header normalizenames
+XLSX readxlsx
+XLSX removeAutoFilter
+XLSX removeCheckbox
+XLSX removeHeaderFooter
+XLSX removeIgnoredErrors
+XLSX removeMergedCells
+XLSX removePanes
+XLSX removePrintArea
+XLSX removePrintTitles
+XLSX removeTabColor
+XLSX removetotals!
+XLSX renamecolumn!
+XLSX renamesheet!
+XLSX resizetable!
+XLSX row_number
+XLSX savexlsx
+XLSX setAlignment
+XLSX setAutoFilter filters sort
+XLSX setBorder
+XLSX setCellProtection
+XLSX setCheckbox
+XLSX setColoredDataBars bands breaks clear colors direction gte max_type max_val min_type min_val showVal
+XLSX setColumnHidden hidden
+XLSX setColumnWidth width
+XLSX setConditionalFormat
+XLSX setCustomProperty
+XLSX setDocumentProperties
+XLSX setFill
+XLSX setFont
+XLSX setFormat
+XLSX setFormula raw spill val value
+XLSX setHeaderFooter
+XLSX setIgnoredErrors
+XLSX setPageMargins
+XLSX setPageSetup fitToHeight fitToWidth orientation paperSize scale
+XLSX setPrintArea
+XLSX setPrintOptions
+XLSX setPrintTitles cols rows
+XLSX setRowHeight height
+XLSX setRowHidden hidden
+XLSX setSheetView
+XLSX setSheetVisibility
+XLSX setTabColor
+XLSX setThreadedCommentResolved
+XLSX setUniformAlignment
+XLSX setUniformBorder
+XLSX setUniformFill
+XLSX setUniformFont
+XLSX setUniformFormat
+XLSX setUniformStyle
+XLSX setcalculatedcolumn!
+XLSX setdata!
+XLSX settotals!
+XLSX sheetcount
+XLSX sheetnames
+XLSX splitFreeze ncols nrows
+XLSX splitPanes ncols nrows
+XLSX streamxlsx overwrite shared_strings
+XLSX table
+XLSX tables
+XLSX ungroupColumns
+XLSX ungroupRows
+XLSX unprotectSheet
+XLSX unprotectWorkbook
+XLSX writerow!
+XLSX writerows!
+XLSX writetable anchor_cell as_table overwrite sheetname streaming table_name table_style totals
+XLSX writetable! anchor_cell as_table column_formats column_widths freeze_header table_name table_style totals write_columnnames
+XLSX writexlsx overwrite
+Charts AbstractChart
+Charts Chart
+Charts ChartAxis
+Charts ChartDataLabel
+Charts ChartDataPoint
+Charts ChartErrorBars
+Charts ChartEx
+Charts ChartExBinning
+Charts ChartExData
+Charts ChartExDimension
+Charts ChartGroup
+Charts ChartMarker
+Charts ChartRange
+Charts ChartRanges
+Charts ChartRef
+Charts ChartSeries
+Charts ChartTrendline
+Charts ChartUpDownBars
+Charts ColorSpec
+Charts DrawingBodyProps anchor anchorctr autofit fontscale horzoverflow insetbottom insetleft insetright insettop linespacereduction rotation spcfirstlastpara upright vertical vertoverflow wrap
+Charts DrawingColor
+Charts DrawingFill bgcolor fgcolor preset
+Charts DrawingLine cap compound dash fill join miter_limit width
+Charts DrawingParaProps align defprops indent level linespacing marginleft marginright rtl spaceafter spacebefore
+Charts DrawingParagraph endprops props
+Charts DrawingRun kind props
+Charts DrawingRunProps baseline bold caps cs ea fill italic kern lang latin line size spacing strike under
+Charts DrawingShapeProps
+Charts DrawingText body liststyle
+Charts Effective
+Charts FormatSite
+Charts SchemeColor alpha lumMod lumOff satMod shade tint
+Charts addChart anchor sheetname title xtitle ytitle
+Charts addChartEx anchor categories name name_ref sheetname title
+Charts addSeries bubble_sizes categories color group line markers name name_ref smooth
+Charts addSeriesTrendline backward displayEquation displayRSquared forward intercept name order period
+Charts deleteChart
+Charts deleteSeries
+Charts deleteSeriesErrorBars
+Charts deleteSeriesTrendlines
+Charts getAutoTitleDeleted
+Charts getAxisCrossBetween
+Charts getAxisCrosses
+Charts getAxisCrossesAt
+Charts getAxisGridlines minor
+Charts getAxisLabelAlign
+Charts getAxisLabelOffset
+Charts getAxisLogBase
+Charts getAxisMajorTickMark
+Charts getAxisMajorUnit
+Charts getAxisMax
+Charts getAxisMin
+Charts getAxisMinorTickMark
+Charts getAxisMinorUnit
+Charts getAxisMultiLevelLabels
+Charts getAxisNumberFormatCode
+Charts getAxisNumberFormatLinked
+Charts getAxisOrientation
+Charts getAxisPartner
+Charts getAxisShapeProps
+Charts getAxisTextProps
+Charts getAxisTickLabelPos
+Charts getAxisTitle
+Charts getAxisTitleRange
+Charts getAxisTitleRef
+Charts getAxisTitleText
+Charts getAxisTitleTextProps
+Charts getChart
+Charts getChartAxes
+Charts getChartAxis
+Charts getChartAxisIds
+Charts getChartData get_external_refs
+Charts getChartDataBlocks
+Charts getChartDispBlanksAs
+Charts getChartGroups
+Charts getChartKind
+Charts getChartLegend
+Charts getChartRanges
+Charts getChartSchema
+Charts getChartSeries get_external_refs read_cached_values
+Charts getChartSeriesCount
+Charts getChartSpaceShapeProps
+Charts getChartSpaceTextProps
+Charts getChartTitle
+Charts getChartTitleRange
+Charts getChartTitleRef
+Charts getChartTitleShapeProps
+Charts getChartTitleText
+Charts getChartTitleTextProps
+Charts getChartType
+Charts getChartTypes
+Charts getCharts
+Charts getDataLabelOffset
+Charts getDataLabelPosition pareto point
+Charts getDataLabelShapeProps
+Charts getDataLabelText
+Charts getDataLabelTextProps
+Charts getDataPointMarker
+Charts getDataPointShapeProps
+Charts getDownBarShapeProps
+Charts getErrorBarsCustomRefs
+Charts getErrorBarsShapeProps
+Charts getGroupAxes
+Charts getGroupDropLines
+Charts getGroupGapWidth
+Charts getGroupHiLowLines
+Charts getGroupLabelTextProps
+Charts getGroupOverlap
+Charts getGroupSeriesLines
+Charts getGroupUpDownBars
+Charts getLabelDeleted
+Charts getLabelFlag pareto
+Charts getLabelPosition pareto
+Charts getLabelTextProp pareto
+Charts getLegendEntryDeleted
+Charts getLegendOverlay
+Charts getLegendPos
+Charts getLegendShapeProps
+Charts getLegendTextProps
+Charts getMarkerFill
+Charts getPlotAreaShapeProps
+Charts getSeriesAggregation
+Charts getSeriesAxes
+Charts getSeriesAxisIds pareto
+Charts getSeriesBinning
+Charts getSeriesData pareto
+Charts getSeriesDataLabel
+Charts getSeriesDataLabels
+Charts getSeriesDataPoint
+Charts getSeriesDataPoints
+Charts getSeriesErrorBars
+Charts getSeriesExplosion point
+Charts getSeriesFill pareto point
+Charts getSeriesGroup
+Charts getSeriesHidden pareto
+Charts getSeriesLabelTextProps
+Charts getSeriesLayout pareto
+Charts getSeriesLayoutFlag
+Charts getSeriesLine pareto point
+Charts getSeriesMarker
+Charts getSeriesName pareto
+Charts getSeriesNameRange pareto
+Charts getSeriesParentLabelLayout
+Charts getSeriesQuartileMethod
+Charts getSeriesShapeProps
+Charts getSeriesSubtotals
+Charts getSeriesTrendlines
+Charts getTrendlineLabelShapeProps
+Charts getTrendlineLabelText
+Charts getTrendlineLabelTextProps
+Charts getTrendlineShapeProps
+Charts getUpBarShapeProps
+Charts hasFill
+Charts hasLine
+Charts makeCombo
+Charts refreshChartData
+Charts setAxisCrosses
+Charts setAxisCrossesAt
+Charts setAxisGridlines major minor
+Charts setAxisLine cap color compound dash join miterLimit width
+Charts setAxisLogBase
+Charts setAxisMajorTickMark
+Charts setAxisMajorUnit
+Charts setAxisMax
+Charts setAxisMin
+Charts setAxisMinorTickMark
+Charts setAxisMinorUnit
+Charts setAxisNumberFormatCode
+Charts setAxisNumberFormatLinked
+Charts setAxisOrientation
+Charts setAxisScaling logBase max min orientation
+Charts setAxisTextProp
+Charts setAxisTickLabelPos
+Charts setAxisTitleText
+Charts setAxisTitleTextProp
+Charts setChartAnchor
+Charts setChartDispBlanksAs
+Charts setChartSpaceFill
+Charts setChartSpaceTextProp
+Charts setChartTitleText
+Charts setChartTitleTextProp
+Charts setDataLabelPosition point
+Charts setGroupGapWidth
+Charts setGroupLabelTextProp
+Charts setGroupOverlap
+Charts setLabelDeleted
+Charts setLabelFlag pareto
+Charts setLabelText
+Charts setLabelTextProp pareto
+Charts setLegendEntryDeleted
+Charts setLegendOverlay
+Charts setLegendPos overlay
+Charts setLegendTextProp
+Charts setMarker fill lineColor lineWidth point size symbol
+Charts setMarkerFill point
+Charts setMarkerLineColor point
+Charts setMarkerLineWidth point
+Charts setMarkerSize point
+Charts setMarkerSymbol point
+Charts setPlotAreaFill
+Charts setPlotAreaLine cap color compound dash join miterLimit width
+Charts setSeriesAggregation
+Charts setSeriesBinning binCount binSize intervalClosed overflow underflow
+Charts setSeriesErrorBars bars direction minus plus type value
+Charts setSeriesExplosion point
+Charts setSeriesFill pareto point
+Charts setSeriesLayoutFlag
+Charts setSeriesLine cap color compound dash join miterLimit pareto point width
+Charts setSeriesLineCap pareto point
+Charts setSeriesLineColor pareto point
+Charts setSeriesLineCompound pareto point
+Charts setSeriesLineDash pareto point
+Charts setSeriesLineJoin pareto point
+Charts setSeriesLineMiterLimit pareto point
+Charts setSeriesLineWidth pareto point
+Charts setSeriesName pareto
+Charts setSeriesParentLabelLayout
+Charts setSeriesQuartileMethod
+Charts setSeriesRange bubble_sizes categories values
+Charts setSeriesSubtotals

@@ -614,3 +614,16 @@ end
     # and a streamed table's name as `addtable!` checks one
     @test_throws ODSError streamods(s -> addsheet!(s, "S", (a = [1],); as_table = true, table_name = "A1"), tmp("t.ods"))
 end
+
+@testset "setFormula with the formula as an argument" begin
+    f = newods("s")
+    ws = f[1]
+    for (a, b) in ((("B1",), ("C1",)), ((CellRef("B2"),), (CellRef("C2"),)), ((3, 2), (3, 3)), (("B4:B6",), ("C4:C6",)))
+        setFormula(ws, a..., "=\$A1*2")
+        setFormula(ws, b...; val = "=\$A1*2")
+    end
+    setFormula(f, "s.B7", "=\$A1*2"); setFormula(f, "s.C7"; val = "=\$A1*2")
+    for r in 1:7
+        @test OpenDocumentSpreadsheets.getFormula(ws, r, 2) == OpenDocumentSpreadsheets.getFormula(ws, r, 3) != ""
+    end
+end

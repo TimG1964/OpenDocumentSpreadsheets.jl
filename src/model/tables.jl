@@ -134,3 +134,90 @@ readto(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer}, s
 readto(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer},
        cols::Union{ColumnRange,CellRange,AbstractString}, sink; kw...) =
     sink(Tables.CopiedColumns(readtable(source, sheet, cols; kw...)))
+
+#
+# Transposed tables: XLSX.jl's `gettransposedtable` and `readtransposedtable`
+#
+
+const TRANSPOSED_KEYWORDS_DOC = """
+Empty rows and columns around the table are left out.
+
+`first_column` is the table's first column, a letter (`"E"`) or a number (`5`): without it, the
+first with data.
+
+`header` (default `true`) says whether the first column holds the labels. Without a header, and
+without `column_labels`, the labels are `Col_1`, `Col_2` and so on.
+
+`column_labels` gives the labels as a vector of `Symbol`s or strings.
+
+`normalizenames=true` turns the labels into valid Julia identifiers."""
+
+"""
+    gettransposedtable(sheet, [rows]; [first_column], [column_labels], [header],
+                       [normalizenames]) -> DataTable
+
+The table in `sheet` whose variables are in rows instead of columns, as a `DataTable` with a column
+for each row:
+
+```
+Category    A   B   C   D
+variable 1  10  20  30  40
+variable 2  15  25  35  40
+```
+
+`rows` gives the table's rows, such as `"2:7"`: without it, they are all the rows in use.
+
+$TRANSPOSED_KEYWORDS_DOC
+
+See also [`readtransposedtable`](@ref), [`gettable`](@ref).
+"""
+function gettransposedtable(ws::Worksheet, rows::Union{Nothing,AbstractString} = nothing; first_column = nothing,
+                            column_labels = nothing, header::Bool = true, normalizenames::Bool = false)
+    dim = get_dimension(ws)
+    top, bottom = row_number(dim.start), row_number(dim.stop)
+    left, right = column_number(dim.start), column_number(dim.stop)
+    if rows !== nothing
+        rng = RowRange(rows)
+        (rng.start < top || rng.stop > bottom) &&
+            throw(ODSError("Rows $rows go outside the sheet's cells in use, $dim."))
+        top, bottom = rng.start, rng.stop
+    end
+    if first_column !== nothing
+        c = first_column isa AbstractString ? SheetCore.decode_column_number(first_column) : first_column
+        c isa Integer || throw(ODSError("`first_column` is a column's letters or number, such as `E` or 5, not $(repr(first_column))."))
+        left <= c <= right || throw(ODSError("Column $first_column is outside the sheet's cells in use, $dim."))
+        left = Int(c)
+    end
+    m = Matrix{Any}(getdata(ws, CellRange(top, left, bottom, right)))
+    r = findall(row -> !all(ismissing, row), eachrow(m))
+    c = findall(col -> !all(ismissing, col), eachcol(m))
+    isempty(r) && throw(ODSError("The rows hold no data."))
+    m = m[first(r):last(r), first(c):last(c)]
+    labels = column_labels !== nothing ? column_labels : header ? m[:, 1] : ["Col_$i" for i in axes(m, 1)]
+    length(labels) == size(m, 1) ||
+        throw(ODSError("There are $(length(labels)) column labels for $(size(m, 1)) rows of data."))
+    data = Any[SheetCore.typed_column(m[i, (header ? 2 : 1):end]) for i in axes(m, 1)]
+    return DataTable(data, normalizenames ? SheetCore.normalizename.(string.(labels)) : Symbol.(labels))
+end
+
+"""
+    readtransposedtable(source, [sheet, [rows]]; [first_column], [column_labels], [header],
+                        [normalizenames]) -> DataTable
+
+Read a table whose variables are in rows instead of columns from a file path or `IO`: the table on
+`sheet` (a name or number; the first sheet if not given), as [`gettransposedtable`](@ref) reads it.
+
+```julia
+using DataFrames
+ods = newods("Summary")
+ods["Summary"]["B2:D3"] = ["Rent" 500 510; "Food" 210 190]
+writeods("summary.ods", ods)
+df = DataFrame(readtransposedtable("summary.ods", "Summary", "2:3"; first_column = "B"))
+```
+
+$TRANSPOSED_KEYWORDS_DOC
+"""
+function readtransposedtable(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer} = 1,
+                             rows::Union{Nothing,AbstractString} = nothing; kw...)
+    return gettransposedtable(getsheet(_open_through(source, sheet), sheet), rows; kw...)
+end

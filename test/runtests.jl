@@ -195,6 +195,7 @@ _group("docs", "docs") do
 end
 _group("api", "public API only") do
     @testfile "no internals used" "test_public_api.jl"
+    @testfile "XLSX.jl's API" "test_parity.jl"
 end
 _group("aqua", "Aqua") do
     @testfile "package quality" "test_aqua.jl"

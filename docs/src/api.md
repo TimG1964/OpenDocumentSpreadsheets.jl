@@ -58,6 +58,8 @@ readtable
 gettable
 eachtablerow
 readto
+readtransposedtable
+gettransposedtable
 DataTable
 TableRow
 TableRowIterator
