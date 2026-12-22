@@ -465,7 +465,8 @@ function _paragraphs_text(buf::IOBuffer, nparas::Int)
     return occursin('\r', s) ? replace(s, "\r\n" => "\n", '\r' => '\n') : s
 end
 
-function _para_text!(buf::IOBuffer, c::XML.Cursor)
+# (`links`: a vector that also takes each `text:a`, a URL field, as its address and text.)
+function _para_text!(buf::IOBuffer, c::XML.Cursor, links::Union{Nothing,Vector{Tuple{String,String}}} = nothing)
     XML.@for_each_child! c ch begin
         nt = XML.nodetype(ch)
         if nt === XML.Text || nt === XML.CData
@@ -488,11 +489,26 @@ function _para_text!(buf::IOBuffer, c::XML.Cursor)
                 write(buf, '\n'); XML.skip_element!(ch)
             elseif t == "office:annotation" || t == "text:note" || startswith(t, "draw:")
                 XML.skip_element!(ch)
+            elseif links !== nothing && t == "text:a"
+                _link_text!(buf, ch, links)
             else
-                _para_text!(buf, ch)     # text:span, text:a, text:meta, ...
+                _para_text!(buf, ch, links)     # text:span, text:a, text:meta, ...
             end
         end
     end
+    return
+end
+
+function _link_text!(buf::IOBuffer, c::XML.Cursor, links::Vector{Tuple{String,String}})
+    href = ""
+    for (k, v) in XML.eachattribute!(c)
+        k == "xlink:href" && (href = String(v))
+    end
+    text = IOBuffer()
+    _para_text!(text, c)
+    s = String(take!(text))
+    write(buf, s)
+    push!(links, (href, s))
     return
 end
 

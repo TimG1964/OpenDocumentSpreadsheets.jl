@@ -10,7 +10,7 @@
 #
 # The widths were measured from Excel 365 (Windows, 144 dpi). Turning a text width into a
 # column width is the back end's job: Excel counts columns in widths of the default
-# font's widest digit (plus `_AUTOFIT_PADDING`), while ODF gives column widths as lengths.
+# font's widest digit (plus 0.29 of one, measured), while ODF gives column widths as lengths.
 # LibreOffice's optimal width is these widths plus its own padding (styles/layout.jl).
 
 const _CHAR_WIDTHS_PATH = joinpath(@__DIR__, "data", "charwidths.tsv")
@@ -27,9 +27,6 @@ function _read_char_widths(path::AbstractString)::Dict{Tuple{String,Bool},Vector
 end
 
 const _CHAR_WIDTHS = _read_char_widths(_CHAR_WIDTHS_PATH)
-
-# The room Excel's autofit leaves beyond the text, in digit widths (measured).
-const _AUTOFIT_PADDING = 0.29
 
 # The character widths of a font: its own, those of the longest family name it begins
 # with (Calibri's for "Calibri Light"), or else Calibri's.

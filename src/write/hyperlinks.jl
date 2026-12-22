@@ -188,7 +188,7 @@ function _cell_fields(cell::XML.LazyNode)
         if t == "text:p" || t == "text:h"
             n > 0 && write(buf, '\n')
             n += 1
-            _para_fields!(buf, links, ch)
+            _para_text!(buf, ch, links)
         else
             XML.skip_element!(ch)
         end
@@ -197,99 +197,17 @@ function _cell_fields(cell::XML.LazyNode)
     return links, text
 end
 
-# `_para_text!` (the reader's), noting each `text:a` with its text.
-function _para_fields!(buf::IOBuffer, links::Vector{Tuple{String,String}}, c)
-    XML.for_each_child!(c) do ch
-        nt = XML.nodetype(ch)
-        if nt === XML.Text || nt === XML.CData
-            v = XML.value(ch)
-            v === nothing || write(buf, v)
-        elseif nt === XML.Element
-            t = XML.tag(ch)
-            if t == "text:a"
-                href = ""
-                for (k, v) in XML.eachattribute!(ch)
-                    k == "xlink:href" && (href = String(v))
-                end
-                lb = IOBuffer()
-                _para_text!(lb, ch)
-                s = String(take!(lb))
-                write(buf, s)
-                push!(links, (href, s))
-            elseif t == "text:s"
-                n = 1
-                for (k, v) in XML.eachattribute!(ch)
-                    k == "text:c" && (n = _space_count(v))
-                end
-                for _ in 1:n
-                    write(buf, ' ')
-                end
-                XML.skip_element!(ch)
-            elseif t == "text:tab"
-                write(buf, '\t'); XML.skip_element!(ch)
-            elseif t == "text:line-break"
-                write(buf, '\n'); XML.skip_element!(ch)
-            elseif t == "office:annotation" || t == "text:note" || startswith(t, "draw:")
-                XML.skip_element!(ch)
-            else
-                _para_fields!(buf, links, ch)
-            end
-        end
-    end
-    return
-end
-
-function _repeat_attr(ch, key::String)
-    n = 1
-    for (k, v) in XML.eachattribute!(ch)
-        k == key && (n = _file_count(v, 1, 1, SheetCore.MAX_ROWS))
-    end
-    return n
-end
 
 # The sheet's original cells with URL fields, as runs (one walk of its table, on first use).
 function _file_links(ws::Worksheet)
     ws.links === nothing || return ws.links
     runs = FileLinkRun[]
     if ws.entry !== nothing
-        node = ws.entry.node
-        src = parent(XML.sourcetext(node))
-        row = Ref(0)
-        walk(n::XML.LazyNode) = begin
-            c = XML.Cursor(n)
-            XML.next!(c)
-            XML.for_each_child!(c) do ch
-                XML.nodetype(ch) === XML.Element || return
-                t = XML.tag(ch)
-                if t == "table:table-row"
-                    nrows = min(_repeat_attr(ch, "table:number-rows-repeated"), SheetCore.MAX_ROWS - row[])
-                    r0 = row[] + 1
-                    row[] += nrows
-                    ln = XML.LazyNode(ch)
-                    rc = XML.Cursor(ln)
-                    XML.next!(rc)
-                    col = 0
-                    XML.for_each_child!(rc) do cc
-                        XML.nodetype(cc) === XML.Element || return
-                        if XML.tag(cc) in ("table:table-cell", "table:covered-table-cell")
-                            k = _repeat_attr(cc, "table:number-columns-repeated")
-                            cl = XML.LazyNode(cc)
-                            sp = XML.sourcespan(cl)
-                            if occursin("text:a", SubString(src, first(sp), last(sp)))
-                                links, text = _cell_fields(cl)
-                                isempty(links) || push!(runs, FileLinkRun(r0, nrows, col + 1, k, links, text, _cell_paras(src, cl)))
-                            end
-                            col += k
-                        end
-                        XML.skip_element!(cc)
-                    end
-                elseif t in _ROW_CONTAINERS
-                    walk(XML.LazyNode(ch))
-                end
-                XML.skip_element!(ch)
-            end
+        _each_file_cell(ws.entry.node, "text:a") do cell, src, rows, cols
+            links, text = _cell_fields(cell)
+            isempty(links) && return
+            push!(runs, FileLinkRun(first(rows), length(rows), first(cols), length(cols), links, text, _cell_paras(src, cell)))
         end
-        walk(node)
     end
     ws.links = runs
     return runs

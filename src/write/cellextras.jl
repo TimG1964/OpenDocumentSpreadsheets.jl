@@ -249,3 +249,75 @@ function _extras_possible(st)
     st.extras = _sheet_may_have_extras(st.ws, st.src, first(st.tspan), last(st.tspan)) ? Int8(1) : Int8(0)
     return st.extras == 1
 end
+
+#
+# The cells the file holds, for what is read from them on first use (links, notes, pictures, ...)
+#
+
+function _repeat_attr(ch, key::String)
+    n = 1
+    for (k, v) in XML.eachattribute!(ch)
+        k == key && (n = _file_count(v, 1, 1, SheetCore.MAX_ROWS))
+    end
+    return n
+end
+
+# Calls `f(cell, rows, col)` for each cell element of the table `node`: a cursor on it, its (repeated)
+# rows, and its first column. `f` returns how many columns it covers. `other(element, tag)` is called for
+# the table's elements that hold no rows.
+function _each_cell_element(f::F, node::XML.LazyNode; other::G = Returns(nothing)) where {F,G}
+    _each_cell_element(f, node, other, 0)
+    return
+end
+
+# The rows of `node`, after the first `row` of the table; gives the last row's number.
+function _each_cell_element(f::F, node::XML.LazyNode, other::G, row::Int) where {F,G}
+    c = XML.Cursor(node)
+    XML.next!(c)
+    XML.@for_each_child! c ch begin
+        if XML.nodetype(ch) === XML.Element
+            t = XML.tag(ch)
+            if t == "table:table-row"
+                n = min(_repeat_attr(ch, "table:number-rows-repeated"), SheetCore.MAX_ROWS - row)
+                _each_row_cell(f, XML.LazyNode(ch), row+1:row+n)
+                row += n
+            elseif t in _ROW_CONTAINERS
+                row = _each_cell_element(f, XML.LazyNode(ch), other, row)
+            else
+                other(ch, t)
+            end
+            XML.skip_element!(ch)
+        end
+    end
+    return row
+end
+
+function _each_row_cell(f::F, node::XML.LazyNode, rows::UnitRange{Int}) where {F}
+    c = XML.Cursor(node)
+    XML.next!(c)
+    col = 1
+    XML.@for_each_child! c ch begin
+        if XML.nodetype(ch) === XML.Element
+            if XML.tag(ch) in ("table:table-cell", "table:covered-table-cell")
+                col += f(ch, rows, col)
+            end
+            XML.skip_element!(ch)
+        end
+    end
+    return
+end
+
+# Calls `f(cell, src, rows, cols)` for each cell of the table `node` whose XML holds one of `texts`: its
+# node, the document's text, and its (repeated) rows and columns.
+function _each_file_cell(f::F, node::XML.LazyNode, texts::String...; other::G = Returns(nothing)) where {F,G}
+    src = parent(XML.sourcetext(node))
+    _each_cell_element(node; other) do ch, rows, col
+        n = _repeat_attr(ch, "table:number-columns-repeated")
+        cell = XML.LazyNode(ch)
+        span = XML.sourcespan(cell)
+        xml = SubString(src, first(span), last(span))
+        any(t -> occursin(t, xml), texts) && f(cell, src, rows, col:col+n-1)
+        return n
+    end
+    return
+end

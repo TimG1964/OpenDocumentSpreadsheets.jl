@@ -440,66 +440,29 @@ function _style_code(xml::AbstractString)
     tag = XML.tag(c)
     top = _attrs_dict(c)
     datelike = tag in ("number:date-style", "number:time-style")
-    elapsed = get(top, "number:truncate-on-overflow", "true") == "false"
+    # hours, minutes or seconds that count past a day: the first of them is in brackets
+    elapsed = tag == "number:time-style" && get(top, "number:truncate-on-overflow", "true") == "false"
     io = IOBuffer()
     maps = Tuple{String,String}[]
-    first_time = true
     XML.for_each_child!(c) do ch
         XML.nodetype(ch) === XML.Element || return
         t = XML.tag(ch)
         a = _attrs_dict(ch)
-        long = get(a, "number:style", "short") == "long"
-        # the element's text (consuming its children: no skip_element! after it)
-        function txt()
-            buf = IOBuffer()
-            XML.for_each_child!(ch) do x
-                nt = XML.nodetype(x)
-                if nt === XML.Text || nt === XML.CData
-                    v = XML.value(x)
-                    v === nothing || print(buf, v)
-                elseif nt === XML.Element
-                    XML.skip_element!(x)
-                end
-            end
-            return String(take!(buf))
-        end
+        # (`return`: the element's children were consumed, so there is no `skip_element!` after them)
         if t == "style:text-properties"
             col = get(a, "fo:color", "")
             haskey(_HEX_COLOR_NAME, lowercase(col)) && print(io, "[", _HEX_COLOR_NAME[lowercase(col)], "]")
         elseif t == "style:map"
             push!(maps, (get(a, "style:condition", ""), get(a, "style:apply-style-name", "")))
         elseif t == "number:number"
-            code = _number_code(a)
-            emb = Tuple{Int,String}[]                           # embedded texts: (position, text)
-            XML.for_each_child!(ch) do e
-                if XML.nodetype(e) === XML.Element && XML.tag(e) == "number:embedded-text"
-                    pos = _int_attr(_attrs_dict(e), "number:position", 0)
-                    buf = IOBuffer()
-                    XML.for_each_child!(x -> (XML.nodetype(x) === XML.Text ? print(buf, XML.value(x)) :
-                                              XML.nodetype(x) === XML.Element && XML.skip_element!(x)), e)
-                    push!(emb, (pos, String(take!(buf))))
-                elseif XML.nodetype(e) === XML.Element
-                    XML.skip_element!(e)
-                end
-            end
-            for (pos, s) in sort(emb; by = first, rev = true)   # into the integer part, counted from its end
-                ip = something(findfirst('.', code), lastindex(code) + 1) - 1
-                at = ip
-                n = 0
-                while at >= 1 && n < pos
-                    code[at] in ('0', '#', '?') && (n += 1)
-                    at -= 1
-                end
-                code = code[1:at] * _code_literal(s, false) * code[at+1:end]
-            end
-            print(io, code)
-            return                                               # its children were consumed
+            print(io, _embedded_text_code(ch, _number_code(a)))
+            return
         elseif t == "number:scientific-number"
             print(io, _scientific_code(a))
         elseif t == "number:fraction"
             print(io, _fraction_code(a))
         elseif t == "number:text"
-            s = txt()
+            s = _element_text(ch)
             b = get(a, "loext:blank-width-char", nothing)
             if b !== nothing && !isempty(b)
                 print(io, _blank_code(b, s, datelike))
@@ -508,47 +471,87 @@ function _style_code(xml::AbstractString)
             else
                 print(io, _code_literal(s, datelike))
             end
-            return                                   # txt() consumed the children
+            return
         elseif t == "number:fill-character"
-            print(io, "*", first(txt() * " ", 1))
+            print(io, "*", first(_element_text(ch) * " ", 1))
             return
         elseif t == "number:currency-symbol"
-            print(io, "[\$", txt(), "]")
+            print(io, "[\$", _element_text(ch), "]")
             return
         elseif t == "number:text-content"
             print(io, "@")
         elseif t == "number:boolean"
             print(io, "BOOLEAN")
-        elseif t == "number:year"
-            print(io, long ? "yyyy" : "yy")
-        elseif t == "number:month"
-            textual = get(a, "number:textual", "false") == "true"
-            print(io, textual ? (long ? "mmmm" : "mmm") : (long ? "mm" : "m"))
-        elseif t == "number:day"
-            print(io, long ? "dd" : "d")
-        elseif t == "number:day-of-week"
-            print(io, long ? "dddd" : "ddd")
-        elseif t in ("number:hours", "number:minutes", "number:seconds")
-            s = (t == "number:hours" ? "h" : t == "number:minutes" ? "m" : "s")^(long ? 2 : 1)
-            if elapsed && first_time && tag == "number:time-style"
-                s = "[" * s * "]"
-            end
-            first_time = false
-            print(io, s)
-            nd = _int_attr(a, "number:decimal-places", 0)
-            t == "number:seconds" && nd > 0 && print(io, ".", "0"^nd)
-        elseif t == "number:am-pm"
-            print(io, "AM/PM")
-        elseif t == "number:quarter"
-            print(io, long ? "QQ" : "Q")
-        elseif t == "number:week-of-year"
-            print(io, "WW")
-        elseif t == "number:era"
-            print(io, long ? "GGG" : "G")
+        else
+            print(io, _date_code(t, a, elapsed))
+            t in ("number:hours", "number:minutes", "number:seconds") && (elapsed = false)
         end
         XML.skip_element!(ch)
     end
     return String(take!(io)), maps
+end
+
+# The text in an element, consuming its children.
+function _element_text(c::XML.Cursor)
+    buf = IOBuffer()
+    XML.for_each_child!(c) do x
+        nt = XML.nodetype(x)
+        if nt === XML.Text || nt === XML.CData
+            v = XML.value(x)
+            v === nothing || print(buf, v)
+        elseif nt === XML.Element
+            XML.skip_element!(x)
+        end
+    end
+    return String(take!(buf))
+end
+
+# `code`, a `number:number`'s, with its embedded texts put in its integer part, each at its position
+# counted from the part's end (consuming the element's children).
+function _embedded_text_code(c::XML.Cursor, code::String)
+    texts = Tuple{Int,String}[]
+    XML.for_each_child!(c) do e
+        XML.nodetype(e) === XML.Element || return
+        if XML.tag(e) == "number:embedded-text"
+            pos = _int_attr(_attrs_dict(e), "number:position", 0)
+            push!(texts, (pos, _element_text(e)))
+        else
+            XML.skip_element!(e)
+        end
+    end
+    for (pos, s) in sort(texts; by = first, rev = true)
+        at = something(findfirst('.', code), lastindex(code) + 1) - 1
+        n = 0
+        while at >= 1 && n < pos
+            code[at] in ('0', '#', '?') && (n += 1)
+            at -= 1
+        end
+        code = code[1:at] * _code_literal(s, false) * code[at+1:end]
+    end
+    return code
+end
+
+# The code of a part of a date or time (`elapsed`: in brackets), or `""` for another element.
+function _date_code(tag::AbstractString, attrs, elapsed::Bool)
+    long = get(attrs, "number:style", "short") == "long"
+    tag == "number:year" && return long ? "yyyy" : "yy"
+    if tag == "number:month"
+        textual = get(attrs, "number:textual", "false") == "true"
+        return textual ? (long ? "mmmm" : "mmm") : (long ? "mm" : "m")
+    end
+    tag == "number:day" && return long ? "dd" : "d"
+    tag == "number:day-of-week" && return long ? "dddd" : "ddd"
+    if tag in ("number:hours", "number:minutes", "number:seconds")
+        s = (tag == "number:hours" ? "h" : tag == "number:minutes" ? "m" : "s")^(long ? 2 : 1)
+        elapsed && (s = "[" * s * "]")
+        decimals = tag == "number:seconds" ? _int_attr(attrs, "number:decimal-places", 0) : 0
+        return decimals > 0 ? s * "." * "0"^decimals : s
+    end
+    tag == "number:am-pm" && return "AM/PM"
+    tag == "number:quarter" && return long ? "QQ" : "Q"
+    tag == "number:week-of-year" && return "WW"
+    tag == "number:era" && return long ? "GGG" : "G"
+    return ""
 end
 
 const _STD_MAPS = (["value()>=0"], ["value()>0", "value()<0"], ["value()>0", "value()<0", "value()=0"])

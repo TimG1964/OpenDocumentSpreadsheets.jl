@@ -284,28 +284,8 @@ function addChart(ws::Worksheet, kind::Symbol; anchor::Union{AbstractString,Cell
         end
         return _make_histogram!(addChart(ws, :column; anchor, title, subtitle, xtitle, ytitle))
     end
-    haskey(_KINDS, kind) || throw(ODSError("Unknown chart kind `:$kind`. The kinds are $(join(string.(":", sort!([collect(keys(_KINDS)); :histogram])), ", "))."))
-    _class0 = _KINDS[kind][1]
-    haskey(_INTERPOLATIONS, interpolation) ||
-        throw(ODSError("Unknown interpolation `:$interpolation`: use $(join(string.(":", sort!(collect(keys(_INTERPOLATIONS)))), ", "))."))
-    interpolation === :straight || _class0 in ("chart:line", "chart:scatter", "chart:radar") ||
-        throw(ODSError("`interpolation` is for line, XY and radar charts."))
-    emptyCells === nothing || haskey(_EMPTY_CELLS, emptyCells) || throw(ODSError("`emptyCells` is :gap, :zero or :span."))
-    includeHidden === nothing || includeHidden isa Bool || throw(ODSError("`includeHidden` is true or false."))
-    sortByX === nothing || (sortByX isa Bool && _class0 == "chart:scatter") || throw(ODSError("`sortByX` (true or false) is for XY charts."))
-    startAngle === nothing || (startAngle isa Integer && 0 <= startAngle < 360 && _class0 in ("chart:circle", "chart:ring")) ||
-        throw(ODSError("`startAngle` (0 to 359 degrees) is for pie and doughnut charts."))
-    dataTable && _class0 in ("chart:circle", "chart:ring") && throw(ODSError("A pie or doughnut has no data table."))
-    seriesIn in (:columns, :rows) || throw(ODSError("`seriesIn` is :columns or :rows."))
-    data !== nothing && _class0 == "chart:bubble" && throw(ODSError("A bubble chart's series need their sizes: add them with `addSeries`."))
-    (threeD && _class0 == "chart:stock") && throw(ODSError("LibreOffice has no 3-D stock chart."))
-    title === true && throw(ODSError("`title = true` has no text: give the title's text."))
-    _check_title(title, "titles"); _check_title(xtitle, "axis titles"); _check_title(ytitle, "axis titles")
-    _check_title(subtitle, "subtitles")
-    class = _KINDS[kind][1]
-    class in ("chart:circle", "chart:ring") && (xtitle !== nothing || ytitle !== nothing) &&
-        throw(ODSError("A $(kind) chart has no axes to title."))
-    deep && !threeD && throw(ODSError("`deep` is for a 3-D chart: add `threeD = true`."))
+    _check_chart_options(kind; title, xtitle, ytitle, subtitle, threeD, deep, dataTable, interpolation, emptyCells,
+                         includeHidden, sortByX, startAngle, data, seriesIn)
     xf = get_odsfile(ws)
     _require_writable(xf, "add a chart")
     title, subtitle, xtitle, ytitle = _rich(title), _rich(subtitle), _rich(xtitle), _rich(ytitle)
@@ -321,22 +301,59 @@ function addChart(ws::Worksheet, kind::Symbol; anchor::Union{AbstractString,Cell
     text = replace(text, "svg:width=\"16cm\" svg:height=\"9cm\"" => "svg:width=\"$(_fmt_cm(width))\" svg:height=\"$(_fmt_cm(height))\""; count = 1)
     xf.chartobjs[name] = o = ChartObj(text, length(xf.ops))
     kind === :combo && _secondary_y!(o)
-    # LibreOffice's own options
-    plot = _plot_style(o)
+    _plot_options!(o; interpolation, emptyCells, includeHidden, sortByX, startAngle)
+    dataTable && _insert_before!(o, "<chart:plot-area", "<loext:data-table/>")
+    _KINDS[kind][1] == "chart:stock" && _stock_parts!(o, kind in (:stockVolume, :stockVolumeOHLC))
+    img = ImageData("", "", tr, tc, width, height, _col_cm(ws, tc), _row_cm(ws, tr), "", "", name)
+    push!(_frame_edit!(ws, r, c).added, img)
+    _touch_cell!(ws, r, c)
+    ch = Chart(xf, name * "/content.xml", name, nothing, ws.name, _cellname(r, c), _cellname(tr, tc))
+    _rich_titles!(o, title, subtitle, xtitle, ytitle)
+    data === nothing || _add_data_series!(ch, o, data, seriesIn, firstRowLabels, firstColumnLabels)
+    return ch
+end
+
+# Checks `addChart`'s options for a chart of `kind`, before anything is made.
+function _check_chart_options(kind::Symbol; title, xtitle, ytitle, subtitle, threeD, deep, dataTable, interpolation, emptyCells,
+                              includeHidden, sortByX, startAngle, data, seriesIn)
+    haskey(_KINDS, kind) || throw(ODSError("Unknown chart kind `:$kind`. The kinds are $(join(string.(":", sort!([collect(keys(_KINDS)); :histogram])), ", "))."))
+    class = _KINDS[kind][1]
+    pie = class in ("chart:circle", "chart:ring")
+    haskey(_INTERPOLATIONS, interpolation) ||
+        throw(ODSError("Unknown interpolation `:$interpolation`: use $(join(string.(":", sort!(collect(keys(_INTERPOLATIONS)))), ", "))."))
+    interpolation === :straight || class in ("chart:line", "chart:scatter", "chart:radar") ||
+        throw(ODSError("`interpolation` is for line, XY and radar charts."))
+    emptyCells === nothing || haskey(_EMPTY_CELLS, emptyCells) || throw(ODSError("`emptyCells` is :gap, :zero or :span."))
+    includeHidden === nothing || includeHidden isa Bool || throw(ODSError("`includeHidden` is true or false."))
+    sortByX === nothing || (sortByX isa Bool && class == "chart:scatter") || throw(ODSError("`sortByX` (true or false) is for XY charts."))
+    startAngle === nothing || (startAngle isa Integer && 0 <= startAngle < 360 && pie) ||
+        throw(ODSError("`startAngle` (0 to 359 degrees) is for pie and doughnut charts."))
+    dataTable && pie && throw(ODSError("A pie or doughnut has no data table."))
+    seriesIn in (:columns, :rows) || throw(ODSError("`seriesIn` is :columns or :rows."))
+    data !== nothing && class == "chart:bubble" && throw(ODSError("A bubble chart's series need their sizes: add them with `addSeries`."))
+    threeD && class == "chart:stock" && throw(ODSError("LibreOffice has no 3-D stock chart."))
+    title === true && throw(ODSError("`title = true` has no text: give the title's text."))
+    _check_title(title, "titles"); _check_title(xtitle, "axis titles"); _check_title(ytitle, "axis titles")
+    _check_title(subtitle, "subtitles")
+    pie && (xtitle !== nothing || ytitle !== nothing) && throw(ODSError("A $(kind) chart has no axes to title."))
+    deep && !threeD && throw(ODSError("`deep` is for a 3-D chart: add `threeD = true`."))
+    return
+end
+
+# LibreOffice's own options, on the plot area's style.
+function _plot_options!(o; interpolation, emptyCells, includeHidden, sortByX, startAngle)
     opts = Pair{String,String}[]
     interpolation === :straight || push!(opts, "chart:interpolation" => _INTERPOLATIONS[interpolation])
     emptyCells === nothing || push!(opts, "chart:treat-empty-cells" => _EMPTY_CELLS[emptyCells])
     includeHidden === nothing || push!(opts, "chart:include-hidden-cells" => string(includeHidden))
     sortByX === nothing || push!(opts, "chart:sort-by-x-values" => string(sortByX))
     startAngle === nothing || push!(opts, "chart:angle-offset" => string(startAngle))
-    isempty(opts) || _set_style_attrs!(o, plot, opts)
-    dataTable && _insert_before!(o, "<chart:plot-area", "<loext:data-table/>")
-    _class0 == "chart:stock" && _stock_parts!(o, kind in (:stockVolume, :stockVolumeOHLC))
-    img = ImageData("", "", tr, tc, width, height, _col_cm(ws, tc), _row_cm(ws, tr), "", "", name)
-    push!(_frame_edit!(ws, r, c).added, img)
-    _touch_cell!(ws, r, c)
-    ch = Chart(xf, name * "/content.xml", name, nothing, ws.name, _cellname(r, c), _cellname(tr, tc))
-    # rich titles: their runs in place of the plain text written with the object
+    isempty(opts) || _set_style_attrs!(o, _plot_style(o), opts)
+    return
+end
+
+# The runs of a new chart's rich titles, in place of the plain text written with the object.
+function _rich_titles!(o, title, subtitle, xtitle, ytitle)
     for (t, st) in ((title, "ch2"), (subtitle, "ch3"), (xtitle, "ch11"), (ytitle, "ch12"))
         t isa RichTextString || continue
         p = _tfirst(o, "chart:title"; pred = n -> _tattr(n, "chart:style-name") == st)
@@ -346,8 +363,7 @@ function addChart(ws::Worksheet, kind::Symbol; anchor::Union{AbstractString,Cell
         n = _tnode(o, p)
         _treplace!(o, p, _telement(n, _tpairs(n), paras))
     end
-    data === nothing || _add_data_series!(ch, o, data, seriesIn, firstRowLabels, firstColumnLabels)
-    return ch
+    return
 end
 
 # A stock chart's own parts, as LibreOffice's: with volume, a secondary y axis
@@ -478,95 +494,25 @@ saveods(ods)
 """
 function addSeries(c::Chart, values; categories = nothing, name = nothing, name_ref = nothing, bubble_sizes = nothing,
                    markers = nothing, smooth = nothing, line = nothing, color = nothing, group = nothing)
-    xf = c.package
     o = _editable(c)
     class = _chart_class(o)
     combo = _is_combo(o)
     pie = class in ("chart:circle", "chart:ring")
-    xy = class == "chart:scatter"; bubble = class == "chart:bubble"
-    linelike = class in ("chart:line", "chart:radar")
-    name !== nothing && name_ref !== nothing && throw(ODSError("Give the series' `name` or its `name_ref`, not both."))
-    (bubble && bubble_sizes === nothing) && throw(ODSError("A bubble series needs `bubble_sizes`."))
-    (!bubble && bubble_sizes !== nothing) && throw(ODSError("`bubble_sizes` is for bubble charts."))
-    (bubble && categories === nothing) && throw(ODSError("A bubble series needs `categories` (its x values)."))
-    if combo
-        group in (:column, :line) || throw(ODSError("A combo chart's series needs `group = :column` or `group = :line`."))
-    else
-        group === nothing || throw(ODSError("`group` is for combo charts."))
-    end
-    isline = linelike || xy || (combo && group === :line)
-    if markers !== nothing
-        (isline || xy) || throw(ODSError("Markers are for line, radar and XY series."))
-        markers === :picture && throw(ODSError("A picture marker needs a picture, which LibreOffice can't take from here."))
-        markers isa Bool || haskey(_MARKERS, markers) || markers in (:none, :auto) ||
-            throw(ODSError("Unknown marker `$markers`: use $(join(string.(":", sort!(collect(keys(_MARKERS)))), ", ")), :none or :auto."))
-    end
-    smooth === nothing || smooth isa Bool || throw(ODSError("`smooth` is true or false."))
-    smooth === nothing || isline || throw(ODSError("`smooth` is for line and XY series."))
-    line === nothing || line isa Bool || throw(ODSError("`line` is true or false."))
-    line === nothing || xy || throw(ODSError("`line` is for XY (scatter) series."))
-    xy && markers === false && line !== true && throw(ODSError("An XY series without markers needs `line = true`."))
-    (pie && color !== nothing) && throw(ODSError("A $(class == "chart:ring" ? "doughnut" : "pie")'s points are coloured one by one: `color` is for other charts."))
-    pie && _has_series(o) && throw(ODSError("A pie or doughnut chart has one series."))
+    xy = class == "chart:scatter"
+    bubble = class == "chart:bubble"
+    isline = xy || class in ("chart:line", "chart:radar") || (combo && group === :line)
+    _check_series_options(o; categories, name, name_ref, bubble_sizes, markers, smooth, line, color, group, isline)
     sheet = c.sheet
     vals = _odf_range(values, sheet)
     cats = categories === nothing ? nothing : _odf_range(categories, sheet)
-    # categories belong to the x axis
-    if cats !== nothing && !xy && !bubble
-        cp = _tfirst(o, "chart:categories")
-        now = cp === nothing ? nothing : _tget(o, cp, "table:cell-range-address")
-        if now === nothing
-            _add_categories!(o, cats)
-        elseif now != cats
-            throw(ODSError("LibreOffice's categories are the chart's, not a series': this chart's are `$now`."))
-        end
-    end
+    cats === nothing || xy || bubble || _chart_categories!(o, cats)
     class == "chart:stock" && return _add_stock_series!(c, o, vals, name, name_ref, color)
-    # smoothing is the chart's
-    plot = _plot_style(o)
-    plotattr(k) = _style_attr(o, plot, k; element = "style:chart-properties")
-    smoothed = plotattr("chart:interpolation") == "cubic-spline"
-    nseries = _series_count(o)
-    if smooth !== nothing && nseries > 0 && smooth != smoothed
-        throw(ODSError("LibreOffice smooths a chart's lines all or none: this chart's are $(smoothed ? "" : "not ")smooth."))
-    end
-    smooth === true && !smoothed && _set_style_attrs!(o, plot, ["chart:interpolation" => "cubic-spline"])
-    k = nseries + 1
-    col, slot = color === nothing ? (_new_series_color(o, k), nothing) : _color_spec(xf, color)
-    # the series' style
-    chartprops = Pair{String,String}[]
-    autosym = plotattr("chart:symbol-type") == "automatic"
-    if isline || xy
-        sym = markers === nothing ? (autosym ? "auto" : "none") : markers === false || markers === :none ? "none" :
-              markers === true ? "circle" : markers === :auto ? "auto" : _MARKERS[markers]
-        if sym == "none"
-            push!(chartprops, "chart:symbol-type" => "none")
-        else
-            symname = sym == "auto" ? _AUTO_SYMBOLS[mod1(k, length(_AUTO_SYMBOLS))] : sym
-            append!(chartprops, ["chart:symbol-type" => "named-symbol", "chart:symbol-name" => symname,
-                                 "chart:symbol-width" => "0.25cm", "chart:symbol-height" => "0.25cm"])
-        end
-    end
-    push!(chartprops, "chart:link-data-style-to-source" => "true")
-    cp = "<style:chart-properties" * join(" $a=\"$(_esc(b))\"" for (a, b) in chartprops) * "/>"
-    gp = if (isline && !(xy && line !== true)) || (xy && line === true)
-        """<style:graphic-properties svg:stroke-width="0.08cm" svg:stroke-color="$col" draw:fill-color="$col">""" *
-        "</style:graphic-properties>"
-    elseif xy
-        """<style:graphic-properties draw:stroke="none" svg:stroke-color="$col" draw:fill-color="$col">""" *
-        "</style:graphic-properties>"
-    else
-        """<style:graphic-properties draw:stroke="none" draw:fill-color="$col"/>"""
-    end
-    st = _add_style!(o, cp * gp * _TEXT10; datastyle = true)
-    # the series
+    smooth === nothing || _chart_smoothing!(o, smooth)
+    st = _new_series_style!(c, o, color, isline ? _series_symbol(o, markers) : nothing, isline && (!xy || line === true), xy)
     io = IOBuffer()
     serclass = combo ? (group === :line ? "chart:line" : "chart:bar") : class == "chart:ring" ? "chart:circle" : class
-    if bubble
-        print(io, "<chart:series chart:style-name=\"$st\" chart:values-cell-range-address=\"", _esc(_odf_range(bubble_sizes, sheet)), "\"")
-    else
-        print(io, "<chart:series chart:style-name=\"$st\" chart:values-cell-range-address=\"", _esc(vals), "\"")
-    end
+    print(io, "<chart:series chart:style-name=\"$st\" chart:values-cell-range-address=\"",
+          _esc(bubble ? _odf_range(bubble_sizes, sheet) : vals), "\"")
     name_ref === nothing || print(io, " chart:label-cell-address=\"", _esc(_odf_range(name_ref, sheet)), "\"")
     name === nothing || print(io, " loext:label-string=\"", _esc("\"" * replace(String(name), "\"" => "\"\"") * "\""), "\"")
     combo && group === :line && print(io, " chart:attached-axis=\"secondary-y\"")
@@ -582,6 +528,96 @@ function addSeries(c::Chart, values; categories = nothing, name = nothing, name_
     print(io, "</chart:series>")
     _insert_before!(o, _tfirst(o, "chart:stock-gain-marker") !== nothing ? "<chart:stock-gain-marker" : "<chart:wall", String(take!(io)))
     return c
+end
+
+# Checks `addSeries`'s options for the chart `o`, before anything is changed.
+function _check_series_options(o; categories, name, name_ref, bubble_sizes, markers, smooth, line, color, group, isline::Bool)
+    class = _chart_class(o)
+    pie = class in ("chart:circle", "chart:ring")
+    xy = class == "chart:scatter"
+    bubble = class == "chart:bubble"
+    name !== nothing && name_ref !== nothing && throw(ODSError("Give the series' `name` or its `name_ref`, not both."))
+    bubble && bubble_sizes === nothing && throw(ODSError("A bubble series needs `bubble_sizes`."))
+    !bubble && bubble_sizes !== nothing && throw(ODSError("`bubble_sizes` is for bubble charts."))
+    bubble && categories === nothing && throw(ODSError("A bubble series needs `categories` (its x values)."))
+    if _is_combo(o)
+        group in (:column, :line) || throw(ODSError("A combo chart's series needs `group = :column` or `group = :line`."))
+    else
+        group === nothing || throw(ODSError("`group` is for combo charts."))
+    end
+    if markers !== nothing
+        isline || throw(ODSError("Markers are for line, radar and XY series."))
+        markers === :picture && throw(ODSError("A picture marker needs a picture, which LibreOffice can't take from here."))
+        markers isa Bool || haskey(_MARKERS, markers) || markers in (:none, :auto) ||
+            throw(ODSError("Unknown marker `$markers`: use $(join(string.(":", sort!(collect(keys(_MARKERS)))), ", ")), :none or :auto."))
+    end
+    smooth === nothing || smooth isa Bool || throw(ODSError("`smooth` is true or false."))
+    smooth === nothing || isline || throw(ODSError("`smooth` is for line and XY series."))
+    line === nothing || line isa Bool || throw(ODSError("`line` is true or false."))
+    line === nothing || xy || throw(ODSError("`line` is for XY (scatter) series."))
+    xy && markers === false && line !== true && throw(ODSError("An XY series without markers needs `line = true`."))
+    pie && color !== nothing && throw(ODSError("A $(class == "chart:ring" ? "doughnut" : "pie")'s points are coloured one by one: `color` is for other charts."))
+    pie && _has_series(o) && throw(ODSError("A pie or doughnut chart has one series."))
+    return
+end
+
+# Gives the chart its categories, which belong to its x axis: every series' must be the same.
+function _chart_categories!(o, cats::AbstractString)
+    p = _tfirst(o, "chart:categories")
+    now = p === nothing ? nothing : _tget(o, p, "table:cell-range-address")
+    if now === nothing
+        _add_categories!(o, cats)
+    elseif now != cats
+        throw(ODSError("LibreOffice's categories are the chart's, not a series': this chart's are `$now`."))
+    end
+    return
+end
+
+# Smooths the chart's lines, or not, for a new series: smoothing is the chart's.
+function _chart_smoothing!(o, smooth::Bool)
+    plot = _plot_style(o)
+    smoothed = _style_attr(o, plot, "chart:interpolation"; element = "style:chart-properties") == "cubic-spline"
+    _has_series(o) && smooth != smoothed &&
+        throw(ODSError("LibreOffice smooths a chart's lines all or none: this chart's are $(smoothed ? "" : "not ")smooth."))
+    smooth && !smoothed && _set_style_attrs!(o, plot, ["chart:interpolation" => "cubic-spline"])
+    return
+end
+
+# LibreOffice's name for the symbol of a new series' `markers`, or `"none"`.
+function _series_symbol(o, markers)
+    (markers === false || markers === :none) && return "none"
+    markers === true && return "circle"
+    if markers === nothing          # as the chart's
+        automatic = _style_attr(o, _plot_style(o), "chart:symbol-type"; element = "style:chart-properties") == "automatic"
+        automatic || return "none"
+    end
+    markers === nothing || markers === :auto || return _MARKERS[markers]
+    return _AUTO_SYMBOLS[mod1(_series_count(o) + 1, length(_AUTO_SYMBOLS))]
+end
+
+# Adds the style of a new series: its `color` (or the next one), `symbol` (`nothing` for a chart without
+# them), and whether its line is drawn. An XY series without one says so, as LibreOffice's does.
+function _new_series_style!(c::Chart, o, color, symbol::Union{Nothing,String}, drawn::Bool, xy::Bool)
+    col = color === nothing ? _new_series_color(o, _series_count(o) + 1) : first(_color_spec(c.package, color))
+    props = Pair{String,String}[]
+    if symbol == "none"
+        push!(props, "chart:symbol-type" => "none")
+    elseif symbol !== nothing
+        append!(props, ["chart:symbol-type" => "named-symbol", "chart:symbol-name" => symbol,
+                        "chart:symbol-width" => "0.25cm", "chart:symbol-height" => "0.25cm"])
+    end
+    push!(props, "chart:link-data-style-to-source" => "true")
+    chart = "<style:chart-properties" * join(" $a=\"$(_esc(b))\"" for (a, b) in props) * "/>"
+    graphic = if drawn
+        """<style:graphic-properties svg:stroke-width="0.08cm" svg:stroke-color="$col" draw:fill-color="$col">""" *
+        "</style:graphic-properties>"
+    elseif xy
+        """<style:graphic-properties draw:stroke="none" svg:stroke-color="$col" draw:fill-color="$col">""" *
+        "</style:graphic-properties>"
+    else
+        """<style:graphic-properties draw:stroke="none" draw:fill-color="$col"/>"""
+    end
+    return _add_style!(o, chart * graphic * _TEXT10; datastyle = true)
 end
 
 # The colour of a new `k`th series: LibreOffice's for its place, or, when another series has that one,

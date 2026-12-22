@@ -1,0 +1,9 @@
+# Written by bench/maintainability.jl --update. Lower is better for every metric.
+asserts = 0
+bare_catch = 3
+commented_out_code = 1
+duplicated_lines = 0
+functions_over_100 = 3
+inline_guards = 0
+largest_file_lines = 1437
+something_wrong = 0

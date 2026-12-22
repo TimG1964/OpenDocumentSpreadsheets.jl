@@ -159,66 +159,35 @@ function _file_frames(ws::Worksheet)
     if ws.entry !== nothing && _table_has_shapes(ws)
         node = ws.entry.node
         src = parent(XML.sourcetext(node))
-        row = Ref(0)
-        add(r, c, k, sp) = (x = String(SubString(src, first(sp), last(sp)));
-                            m = match(_HREF_RX, x);
-                            push!(out, FileFrame(r, c, k, m === nothing ? "" : XML.unescape(m.captures[1]), x)))
-        walk(n::XML.LazyNode) = begin
-            c = XML.Cursor(n)
-            XML.next!(c)
-            XML.for_each_child!(c) do ch
-                XML.nodetype(ch) === XML.Element || return
-                t = XML.tag(ch)
-                if t == "table:shapes"                       # anchored to the page
-                    sc = XML.Cursor(XML.LazyNode(ch)); XML.next!(sc)
-                    k = 0
-                    XML.for_each_child!(sc) do g
-                        XML.nodetype(g) === XML.Element || return
-                        sp = XML.sourcespan(XML.LazyNode(g))
-                        add(0, 0, _is_picture(SubString(src, first(sp), last(sp))) ? (k += 1) : 0, sp)
-                        XML.skip_element!(g)
-                    end
-                elseif t == "table:table-row"
-                    nrows = min(_repeat_attr(ch, "table:number-rows-repeated"), SheetCore.MAX_ROWS - row[])
-                    r0 = row[] + 1
-                    row[] += nrows
-                    rc = XML.Cursor(XML.LazyNode(ch)); XML.next!(rc)
-                    col = 0
-                    XML.for_each_child!(rc) do cc
-                        XML.nodetype(cc) === XML.Element || return
-                        if XML.tag(cc) in ("table:table-cell", "table:covered-table-cell")
-                            n = _repeat_attr(cc, "table:number-columns-repeated")
-                            cl = XML.LazyNode(cc)
-                            sp = XML.sourcespan(cl)
-                            if occursin("<draw:", SubString(src, first(sp), last(sp))) || occursin("<dr3d:", SubString(src, first(sp), last(sp)))
-                                ac = XML.Cursor(cl); XML.next!(ac)
-                                k = 0
-                                XML.for_each_child!(ac) do g
-                                    XML.nodetype(g) === XML.Element || return
-                                    tg = XML.tag(g)
-                                    if startswith(tg, "draw:") || startswith(tg, "dr3d:")
-                                        gs = XML.sourcespan(XML.LazyNode(g))
-                                        pic = _is_picture(SubString(src, first(gs), last(gs)))
-                                        pic && (k += 1)
-                                        add(r0, col + 1, pic ? k : 0, gs)        # (LibreOffice never repeats one)
-                                    end
-                                    XML.skip_element!(g)
-                                end
-                            end
-                            col += n
-                        end
-                        XML.skip_element!(cc)
-                    end
-                elseif t in _ROW_CONTAINERS
-                    walk(XML.LazyNode(ch))
-                end
-                XML.skip_element!(ch)
-            end
+        page_shapes(ch, tag) = tag == "table:shapes" && _add_frames!(out, XML.LazyNode(ch), src, 0, 0)
+        _each_file_cell(node, "<draw:", "<dr3d:"; other = page_shapes) do cell, _, rows, cols
+            _add_frames!(out, cell, src, first(rows), first(cols))        # (LibreOffice never repeats one)
         end
-        walk(node)
     end
     ws.fileframes = out
     return out
+end
+
+# Adds the shapes directly in `node`, a cell (its row `r` and column `c`) or the table's
+# `table:shapes` (0, 0: anchored to the page), to `out`, its pictures numbered from 1.
+function _add_frames!(out::Vector{FileFrame}, node::XML.LazyNode, src::AbstractString, r::Int, c::Int)
+    pictures = 0
+    cur = XML.Cursor(node)
+    XML.next!(cur)
+    XML.for_each_child!(cur) do g
+        XML.nodetype(g) === XML.Element || return
+        tag = XML.tag(g)
+        if r == 0 || startswith(tag, "draw:") || startswith(tag, "dr3d:")
+            span = XML.sourcespan(XML.LazyNode(g))
+            xml = String(SubString(src, first(span), last(span)))
+            picture = _is_picture(xml)
+            picture && (pictures += 1)
+            m = match(_HREF_RX, xml)
+            push!(out, FileFrame(r, c, picture ? pictures : 0, m === nothing ? "" : XML.unescape(m.captures[1]), xml))
+        end
+        XML.skip_element!(g)
+    end
+    return
 end
 
 # The cell a frame ends in (current numbers): its end cell, mapped (`orig`: given in original numbers),

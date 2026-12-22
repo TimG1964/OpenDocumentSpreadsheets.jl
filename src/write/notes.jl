@@ -334,54 +334,21 @@ function _file_notes(ws::Worksheet)
     out = FileNote[]
     if ws.entry !== nothing
         xf = get_odsfile(ws)
-        node = ws.entry.node
-        src = parent(XML.sourcetext(node))
-        row = Ref(0)
-        walk(n::XML.LazyNode) = begin
-            c = XML.Cursor(n)
+        _each_file_cell(ws.entry.node, "office:annotation") do cell, _, rows, cols
+            c = XML.Cursor(cell)
             XML.next!(c)
-            XML.for_each_child!(c) do ch
-                XML.nodetype(ch) === XML.Element || return
-                t = XML.tag(ch)
-                if t == "table:table-row"
-                    nrows = min(_repeat_attr(ch, "table:number-rows-repeated"), SheetCore.MAX_ROWS - row[])
-                    r0 = row[] + 1
-                    row[] += nrows
-                    rc = XML.Cursor(XML.LazyNode(ch))
-                    XML.next!(rc)
-                    col = 0
-                    XML.for_each_child!(rc) do cc
-                        XML.nodetype(cc) === XML.Element || return
-                        if XML.tag(cc) in ("table:table-cell", "table:covered-table-cell")
-                            k = _repeat_attr(cc, "table:number-columns-repeated")
-                            cl = XML.LazyNode(cc)
-                            sp = XML.sourcespan(cl)
-                            if occursin("office:annotation", SubString(src, first(sp), last(sp)))
-                                ac = XML.Cursor(cl)
-                                XML.next!(ac)
-                                XML.for_each_child!(ac) do g
-                                    XML.nodetype(g) === XML.Element || return
-                                    if XML.tag(g) == "office:annotation"
-                                        nd = _parse_note(g, xf)
-                                        for r in r0:r0+nrows-1, cc2 in col+1:col+k   # (LibreOffice never repeats one)
-                                            push!(out, FileNote(r, cc2, nd))
-                                        end
-                                    else
-                                        XML.skip_element!(g)
-                                    end
-                                end
-                            end
-                            col += k
-                        end
-                        XML.skip_element!(cc)
+            XML.for_each_child!(c) do g
+                XML.nodetype(g) === XML.Element || return
+                if XML.tag(g) == "office:annotation"
+                    note = _parse_note(g, xf)
+                    for row in rows, col in cols                   # (LibreOffice never repeats one)
+                        push!(out, FileNote(row, col, note))
                     end
-                elseif t in _ROW_CONTAINERS
-                    walk(XML.LazyNode(ch))
+                else
+                    XML.skip_element!(g)
                 end
-                XML.skip_element!(ch)
             end
         end
-        walk(node)
     end
     ws.filenotes = out
     return out

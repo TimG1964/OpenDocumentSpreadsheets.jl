@@ -302,38 +302,17 @@ function _file_vals(ws::Worksheet)
     out = FileValRun[]
     xf = get_odsfile(ws)
     if ws.entry !== nothing && (!isempty(_file_rules(xf)) || !isempty(xf.valedits.added))   # a copy holds added names
-        row = Ref(0)
-        walk(n::XML.LazyNode) = begin
-            c = XML.Cursor(n); XML.next!(c)
-            XML.for_each_child!(c) do ch
-                XML.nodetype(ch) === XML.Element || return
-                t = XML.tag(ch)
-                if t == "table:table-row"
-                    nrows = min(_repeat_attr(ch, "table:number-rows-repeated"), SheetCore.MAX_ROWS - row[])
-                    r0 = row[] + 1; row[] += nrows
-                    rc = XML.Cursor(XML.LazyNode(ch)); XML.next!(rc)
-                    col = 0
-                    XML.for_each_child!(rc) do cc
-                        XML.nodetype(cc) === XML.Element || return
-                        if XML.tag(cc) in ("table:table-cell", "table:covered-table-cell")
-                            k = 1; name = nothing
-                            for (key, v) in XML.eachattribute!(cc)
-                                key == "table:number-columns-repeated" && (k = _file_count(v, 1, 1, SheetCore.MAX_ROWS))
-                                key == "table:content-validation-name" && (name = String(v))
-                            end
-                            k = min(k, SheetCore.MAX_COLS - col)
-                            name === nothing || push!(out, FileValRun(r0, nrows, col + 1, k, name))
-                            col += k
-                        end
-                        XML.skip_element!(cc)
-                    end
-                elseif t in _ROW_CONTAINERS
-                    walk(XML.LazyNode(ch))
-                end
-                XML.skip_element!(ch)
+        _each_cell_element(ws.entry.node) do cell, rows, col
+            n = 1
+            name = nothing
+            for (key, v) in XML.eachattribute!(cell)
+                key == "table:number-columns-repeated" && (n = _file_count(v, 1, 1, SheetCore.MAX_ROWS))
+                key == "table:content-validation-name" && (name = String(v))
             end
+            n = min(n, SheetCore.MAX_COLS - col + 1)
+            name === nothing || push!(out, FileValRun(first(rows), length(rows), col, n, name))
+            return n
         end
-        walk(ws.entry.node)
     end
     ws.filevals = out
     return out

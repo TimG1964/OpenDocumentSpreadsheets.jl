@@ -311,44 +311,11 @@ function _file_rich(ws::Worksheet)
     ws.filerich === nothing || return ws.filerich
     runs = Tuple{Int,Int,Int,Int,String,String}[]
     if ws.entry !== nothing
-        node = ws.entry.node
-        src = parent(XML.sourcetext(node))
-        row = Ref(0)
-        walk(n::XML.LazyNode) = begin
-            cur = XML.Cursor(n)
-            XML.next!(cur)
-            XML.for_each_child!(cur) do ch
-                XML.nodetype(ch) === XML.Element || return
-                t = XML.tag(ch)
-                if t == "table:table-row"
-                    nrows = min(_repeat_attr(ch, "table:number-rows-repeated"), SheetCore.MAX_ROWS - row[])
-                    r0 = row[] + 1
-                    row[] += nrows
-                    rc = XML.Cursor(XML.LazyNode(ch))
-                    XML.next!(rc)
-                    col = 0
-                    XML.for_each_child!(rc) do cc
-                        XML.nodetype(cc) === XML.Element || return
-                        if XML.tag(cc) in ("table:table-cell", "table:covered-table-cell")
-                            k = _repeat_attr(cc, "table:number-columns-repeated")
-                            cl = XML.LazyNode(cc)
-                            sp = XML.sourcespan(cl)
-                            if occursin("<text:span", SubString(src, first(sp), last(sp)))
-                                paras = String(_cell_paras(src, cl))
-                                text = join(t for (t, _) in _paragraph_runs(paras, Dict{String,Dict{String,String}}()))
-                                push!(runs, (r0, nrows, col + 1, k, paras, text))
-                            end
-                            col += k
-                        end
-                        XML.skip_element!(cc)
-                    end
-                elseif t in _ROW_CONTAINERS
-                    walk(XML.LazyNode(ch))
-                end
-                XML.skip_element!(ch)
-            end
+        _each_file_cell(ws.entry.node, "<text:span") do cell, src, rows, cols
+            paras = String(_cell_paras(src, cell))
+            text = join(t for (t, _) in _paragraph_runs(paras, Dict{String,Dict{String,String}}()))
+            push!(runs, (first(rows), length(rows), first(cols), length(cols), paras, text))
         end
-        walk(node)
     end
     ws.filerich = runs
     return runs

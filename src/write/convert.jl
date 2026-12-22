@@ -429,12 +429,17 @@ end
 # A flat document's objects, pictures and links in a package's form (pass 1: objects and replacement
 # pictures, and relative links between them; pass 2: other binary data), and the parts they make.
 function _package_hrefs(text::String, parts::Vector{PackagePart}, lost::Vector{String}, pics::Set{String})
+    return _binary_data_parts(_linked_objects(text, parts, lost), parts, pics)
+end
+
+# Pass 1: objects and their replacement pictures, and relative links between them.
+function _linked_objects(text::String, parts::Vector{PackagePart}, lost::Vector{String})
     io = IOBuffer()
     k = 0
     i = 1
     n = ncodeunits(text)
     rx = r"<draw:object(?:-ole)?[\s/>]|xlink:href=\""
-    occursin(rx, text) || occursin("<office:binary-data>", text) || return text     # nothing to change
+    occursin(rx, text) || return text
     while (m = findnext(rx, text, i)) !== nothing
         if text[first(m)] == 'x'                                  # a link between objects
             q = findnext('"', text, last(m) + 1)
@@ -451,94 +456,101 @@ function _package_hrefs(text::String, parts::Vector{PackagePart}, lost::Vector{S
         e = a - 1 + _start_tag_end(SubString(text, a))
         whole = SubString(text, a, z)
         starttag = SubString(text, a, e)
+        print(io, SubString(text, i, prevind(text, a)))
+        i = nextind(text, z)
         if text[prevind(text, e)] == '/' || occursin("xlink:href=", starttag)    # linked, not inline
-            print(io, SubString(text, i, prevind(text, a)))
             _write_relative_up(io, whole)
-            i = nextind(text, z)
+            continue
+        end
+        obj = "Object $(k + 1)"
+        rest = tagname == "draw:object-ole" ? _ole_part!(parts, obj, whole, e - a + 1) : _inline_object_parts!(parts, obj, whole)
+        if rest === nothing
+            push!(lost, "an object in a frame")
             continue
         end
         k += 1
-        obj = "Object $k"
-        made = false
-        if tagname == "draw:object-ole"
-            bd = findfirst("<office:binary-data>", whole)
-            if bd !== nothing
-                be = findnext("</office:binary-data>", whole, last(bd))
-                push!(parts, PackagePart(obj, _decode_b64(SubString(whole, last(bd) + 1, prevind(whole, first(be)))),
-                                         "application/vnd.sun.star.oleobject", true, nothing))
-                rest = SubString(whole, nextind(whole, e - a + 1), prevind(whole, first(bd))) *
-                       SubString(whole, nextind(whole, last(be)), prevind(whole, findlast("</", whole)[1]))
-                made = true
-            end
-        else
-            kids = _element_children(whole)
-            j = findfirst(((tt, _),) -> !(tt in ("loext:p", "text:p", "svg:title", "svg:desc")), kids)
-            if j !== nothing
-                made = _object_parts!(parts, obj, String(kids[j][2]), kids[j][1])
-                made && (rest = join(y for (q, (_, y)) in enumerate(kids) if q != j))
-            end
-        end
-        if !made
-            push!(lost, "an object in a frame")
-            k -= 1
-            print(io, SubString(text, i, prevind(text, a)))
-            i = nextind(text, z)
-            continue
-        end
-        print(io, SubString(text, i, prevind(text, a)), _without_xlink(starttag)[1:end-1],
+        print(io, _without_xlink(starttag)[1:end-1],
               " xlink:href=\"./", _escape_attr(obj), "\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\">",
               rest, "</", tagname, ">")
-        i = nextind(text, z)
         # its replacement picture, the next element
         j = i
-        while j <= n && text[j] in (' ', '\n', '\r', '\t'); j += 1; end
-        if j + 10 <= n && SubString(text, j, j + 10) == "<draw:image"
+        while j <= n && text[j] in (' ', '\n', '\r', '\t')
+            j += 1
+        end
+        if startswith(SubString(text, min(j, n + 1)), "<draw:image")
             ze = _element_end(text, j, "draw:image")
-            img = SubString(text, j, ze)
-            bd = findfirst("<office:binary-data>", img)
-            if bd !== nothing
-                be = findnext("</office:binary-data>", img, last(bd))
-                push!(parts, PackagePart("ObjectReplacements/" * obj, _decode_b64(SubString(img, last(bd) + 1, prevind(img, first(be)))),
-                                         _OBJ_REPL_MT, true, nothing))
-                ie = _start_tag_end(img)
-                print(io, SubString(text, i, prevind(text, j)), _without_xlink(SubString(img, 1, ie))[1:end-1],
-                      " xlink:href=\"./ObjectReplacements/", _escape_attr(obj), "\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"",
-                      img[prevind(img, ie)] == '/' ? "/>" : ">")
-                if img[prevind(img, ie)] != '/'
-                    print(io, SubString(img, nextind(img, ie), prevind(img, first(bd))), SubString(img, nextind(img, last(be))))
-                end
+            if _replacement_part!(io, parts, obj, SubString(text, i, prevind(text, j)), SubString(text, j, ze))
                 i = nextind(text, ze)
             end
         end
     end
     i <= n && print(io, SubString(text, i, n))
-    t1 = String(take!(io))
-    occursin("<office:binary-data>", t1) || return t1
-    # pass 2: other binary data (pictures, backgrounds, fill images) as Pictures/ parts
-    out = IOBuffer()
+    return String(take!(io))
+end
+
+# The part of the OLE object in `whole`, a `draw:object-ole` whose start tag ends at `e`: what else the
+# element holds, or `nothing` if it has no data.
+function _ole_part!(parts::Vector{PackagePart}, obj::String, whole::AbstractString, e::Int)
+    bd = findfirst("<office:binary-data>", whole)
+    bd === nothing && return nothing
+    be = findnext("</office:binary-data>", whole, last(bd))
+    push!(parts, PackagePart(obj, _decode_b64(SubString(whole, last(bd) + 1, prevind(whole, first(be)))),
+                             "application/vnd.sun.star.oleobject", true, nothing))
+    return SubString(whole, nextind(whole, e), prevind(whole, first(bd))) *
+           SubString(whole, nextind(whole, last(be)), prevind(whole, findlast("</", whole)[1]))
+end
+
+# The parts of the document in `whole`, a `draw:object`: what else the element holds, or `nothing` if
+# it holds no document that can be a part.
+function _inline_object_parts!(parts::Vector{PackagePart}, obj::String, whole::AbstractString)
+    kids = _element_children(whole)
+    j = findfirst(((tag, _),) -> !(tag in ("loext:p", "text:p", "svg:title", "svg:desc")), kids)
+    (j === nothing || !_object_parts!(parts, obj, String(kids[j][2]), kids[j][1])) && return nothing
+    return join(xml for (q, (_, xml)) in enumerate(kids) if q != j)
+end
+
+# Writes an object's replacement picture, the `draw:image` in `img`, as a link to a part, after the
+# space before it: whether it held the picture's data.
+function _replacement_part!(io::IO, parts::Vector{PackagePart}, obj::String, space::AbstractString, img::AbstractString)
+    bd = findfirst("<office:binary-data>", img)
+    bd === nothing && return false
+    be = findnext("</office:binary-data>", img, last(bd))
+    push!(parts, PackagePart("ObjectReplacements/" * obj, _decode_b64(SubString(img, last(bd) + 1, prevind(img, first(be)))),
+                             _OBJ_REPL_MT, true, nothing))
+    e = _start_tag_end(img)
+    print(io, space, _without_xlink(SubString(img, 1, e))[1:end-1], " xlink:href=\"./ObjectReplacements/", _escape_attr(obj),
+          "\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\">",
+          SubString(img, nextind(img, e), prevind(img, first(bd))), SubString(img, nextind(img, last(be))))
+    return true
+end
+
+# Pass 2: other binary data (pictures, backgrounds, fill images) as `Pictures/` parts.
+function _binary_data_parts(text::String, parts::Vector{PackagePart}, pics::Set{String})
+    occursin("<office:binary-data>", text) || return text
+    io = IOBuffer()
     i = 1
-    n = ncodeunits(t1)
-    while (bd = findnext("<office:binary-data>", t1, i)) !== nothing
-        a = findprev('<', t1, prevind(t1, first(bd)))
-        (a === nothing || t1[nextind(t1, a)] == '/') && throw(ODSError("Malformed XML: binary data outside an element."))
-        e = a - 1 + _start_tag_end(SubString(t1, a))
-        be = findnext("</office:binary-data>", t1, last(bd))
-        b = _decode_b64(SubString(t1, last(bd) + 1, prevind(t1, first(be))))
-        mime = _tag_attr(SubString(t1, a, e), "draw:mime-type")
+    n = ncodeunits(text)
+    while (bd = findnext("<office:binary-data>", text, i)) !== nothing
+        a = findprev('<', text, prevind(text, first(bd)))
+        (a === nothing || text[nextind(text, a)] == '/') && throw(ODSError("Malformed XML: binary data outside an element."))
+        e = a - 1 + _start_tag_end(SubString(text, a))
+        be = findnext("</office:binary-data>", text, last(bd))
+        b = _decode_b64(SubString(text, last(bd) + 1, prevind(text, first(be))))
+        starttag = SubString(text, a, e)
+        mime = _tag_attr(starttag, "draw:mime-type")
         name = _flat_picture_name(b, mime)
         if !(name in pics)
             push!(pics, name)
             push!(parts, PackagePart(name, b, something(mime, guess_mediatype(name)), !_already_compressed(name), nothing))
         end
-        tagname = match(r"^<([^\s/>]+)", SubString(t1, a, e)).captures[1]
-        show = tagname == "draw:image" ? " xlink:show=\"embed\"" : ""
-        print(out, SubString(t1, i, prevind(t1, a)), SubString(t1, a, prevind(t1, e)),
+        show = match(r"^<([^\s/>]+)", starttag).captures[1] == "draw:image" ? " xlink:show=\"embed\"" : ""
+        print(io, SubString(text, i, prevind(text, a)), SubString(text, a, prevind(text, e)),
               " xlink:href=\"", _escape_attr(name), "\" xlink:type=\"simple\"", show, " xlink:actuate=\"onLoad\">",
-              SubString(t1, nextind(t1, e), prevind(t1, first(bd))))
-        i = nextind(t1, last(be))
+              SubString(text, nextind(text, e), prevind(text, first(bd))))
+        i = nextind(text, last(be))
     end
-    i <= n && print(out, SubString(t1, i, n))
-    return String(take!(out))
+    i <= n && print(io, SubString(text, i, n))
+    return String(take!(io))
 end
 
 # A linked object's hrefs, relative to the package.
