@@ -45,6 +45,16 @@ end
     @test_throws ODSError encode_value(Month(1), Int32(0), P)
     @test_throws ODSError encode_value(:sym, Int32(0), P)
     @test_throws ODSError encode_value([1, 2], Int32(0), P)
+    @test_throws ODSError encode_value(big(2)^70, Int32(0), P)
+    @test_throws ODSError encode_value(typemax(UInt64), Int32(0), P)
+end
+
+@testset "integers a Float64 can't hold" begin
+    ws = newods("s")[1]
+    for v in (typemax(Int64), typemin(Int64), Int64(2)^53 + 1, -Int64(2)^53 - 1, big(typemax(Int64)))
+        ws["A1"] = v
+        @test ws["A1"] === Int64(v)
+    end
 end
 
 const VALUES = Any[42, -7, 0, 123456789012, 7.0, 0.30000000000000004, 1.0e-20, -2.5, 1.5e300, Float32(0.5), 3 // 4,

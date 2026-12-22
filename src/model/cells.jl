@@ -297,6 +297,8 @@ Call `f` on the Julia value of `d` (its text in `pool`), in a branch per value t
     if k === CK_FLOAT || k === CK_PERCENT || k === CK_CURRENCY
         x = reinterpret(Float64, d.bits)
         if (d.flags & F_INTLIKE) != 0 && !shows_decimals(style_info(styles, d.style))
+            # an integer written here that a Float64 can't hold has its digits kept as text
+            k === CK_FLOAT && d.text != NO_TEXT && return f(parse(Int64, pooltext(pool, d.text)::String))
             return f(Int64(x))
         end
         return f(x)

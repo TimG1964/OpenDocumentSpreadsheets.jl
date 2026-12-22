@@ -113,6 +113,10 @@ Both still work, with a warning when Julia is started with `--depwarn=yes`, and 
 
 ### Fixed
 
+- **A large integer reads back exactly, until the file is closed.** `typemax(Int64)` was an error,
+  and `2^53 + 1` read as `2^53`. In a saved file, LibreOffice still holds numbers as `Float64`.
+- **Writing an integer too large for an `Int64` is an error that says so.** Before, it was an
+  `InexactError`.
 - **An XY or bubble series without x values of its own takes the first series'**, as LibreOffice reads
   it. It took the series before's, so the third series of a scatter chart LibreOffice saved could read
   the second's x values. Deleting the first series, or changing its x values, gives the series sharing

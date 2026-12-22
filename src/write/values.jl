@@ -139,6 +139,8 @@ function encode_value(v, style::Int32, pool::TextPool; colspan::Integer = 1, row
     elseif v isa Bool
         return mk(CK_BOOL, UInt64(v))
     elseif v isa Integer
+        typemin(Int64) <= v <= typemax(Int64) ||
+            throw(ODSError("$v is too large to write to a cell: it doesn't fit an `Int64`. Write it as `float(x)` or `string(x)`."))
         x = Int64(v)
         # the digits are kept only where a Float64 can't hold them: the writer prints the others
         # from the value, with the same digits
