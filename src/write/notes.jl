@@ -14,14 +14,24 @@
 # contributors: names, keywords, checks and return shapes, and the text of a thread's note.
 
 # XLSX.jl's fields, then the note's date, which LibreOffice shows with it.
-const CommentInfo = NamedTuple{(:sheet, :ref, :author, :text, :date),Tuple{String,String,String,String,Union{Nothing,Dates.DateTime}}}
-const ThreadedReply = NamedTuple{(:author, :text, :date),Tuple{String,String,Union{Nothing,Dates.DateTime}}}
-const ThreadedCommentInfo = NamedTuple{(:sheet, :ref, :author, :text, :date, :resolved, :replies),
-    Tuple{String,String,String,String,Union{Nothing,Dates.DateTime},Bool,Vector{ThreadedReply}}}
+const CommentInfo = NamedTuple{
+    (:sheet, :ref, :author, :text, :date),
+    Tuple{String,String,String,String,Union{Nothing,Dates.DateTime}},
+}
+const ThreadedReply = NamedTuple{
+    (:author, :text, :date),Tuple{String,String,Union{Nothing,Dates.DateTime}}
+}
+const ThreadedCommentInfo = NamedTuple{
+    (:sheet, :ref, :author, :text, :date, :resolved, :replies),
+    Tuple{
+        String,String,String,String,Union{Nothing,Dates.DateTime},Bool,Vector{ThreadedReply}
+    },
+}
 
 # The text Excel puts in a thread's note (XLSX.jl's `_THREAD_NOTE_HEADER`), which LibreOffice's
 # import keeps.
-const _THREAD_NOTE_HEADER = "[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; " *
+const _THREAD_NOTE_HEADER =
+    "[Threaded comment]\n\nYour version of Excel allows you to read this threaded comment; " *
     "however, any edits to it will get removed if the file is opened in a newer version of Excel. " *
     "Learn more: https://go.microsoft.com/fwlink/?linkid=870924\n"
 
@@ -41,7 +51,11 @@ function _guid(seed::AbstractString)
 end
 
 # Excel's and LibreOffice's form of a thread's dates: to the hundredth of a second, no time zone.
-_thread_date(d::Dates.DateTime) = Dates.format(d, "yyyy-mm-ddTHH:MM:SS") * "." * lpad(Dates.millisecond(d) ÷ 10, 2, '0')
+function _thread_date(d::Dates.DateTime)
+    return Dates.format(d, "yyyy-mm-ddTHH:MM:SS") *
+           "." *
+           lpad(Dates.millisecond(d) ÷ 10, 2, '0')
+end
 function _parse_thread_date(s::AbstractString)
     length(s) >= 19 || return nothing
     d = tryparse(Dates.DateTime, s[1:19], Dates.dateformat"yyyy-mm-ddTHH:MM:SS")
@@ -61,7 +75,7 @@ function _note_date(d::Union{Dates.Date,Dates.DateTime})
 end
 
 # A length of `px` pixels (at 96 per inch) in cm, as an ODF length.
-_px_cm(px::Integer) = _fmt_num(round(px * 2.54 / 96; digits = 3)) * "cm"
+_px_cm(px::Integer) = _fmt_num(round(px * 2.54 / 96; digits=3)) * "cm"
 
 #
 # The XML of a note
@@ -74,16 +88,27 @@ function _note_xml(n::NoteData)
     n.width === nothing || print(io, " svg:width=\"", n.width, "\"")
     n.height === nothing || print(io, " svg:height=\"", n.height, "\"")
     print(io, '>')
-    isempty(n.author) || (print(io, "<dc:creator>"); _escape_text(io, n.author); print(io, "</dc:creator>"))
-    n.date === nothing || (print(io, "<dc:date>"); _escape_text(io, n.date); print(io, "</dc:date>"))
+    isempty(n.author) ||
+        (print(io, "<dc:creator>"); _escape_text(io, n.author); print(io, "</dc:creator>"))
+    n.date === nothing ||
+        (print(io, "<dc:date>"); _escape_text(io, n.date); print(io, "</dc:date>"))
     t = n.thread
     if t !== nothing && !isempty(t)
         for (k, e) in enumerate(t)
-            print(io, k == 1 ? "<loext:threaded-comment" : "<loext:reply", " loext:id=\"", e.id, '"')
-            e.date === nothing || print(io, " loext:date-time=\"", _thread_date(e.date), '"')
+            print(
+                io,
+                k == 1 ? "<loext:threaded-comment" : "<loext:reply",
+                " loext:id=\"",
+                e.id,
+                '"',
+            )
+            e.date === nothing ||
+                print(io, " loext:date-time=\"", _thread_date(e.date), '"')
             k == 1 && n.resolved && print(io, " loext:resolved=\"true\"")
             isempty(e.person) || print(io, " loext:person-id=\"", e.person, '"')
-            print(io, "><loext:text>"); _escape_text(io, e.text); print(io, "</loext:text>")
+            print(io, "><loext:text>")
+            _escape_text(io, e.text)
+            print(io, "</loext:text>")
             k == 1 || print(io, "</loext:reply>")
         end
         print(io, "</loext:threaded-comment>")
@@ -103,23 +128,33 @@ const _NO_CELL_EDITS = Pair{Int,CellEdit}[]
 # The cell edits of row r in columns x:y, sorted by column.
 function _cell_edits_in(ws::Union{Nothing,Worksheet}, r::Int, x::Int, y::Int)
     ws === nothing && return _NO_CELL_EDITS
-    notes = ws.notes; frames = ws.frames
+    notes = ws.notes
+    frames = ws.frames
     nn = notes === nothing ? 0 : length(notes)
     nf = frames === nothing ? 0 : length(frames)
     nn + nf == 0 && return _NO_CELL_EDITS
     cols = Int[]
     if y - x + 1 <= nn + nf
         for c in x:y
-            ((nn > 0 && haskey(notes, (r, c))) || (nf > 0 && haskey(frames, (r, c)))) && push!(cols, c)
+            ((nn > 0 && haskey(notes, (r, c))) || (nf > 0 && haskey(frames, (r, c)))) &&
+                push!(cols, c)
         end
     else
-        nn > 0 && for (rr, c) in keys(notes); rr == r && x <= c <= y && push!(cols, c); end
-        nf > 0 && for (rr, c) in keys(frames); rr == r && x <= c <= y && push!(cols, c); end
+        nn > 0 && for (rr, c) in keys(notes)
+            rr == r && x <= c <= y && push!(cols, c)
+        end
+        nf > 0 && for (rr, c) in keys(frames)
+            rr == r && x <= c <= y && push!(cols, c)
+        end
         sort!(unique!(cols))
     end
     isempty(cols) && return _NO_CELL_EDITS
-    return [c => CellEdit(nn > 0 && haskey(notes, (r, c)) ? notes[(r, c)] : missing,
-                          nf > 0 ? get(frames, (r, c), nothing) : nothing) for c in cols]
+    return [
+        c => CellEdit(
+            nn > 0 && haskey(notes, (r, c)) ? notes[(r, c)] : missing,
+            nf > 0 ? get(frames, (r, c), nothing) : nothing,
+        ) for c in cols
+    ]
 end
 
 # Rows with new notes or frames as their own segments (`write_model_rows`).
@@ -134,7 +169,7 @@ function _edit_bounds!(bps::Vector{Int}, ws::Worksheet, a::Int, b::Int)
             a <= r <= b && push!(bps, r, r + 1)
         end
     end
-    return
+    return nothing
 end
 
 # A cell written by `write_cell` (`frag`), with `lead` as its first children and `tail` as its last.
@@ -143,7 +178,9 @@ function _with_children(frag::String, lead::AbstractString, tail::AbstractString
     covered = startswith(frag, "<table:covered-table-cell")
     endtag = covered ? "</table:covered-table-cell>" : "</table:table-cell>"
     if codeunit(frag, prevind(frag, e)) == UInt8('/')
-        return string(SubString(frag, 1, prevind(frag, prevind(frag, e))), '>', lead, tail, endtag)
+        return string(
+            SubString(frag, 1, prevind(frag, prevind(frag, e))), '>', lead, tail, endtag
+        )
     end
     inner = SubString(frag, nextind(frag, e), ncodeunits(frag) - ncodeunits(endtag))
     return string(SubString(frag, 1, e), lead, inner, tail, endtag)
@@ -151,13 +188,30 @@ end
 
 # The XML an edit adds to a new cell: its note, and its frames.
 _edit_lead(e::CellEdit) = e.note isa NoteData ? _note_xml(e.note) : ""
-_edit_tail(ws::Worksheet, e::CellEdit) = e.frames === nothing ? "" : _frames_xml(ws, e.frames)
+function _edit_tail(ws::Worksheet, e::CellEdit)
+    return e.frames === nothing ? "" : _frames_xml(ws, e.frames)
+end
 
 # `write_merged_cells` for columns x:y, with the cells of `nc` (column => edit) written alone, each
 # with its note and frames (a new file's rows; rows added after a file's last).
-function _write_noted_cells(io::IO, styles::StyleIndex, pool::TextPool, vals, emps, x::Int, y::Int, rowdefault::Bool, coldefault, nc, vs, ws::Worksheet;
-                            display::Bool = true, row::Int = 0, arrays::Vector{CellRange} = _NO_ARRAYS)
-    gap(o) = n -> write_cell(o, nothing, styles; repeat = n)
+function _write_noted_cells(
+    io::IO,
+    styles::StyleIndex,
+    pool::TextPool,
+    vals,
+    emps,
+    x::Int,
+    y::Int,
+    rowdefault::Bool,
+    coldefault,
+    nc,
+    vs,
+    ws::Worksheet;
+    display::Bool=true,
+    row::Int=0,
+    arrays::Vector{CellRange}=_NO_ARRAYS,
+)
+    gap(o) = n -> write_cell(o, nothing, styles; repeat=n)
     pts = Int[x, y + 1]                        # cells with edits alone; validation segments
     for (c, _) in nc
         push!(pts, c, c + 1)
@@ -166,37 +220,75 @@ function _write_noted_cells(io::IO, styles::StyleIndex, pool::TextPool, vals, em
         push!(pts, a, b + 1)
     end
     sort!(unique!(pts))
-    for k in 1:length(pts)-1
-        a = pts[k]; b = pts[k+1] - 1
+    for k in 1:(length(pts) - 1)
+        a = pts[k]
+        b = pts[k + 1] - 1
         i = a == b ? findfirst(p -> first(p) == a, nc) : nothing
         j = findfirst(v -> v[1] <= a <= v[2], vs)
         val = j === nothing ? nothing : vs[j][3]
         if i === nothing && val === nothing
-            write_merged_cells(io, styles, pool, vals, emps, a, b, rowdefault, coldefault, gap(io); display, row, arrays)
+            write_merged_cells(
+                io,
+                styles,
+                pool,
+                vals,
+                emps,
+                a,
+                b,
+                rowdefault,
+                coldefault,
+                gap(io);
+                display,
+                row,
+                arrays,
+            )
             continue
         end
         buf = IOBuffer()
-        write_merged_cells(buf, styles, pool, vals, emps, a, b, rowdefault, coldefault, gap(buf); display, row, arrays)
+        write_merged_cells(
+            buf,
+            styles,
+            pool,
+            vals,
+            emps,
+            a,
+            b,
+            rowdefault,
+            coldefault,
+            gap(buf);
+            display,
+            row,
+            arrays,
+        )
         frag = String(take!(buf))
         val === nothing || (frag = _with_validation(frag, _val_attr(val)))
         if i !== nothing
             e = last(nc[i])
-            lead = _edit_lead(e); tail = _edit_tail(ws, e)
+            lead = _edit_lead(e)
+            tail = _edit_tail(ws, e)
             (isempty(lead) && isempty(tail)) || (frag = _with_children(frag, lead, tail))
         end
         print(io, frag)
     end
-    return
+    return nothing
 end
 
 # Whether a workbook's new XML has notes, or threads (for the namespaces it declares).
-_has_notes(xf::ODSFile) = any(ws -> ws.notes !== nothing && any(!isnothing, values(ws.notes)), _sheets(xf))
-_has_threads(xf::ODSFile) = !isempty(xf.persons.added) ||
-    any(ws -> ws.notes !== nothing && any(nd -> nd !== nothing && nd.thread !== nothing, values(ws.notes)), _sheets(xf))
+function _has_notes(xf::ODSFile)
+    return any(ws -> ws.notes !== nothing && any(!isnothing, values(ws.notes)), _sheets(xf))
+end
+function _has_threads(xf::ODSFile)
+    return !isempty(xf.persons.added) || any(
+        ws ->
+            ws.notes !== nothing &&
+            any(nd -> nd !== nothing && nd.thread !== nothing, values(ws.notes)),
+        _sheets(xf),
+    )
+end
 
 # The note edits moved with inserted or deleted lines (`shift_lines!`); those of deleted cells go.
 function _shift_notes!(ws::Worksheet, axis::Int, at::Int, n::Int)
-    ws.notes === nothing && return
+    ws.notes === nothing && return nothing
     max = axis == 1 ? SheetCore.MAX_ROWS : SheetCore.MAX_COLS
     new = Dict{Tuple{Int,Int},Union{Nothing,NoteData}}()
     for ((r, c), nd) in ws.notes
@@ -205,7 +297,7 @@ function _shift_notes!(ws::Worksheet, axis::Int, at::Int, n::Int)
         new[axis == 1 ? (x, c) : (r, x)] = nd
     end
     ws.notes = new
-    return
+    return nothing
 end
 
 #
@@ -222,10 +314,13 @@ function _file_persons(xf::ODSFile)
     if !isnewfile(xf)
         i = findfirst("<loext:persons", xf.content)
         if i !== nothing
-            j = something(findnext("</loext:persons>", xf.content, last(i)), last(i):last(i))
+            j = something(
+                findnext("</loext:persons>", xf.content, last(i)), last(i):last(i)
+            )
             for m in eachmatch(_PERSON_RX, SubString(xf.content, first(i), last(j)))
                 id = _tag_attr(m.match, "loext:person-id")
-                id === nothing || (d[id] = something(_tag_attr(m.match, "loext:display-name"), ""))
+                id === nothing ||
+                    (d[id] = something(_tag_attr(m.match, "loext:display-name"), ""))
             end
         end
     end
@@ -255,9 +350,12 @@ function _person_id!(xf::ODSFile, name::AbstractString)
     return id
 end
 
-_persons_xml(added::Vector{Pair{String,String}}) =
-    join("<loext:person loext:person-id=\"$id\" loext:display-name=\"$(sprint(_escape_attr, n))\" loext:user-id=\"$(sprint(_escape_attr, n))\" loext:provider-id=\"None\"/>"
-         for (id, n) in added)
+function _persons_xml(added::Vector{Pair{String,String}})
+    return join(
+        "<loext:person loext:person-id=\"$id\" loext:display-name=\"$(sprint(_escape_attr, n))\" loext:user-id=\"$(sprint(_escape_attr, n))\" loext:provider-id=\"None\"/>"
+        for (id, n) in added
+    )
+end
 
 #
 # The notes the file holds (read on first use)
@@ -266,15 +364,19 @@ _persons_xml(added::Vector{Pair{String,String}}) =
 function _text_of!(buf::IOBuffer, c)
     XML.for_each_child!(c) do ch
         nt = XML.nodetype(ch)
-        (nt === XML.Text || nt === XML.CData) && (v = XML.value(ch); v === nothing || write(buf, v))
-        nt === XML.Element && _text_of!(buf, ch)
+        (nt === XML.Text || nt === XML.CData) &&
+            (v=XML.value(ch); v === nothing || write(buf, v))
+        return nt === XML.Element && _text_of!(buf, ch)
     end
-    return
+    return nothing
 end
-_text_of(c) = (b = IOBuffer(); _text_of!(b, c); String(take!(b)))
+_text_of(c) = (b=IOBuffer(); _text_of!(b, c); String(take!(b)))
 
 function _thread_entry(ch, xf::ODSFile)
-    id = ""; person = ""; date = nothing; resolved = false
+    id = ""
+    person = ""
+    date = nothing
+    resolved = false
     for (k, v) in XML.eachattribute!(ch)
         k == "loext:id" && (id = String(v))
         k == "loext:person-id" && (person = String(v))
@@ -284,7 +386,7 @@ function _thread_entry(ch, xf::ODSFile)
     text = ""
     replies = ThreadEntry[]
     XML.for_each_child!(ch) do g
-        XML.nodetype(g) === XML.Element || return
+        XML.nodetype(g) === XML.Element || return nothing
         t = XML.tag(g)
         if t == "loext:text"
             text = _text_of(g)
@@ -300,16 +402,22 @@ end
 
 # The note of an original cell's annotation (`c` at the element).
 function _parse_note(c, xf::ODSFile)
-    visible = false; width = nothing; height = nothing
+    visible = false
+    width = nothing
+    height = nothing
     for (k, v) in XML.eachattribute!(c)
         k == "office:display" && (visible = v == "true")
         k == "svg:width" && (width = String(v))
         k == "svg:height" && (height = String(v))
     end
-    author = ""; date = nothing; thread = nothing; resolved = false
-    buf = IOBuffer(); n = 0
+    author = ""
+    date = nothing
+    thread = nothing
+    resolved = false
+    buf = IOBuffer()
+    n = 0
     XML.for_each_child!(c) do ch
-        XML.nodetype(ch) === XML.Element || return
+        XML.nodetype(ch) === XML.Element || return nothing
         t = XML.tag(ch)
         if t == "dc:creator"
             author = _text_of(ch)
@@ -319,7 +427,8 @@ function _parse_note(c, xf::ODSFile)
             e1, replies, resolved = _thread_entry(ch, xf)
             thread = [e1; replies]
         elseif t == "text:p" || t == "text:h"
-            n > 0 && write(buf, '\n'); n += 1
+            n > 0 && write(buf, '\n')
+            n += 1
             _para_text!(buf, ch)
         else
             XML.skip_element!(ch)
@@ -338,7 +447,7 @@ function _file_notes(ws::Worksheet)
             c = XML.Cursor(cell)
             XML.next!(c)
             XML.for_each_child!(c) do g
-                XML.nodetype(g) === XML.Element || return
+                XML.nodetype(g) === XML.Element || return nothing
                 if XML.tag(g) == "office:annotation"
                     note = _parse_note(g, xf)
                     for row in rows, col in cols                   # (LibreOffice never repeats one)
@@ -359,7 +468,8 @@ function _note_at(ws::Worksheet, r::Int, c::Int)
     notes = ws.notes
     notes !== nothing && haskey(notes, (r, c)) && return notes[(r, c)]
     ws.entry === nothing && return nothing
-    o = _original_line(ws.rowmap, r); p = _original_line(ws.colmap, c)
+    o = _original_line(ws.rowmap, r)
+    p = _original_line(ws.colmap, c)
     (o == 0 || p == 0) && return nothing
     for fn in _file_notes(ws)
         fn.row == o && fn.col == p && return fn.note
@@ -371,7 +481,8 @@ end
 function _all_notes(ws::Worksheet)
     cells = Dict{Tuple{Int,Int},NoteData}()
     for fn in _file_notes(ws)
-        r = _current_line(ws.rowmap, fn.row); c = _current_line(ws.colmap, fn.col)
+        r = _current_line(ws.rowmap, fn.row)
+        c = _current_line(ws.colmap, fn.col)
         (r == 0 || c == 0) || (cells[(r, c)] = fn.note)
     end
     if ws.notes !== nothing
@@ -379,17 +490,32 @@ function _all_notes(ws::Worksheet)
             nd === nothing ? delete!(cells, k) : (cells[k] = nd)
         end
     end
-    return sort!(collect(cells); by = first)
+    return sort!(collect(cells); by=first)
 end
 
 _cellname(r::Int, c::Int) = string(SheetCore.encode_column_number(c), r)
-_comment_info(ws::Worksheet, r::Int, c::Int, nd::NoteData) = _info_row(CommentInfo, (ws.name, _cellname(r, c), nd.author, nd.text,
-                                                                              nd.date === nothing ? nothing : _parse_thread_date(nd.date)))
+function _comment_info(ws::Worksheet, r::Int, c::Int, nd::NoteData)
+    return _info_row(
+        CommentInfo,
+        (
+            ws.name,
+            _cellname(r, c),
+            nd.author,
+            nd.text,
+            nd.date === nothing ? nothing : _parse_thread_date(nd.date),
+        ),
+    )
+end
 function _thread_info(ws::Worksheet, r::Int, c::Int, nd::NoteData)
     t = nd.thread
     e1 = t[1]
-    replies = NamedTuple[_info_row(ThreadedReply, (e.author, e.text, e.date)) for e in t[2:end]]
-    return _info_row(ThreadedCommentInfo, (ws.name, _cellname(r, c), e1.author, e1.text, e1.date, nd.resolved, replies))
+    replies = NamedTuple[
+        _info_row(ThreadedReply, (e.author, e.text, e.date)) for e in t[2:end]
+    ]
+    return _info_row(
+        ThreadedCommentInfo,
+        (ws.name, _cellname(r, c), e1.author, e1.text, e1.date, nd.resolved, replies),
+    )
 end
 
 #
@@ -407,17 +533,35 @@ end
 # Sets cell (r, c)'s note (or removes it: nothing). The cell is made to exist in the model (a
 # formatted empty cell) so that every writer writes it, and marked edited.
 function _set_note!(ws::Worksheet, r::Int, c::Int, nd::Union{Nothing,NoteData})
-    notes = ws.notes === nothing ? (ws.notes = Dict{Tuple{Int,Int},Union{Nothing,NoteData}}()) : ws.notes
+    notes = if ws.notes === nothing
+        (ws.notes = Dict{Tuple{Int,Int},Union{Nothing,NoteData}}())
+    else
+        ws.notes
+    end
     notes[(r, c)] = nd
     f = sheet_formats(ws)        # a sheet with notes is written with its formats (`write_model_rows` places them)
     if nd !== nothing && cell_data(_cached_store(ws), r, c) === nothing
         if _fmt_cell(f, r, c) === nothing
-            _rows_set!(f.cells, r, c, CellData(CK_EMPTY, 0x00, Int32(effective_style(ws, r, c)), UInt64(0), NO_TEXT, NO_TEXT, Int32(1), Int32(1)))
+            _rows_set!(
+                f.cells,
+                r,
+                c,
+                CellData(
+                    CK_EMPTY,
+                    0x00,
+                    Int32(effective_style(ws, r, c)),
+                    UInt64(0),
+                    NO_TEXT,
+                    NO_TEXT,
+                    Int32(1),
+                    Int32(1),
+                ),
+            )
         end
     end
     ws.entry === nothing && nd === nothing && delete!(notes, (r, c))    # a new sheet has no original to remove
     _mark_dirty!(ws, r, c)
-    return
+    return nothing
 end
 
 """
@@ -440,21 +584,46 @@ addComment(sh, "B2", "Checked against the bank statement"; author = "Sam")
 addComment(sh, "A1", "Always shown\\non two lines"; visible = true)
 ```
 """
-function addComment(ws::Worksheet, ref::Union{AbstractString,CellRef}, text::AbstractString;
-                    author::AbstractString = "", width::Integer = 144, height::Integer = 79, visible::Bool = false,
-                    date::Union{Nothing,Dates.Date,Dates.DateTime} = nothing)
+function addComment(
+    ws::Worksheet,
+    ref::Union{AbstractString,CellRef},
+    text::AbstractString;
+    author::AbstractString="",
+    width::Integer=144,
+    height::Integer=79,
+    visible::Bool=false,
+    date::Union{Nothing,Dates.Date,Dates.DateTime}=nothing,
+)
     _require_writable(ws, "add a comment")
-    _check_xml_text(text); _check_xml_text(author)
+    _check_xml_text(text)
+    _check_xml_text(author)
     r, c = _note_cell(ref, "A comment")
-    (width > 0 && height > 0) || throw(ODSError("A comment's `width` and `height` must be positive."))
+    (width > 0 && height > 0) ||
+        throw(ODSError("A comment's `width` and `height` must be positive."))
     old = _note_at(ws, r, c)
-    old !== nothing && old.thread !== nothing &&
-        throw(ODSError("Cell $(_cellname(r, c)) has a threaded comment. A cell can't have both: delete it first with `deleteThreadedComment`."))
-    nd = NoteData(String(author), String(text), date === nothing ? _note_date_now() : _note_date(date), visible, _px_cm(width), _px_cm(height), nothing, false)
+    old !== nothing &&
+        old.thread !== nothing &&
+        throw(
+            ODSError(
+                "Cell $(_cellname(r, c)) has a threaded comment. A cell can't have both: delete it first with `deleteThreadedComment`.",
+            ),
+        )
+    nd = NoteData(
+        String(author),
+        String(text),
+        date === nothing ? _note_date_now() : _note_date(date),
+        visible,
+        _px_cm(width),
+        _px_cm(height),
+        nothing,
+        false,
+    )
     _set_note!(ws, r, c, nd)
     return _comment_info(ws, r, c, nd)
 end
-addComment(ws::Worksheet, row::Integer, col::Integer, text::AbstractString; kw...) = addComment(ws, CellRef(row, col), text; kw...)
+function addComment(ws::Worksheet, row::Integer, col::Integer, text::AbstractString; kw...)
+    return addComment(ws, CellRef(row, col), text; kw...)
+end
 
 """
     getComment(sheet, ref) -> Union{Nothing, NamedTuple}
@@ -479,8 +648,12 @@ getComment(ws::Worksheet, row::Integer, col::Integer) = getComment(ws, CellRef(r
 Every note of a sheet, or of every sheet, as [`getComment`](@ref) gives them, by row and then
 column.
 """
-getComments(ws::Worksheet) = NamedTuple[_comment_info(ws, r, c, nd) for ((r, c), nd) in _all_notes(ws)]
-getComments(xf::ODSFile) = reduce(vcat, (getComments(ws) for ws in _sheets(xf)); init = NamedTuple[])
+function getComments(ws::Worksheet)
+    return NamedTuple[_comment_info(ws, r, c, nd) for ((r, c), nd) in _all_notes(ws)]
+end
+function getComments(xf::ODSFile)
+    return reduce(vcat, (getComments(ws) for ws in _sheets(xf)); init=NamedTuple[])
+end
 
 """
     deleteComment(sheet, ref) -> Bool
@@ -496,7 +669,9 @@ function deleteComment(ws::Worksheet, ref::Union{AbstractString,CellRef})
     _set_note!(ws, r, c, nothing)
     return true
 end
-deleteComment(ws::Worksheet, row::Integer, col::Integer) = deleteComment(ws, CellRef(row, col))
+function deleteComment(ws::Worksheet, row::Integer, col::Integer)
+    return deleteComment(ws, CellRef(row, col))
+end
 
 #
 # Threaded comments
@@ -509,8 +684,18 @@ function _thread_note!(ws::Worksheet, r::Int, c::Int, nd::NoteData)
 end
 
 # A copy of a note, to change (a note read from the file is never changed in place).
-_copy_note(n::NoteData) = NoteData(n.author, n.text, n.date, n.visible, n.width, n.height,
-                                   n.thread === nothing ? nothing : copy(n.thread), n.resolved)
+function _copy_note(n::NoteData)
+    return NoteData(
+        n.author,
+        n.text,
+        n.date,
+        n.visible,
+        n.width,
+        n.height,
+        n.thread === nothing ? nothing : copy(n.thread),
+        n.resolved,
+    )
+end
 
 """
     addThreadedComment(sheet, ref, text; author, date=now(UTC)) -> NamedTuple
@@ -523,28 +708,54 @@ is refused: add to a thread with [`addThreadedReply`](@ref).
 
 Returns the thread, as [`getThreadedComment`](@ref) reads it. The file must be writable.
 """
-function addThreadedComment(ws::Worksheet, ref::Union{AbstractString,CellRef}, text::AbstractString;
-                            author::AbstractString, date::Dates.DateTime = Dates.now(Dates.UTC))
+function addThreadedComment(
+    ws::Worksheet,
+    ref::Union{AbstractString,CellRef},
+    text::AbstractString;
+    author::AbstractString,
+    date::Dates.DateTime=Dates.now(Dates.UTC),
+)
     _require_writable(ws, "add a threaded comment")
-    _check_xml_text(text); _check_xml_text(author)
+    _check_xml_text(text)
+    _check_xml_text(author)
     r, c = _note_cell(ref, "A threaded comment")
     old = _note_at(ws, r, c)
-    old === nothing || throw(ODSError(old.thread !== nothing ?
-        "Cell $(_cellname(r, c)) already has a threaded comment. Add to it with `addThreadedReply`." :
-        "Cell $(_cellname(r, c)) has a note. A cell can't have both: delete it first with `deleteComment`."))
+    old === nothing || throw(
+        ODSError(
+            if old.thread !== nothing
+                "Cell $(_cellname(r, c)) already has a threaded comment. Add to it with `addThreadedReply`."
+            else
+                "Cell $(_cellname(r, c)) has a note. A cell can't have both: delete it first with `deleteComment`."
+            end,
+        ),
+    )
     xf = get_odsfile(ws)
-    e = ThreadEntry(_guid("thread:$(ws.name)!$(_cellname(r, c)):1:$(text):$(date)"), _person_id!(xf, author), String(author), date, String(text))
-    nd = NoteData(String(author), "", _thread_date(date)[1:19], false, nothing, nothing, [e], false)
+    e = ThreadEntry(
+        _guid("thread:$(ws.name)!$(_cellname(r, c)):1:$(text):$(date)"),
+        _person_id!(xf, author),
+        String(author),
+        date,
+        String(text),
+    )
+    nd = NoteData(
+        String(author), "", _thread_date(date)[1:19], false, nothing, nothing, [e], false
+    )
     return _thread_note!(ws, r, c, nd)
 end
-addThreadedComment(ws::Worksheet, row::Integer, col::Integer, text::AbstractString; kw...) =
-    addThreadedComment(ws, CellRef(row, col), text; kw...)
+function addThreadedComment(
+    ws::Worksheet, row::Integer, col::Integer, text::AbstractString; kw...
+)
+    return addThreadedComment(ws, CellRef(row, col), text; kw...)
+end
 
 function _thread_at(ws::Worksheet, ref, what::AbstractString)
     r, c = _note_cell(ref, what)
     nd = _note_at(ws, r, c)
-    (nd === nothing || nd.thread === nothing) &&
-        throw(ODSError("Cell $(_cellname(r, c)) has no threaded comment. Start one with `addThreadedComment`."))
+    (nd === nothing || nd.thread === nothing) && throw(
+        ODSError(
+            "Cell $(_cellname(r, c)) has no threaded comment. Start one with `addThreadedComment`.",
+        ),
+    )
     return r, c, _copy_note(nd)
 end
 
@@ -555,18 +766,35 @@ end
 Add a reply to the end of a cell's threaded comment. Returns the thread. The file must be
 writable.
 """
-function addThreadedReply(ws::Worksheet, ref::Union{AbstractString,CellRef}, text::AbstractString;
-                          author::AbstractString, date::Dates.DateTime = Dates.now(Dates.UTC))
+function addThreadedReply(
+    ws::Worksheet,
+    ref::Union{AbstractString,CellRef},
+    text::AbstractString;
+    author::AbstractString,
+    date::Dates.DateTime=Dates.now(Dates.UTC),
+)
     _require_writable(ws, "add a reply")
-    _check_xml_text(text); _check_xml_text(author)
+    _check_xml_text(text)
+    _check_xml_text(author)
     r, c, nd = _thread_at(ws, ref, "A reply")
     k = length(nd.thread) + 1
-    push!(nd.thread, ThreadEntry(_guid("thread:$(ws.name)!$(_cellname(r, c)):$k:$(text):$(date)"),
-                                 _person_id!(get_odsfile(ws), author), String(author), date, String(text)))
+    push!(
+        nd.thread,
+        ThreadEntry(
+            _guid("thread:$(ws.name)!$(_cellname(r, c)):$k:$(text):$(date)"),
+            _person_id!(get_odsfile(ws), author),
+            String(author),
+            date,
+            String(text),
+        ),
+    )
     return _thread_note!(ws, r, c, nd)
 end
-addThreadedReply(ws::Worksheet, row::Integer, col::Integer, text::AbstractString; kw...) =
-    addThreadedReply(ws, CellRef(row, col), text; kw...)
+function addThreadedReply(
+    ws::Worksheet, row::Integer, col::Integer, text::AbstractString; kw...
+)
+    return addThreadedReply(ws, CellRef(row, col), text; kw...)
+end
 
 """
     setThreadedCommentResolved(sheet, ref, resolved=true)
@@ -574,15 +802,20 @@ addThreadedReply(ws::Worksheet, row::Integer, col::Integer, text::AbstractString
 
 Mark a cell's threaded comment resolved, or (`false`) open again. The file must be writable.
 """
-function setThreadedCommentResolved(ws::Worksheet, ref::Union{AbstractString,CellRef}, resolved::Bool = true)
+function setThreadedCommentResolved(
+    ws::Worksheet, ref::Union{AbstractString,CellRef}, resolved::Bool=true
+)
     _require_writable(ws, "resolve a threaded comment")
     r, c, nd = _thread_at(ws, ref, "A threaded comment")
     nd.resolved = resolved
     _set_note!(ws, r, c, nd)
     return nothing
 end
-setThreadedCommentResolved(ws::Worksheet, row::Integer, col::Integer, resolved::Bool = true) =
-    setThreadedCommentResolved(ws, CellRef(row, col), resolved)
+function setThreadedCommentResolved(
+    ws::Worksheet, row::Integer, col::Integer, resolved::Bool=true
+)
+    return setThreadedCommentResolved(ws, CellRef(row, col), resolved)
+end
 
 """
     deleteThreadedComment(sheet, ref) -> Bool
@@ -599,7 +832,9 @@ function deleteThreadedComment(ws::Worksheet, ref::Union{AbstractString,CellRef}
     _set_note!(ws, r, c, nothing)
     return true
 end
-deleteThreadedComment(ws::Worksheet, row::Integer, col::Integer) = deleteThreadedComment(ws, CellRef(row, col))
+function deleteThreadedComment(ws::Worksheet, row::Integer, col::Integer)
+    return deleteThreadedComment(ws, CellRef(row, col))
+end
 
 """
     getThreadedComment(sheet, ref) -> Union{Nothing, NamedTuple}
@@ -613,7 +848,9 @@ function getThreadedComment(ws::Worksheet, ref::Union{AbstractString,CellRef})
     nd = _note_at(ws, r, c)
     return nd === nothing || nd.thread === nothing ? nothing : _thread_info(ws, r, c, nd)
 end
-getThreadedComment(ws::Worksheet, row::Integer, col::Integer) = getThreadedComment(ws, CellRef(row, col))
+function getThreadedComment(ws::Worksheet, row::Integer, col::Integer)
+    return getThreadedComment(ws, CellRef(row, col))
+end
 
 """
     getThreadedComments(sheet) -> Vector{NamedTuple}
@@ -622,6 +859,12 @@ getThreadedComment(ws::Worksheet, row::Integer, col::Integer) = getThreadedComme
 Every threaded comment of a sheet, or of every sheet, as [`getThreadedComment`](@ref) gives
 them, by row and then column.
 """
-getThreadedComments(ws::Worksheet) =
-    NamedTuple[_thread_info(ws, r, c, nd) for ((r, c), nd) in _all_notes(ws) if nd.thread !== nothing]
-getThreadedComments(xf::ODSFile) = reduce(vcat, (getThreadedComments(ws) for ws in _sheets(xf)); init = NamedTuple[])
+function getThreadedComments(ws::Worksheet)
+    return NamedTuple[
+        _thread_info(ws, r, c, nd) for
+        ((r, c), nd) in _all_notes(ws) if nd.thread !== nothing
+    ]
+end
+function getThreadedComments(xf::ODSFile)
+    return reduce(vcat, (getThreadedComments(ws) for ws in _sheets(xf)); init=NamedTuple[])
+end

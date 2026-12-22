@@ -79,56 +79,73 @@ function _next_xmlns(s::AbstractVector{UInt8}, i::Int)
         p = 0
         @inbounds while i + 64 <= n
             hit = false
-            @simd for k in i:i+63
-                hit |= (s[k] == 0x78) & (s[k+1] == 0x6d)
+            @simd for k in i:(i + 63)
+                hit |= (s[k] == 0x78) & (s[k + 1] == 0x6d)
             end
             if hit
-                for k in i:i+63
-                    (s[k] == 0x78 && s[k+1] == 0x6d) && (p = k; break)
+                for k in i:(i + 63)
+                    (s[k] == 0x78 && s[k + 1] == 0x6d) && (p=k; break)
                 end
                 break
             end
             i += 64
         end
         if p == 0
-            @inbounds for k in i:n-1
-                (s[k] == 0x78 && s[k+1] == 0x6d) && (p = k; break)
+            @inbounds for k in i:(n - 1)
+                (s[k] == 0x78 && s[k + 1] == 0x6d) && (p=k; break)
             end
             p == 0 && return nothing
         end
-        @inbounds p + 4 <= n && s[p+2] == 0x6c && s[p+3] == 0x6e && s[p+4] == 0x73 && return p
+        @inbounds p + 4 <= n &&
+            s[p + 2] == 0x6c &&
+            s[p + 3] == 0x6e &&
+            s[p + 4] == 0x73 &&
+            return p
         i = p + 1
     end
 end
 
 @inline _ns_space(b::UInt8) = b == 0x20 || b == 0x09 || b == 0x0a || b == 0x0d
-@inline _ns_namebyte(b::UInt8) = !(_ns_space(b) || b == UInt8('=') || b == UInt8('>') || b == UInt8('/') ||
-                                   b == UInt8('"') || b == UInt8('\'') || b == UInt8('<'))
+@inline _ns_namebyte(b::UInt8) = !(
+    _ns_space(b) ||
+    b == UInt8('=') ||
+    b == UInt8('>') ||
+    b == UInt8('/') ||
+    b == UInt8('"') ||
+    b == UInt8('\'') ||
+    b == UInt8('<')
+)
 
 # The declaration whose `xmlns` starts at `p`: (prefix, uri) ("" for a default namespace),
 # or `nothing` if `p` doesn't start one (`xmlns` inside a URI or text). Raw values: none of
 # the usual URIs holds a character that needs escaping.
 function _ns_decl_at(s::AbstractVector{UInt8}, p::Int)
     n = length(s)
-    (p > 1 && _ns_space(s[p-1])) || return nothing
+    (p > 1 && _ns_space(s[p - 1])) || return nothing
     j = p + 5
     j <= n || return nothing
     prefix = ""
     if s[j] == UInt8(':')
         k = j + 1
-        while k <= n && _ns_namebyte(s[k]); k += 1; end
+        while k <= n && _ns_namebyte(s[k])
+            k += 1
+        end
         k == j + 1 && return nothing
-        prefix = String(s[j+1:k-1])
+        prefix = String(s[(j + 1):(k - 1)])
         j = k
     end
-    while j <= n && _ns_space(s[j]); j += 1; end
+    while j <= n && _ns_space(s[j])
+        j += 1
+    end
     (j <= n && s[j] == UInt8('=')) || return nothing
     j += 1
-    while j <= n && _ns_space(s[j]); j += 1; end
+    while j <= n && _ns_space(s[j])
+        j += 1
+    end
     (j <= n && (s[j] == UInt8('"') || s[j] == UInt8('\''))) || return nothing
     e = findnext(==(s[j]), s, j + 1)
     e === nothing && return nothing
-    return prefix, String(s[j+1:e-1])
+    return prefix, String(s[(j + 1):(e - 1)])
 end
 
 """
@@ -172,30 +189,44 @@ function _ns_start_tag(s::AbstractVector{UInt8}, p::Int, attrs::Vector{_NsAttr})
     n = length(s)
     empty!(attrs)
     j = p + 1
-    while j <= n && _ns_namebyte(s[j]); j += 1; end
-    name = String(s[p+1:j-1])
+    while j <= n && _ns_namebyte(s[j])
+        j += 1
+    end
+    name = String(s[(p + 1):(j - 1)])
     while true
-        while j <= n && _ns_space(s[j]); j += 1; end
+        while j <= n && _ns_space(s[j])
+            j += 1
+        end
         j > n && throw(ArgumentError("malformed XML: a start tag <$name never ends"))
         b = s[j]
         b == UInt8('>') && return name, attrs, false, j
         if b == UInt8('/')
-            (j < n && s[j+1] == UInt8('>')) || throw(ArgumentError("malformed XML in the start tag <$name"))
+            (j < n && s[j + 1] == UInt8('>')) ||
+                throw(ArgumentError("malformed XML in the start tag <$name"))
             return name, attrs, true, j + 1
         end
         k = j
-        while k <= n && _ns_namebyte(s[k]); k += 1; end
+        while k <= n && _ns_namebyte(s[k])
+            k += 1
+        end
         k == j && throw(ArgumentError("malformed XML in the start tag <$name"))
-        aname = String(s[j:k-1])
-        while k <= n && _ns_space(s[k]); k += 1; end
-        (k <= n && s[k] == UInt8('=')) || throw(ArgumentError("malformed XML: attribute $aname of <$name has no value"))
+        aname = String(s[j:(k - 1)])
+        while k <= n && _ns_space(s[k])
+            k += 1
+        end
+        (k <= n && s[k] == UInt8('=')) ||
+            throw(ArgumentError("malformed XML: attribute $aname of <$name has no value"))
         k += 1
-        while k <= n && _ns_space(s[k]); k += 1; end
-        (k <= n && (s[k] == UInt8('"') || s[k] == UInt8('\''))) ||
-            throw(ArgumentError("malformed XML: attribute $aname of <$name has no quoted value"))
+        while k <= n && _ns_space(s[k])
+            k += 1
+        end
+        (k <= n && (s[k] == UInt8('"') || s[k] == UInt8('\''))) || throw(
+            ArgumentError("malformed XML: attribute $aname of <$name has no quoted value"),
+        )
         q = s[k]
         e = findnext(==(q), s, k + 1)
-        e === nothing && throw(ArgumentError("malformed XML: attribute $aname of <$name never ends"))
+        e === nothing &&
+            throw(ArgumentError("malformed XML: attribute $aname of <$name never ends"))
         push!(attrs, (aname, k + 1, e - 1, q))
         j = e + 1
     end
@@ -207,7 +238,8 @@ _ns_declprefix(a::String) = a == "xmlns" ? "" : a[7:end]
 # Every declaration in the text: the known URIs declared (in the usual order, for the root),
 # and every prefix declared, so that a new one doesn't clash.
 function _ns_survey(s::AbstractVector{UInt8})
-    known = Set{String}(); prefixes = Set{String}()
+    known = Set{String}()
+    prefixes = Set{String}()
     i = 1
     while (p = _next_xmlns(s, i)) !== nothing
         i = p + 5
@@ -232,9 +264,11 @@ end
 function _ns_alias!(w::_NsRewriter, uri::String)
     get!(w.aliases, uri) do
         k = 1
-        while "ns$k" in w.taken || haskey(_URI_OF_PREFIX, "ns$k"); k += 1; end
+        while "ns$k" in w.taken || haskey(_URI_OF_PREFIX, "ns$k")
+            k += 1
+        end
         push!(w.taken, "ns$k")
-        "ns$k"
+        return "ns$k"
     end
 end
 
@@ -272,7 +306,7 @@ function _ns_rewrite(xml::String)
     s = Vector{UInt8}(codeunits(xml))
     known, taken = _ns_survey(s)
     w = _NsRewriter(s, [Dict("xml" => _XML_NS)], String[], Dict{String,String}(), taken)
-    out = IOBuffer(sizehint = length(s) + 4096)
+    out = IOBuffer(; sizehint=length(s) + 4096)
     attrs = _NsAttr[]
     n = length(s)
     i = 1
@@ -280,17 +314,20 @@ function _ns_rewrite(xml::String)
     while i <= n
         p = findnext(==(UInt8('<')), s, i)
         if p === nothing
-            write(out, view(s, i:n)); break
+            write(out, view(s, i:n))
+            break
         end
-        write(out, view(s, i:p-1))
-        b = p < n ? s[p+1] : 0x00
+        write(out, view(s, i:(p - 1)))
+        b = p < n ? s[p + 1] : 0x00
         if b == UInt8('!') || b == UInt8('?')
             e = _ns_markup_end(s, p)
-            write(out, view(s, p:e)); i = e + 1
+            write(out, view(s, p:e))
+            i = e + 1
         elseif b == UInt8('/')
             e = findnext(==(UInt8('>')), s, p)
             e === nothing && throw(ArgumentError("malformed XML: an end tag never ends"))
-            isempty(w.names) && throw(ArgumentError("malformed XML: an end tag with no start tag"))
+            isempty(w.names) &&
+                throw(ArgumentError("malformed XML: an end tag with no start tag"))
             print(out, "</", pop!(w.names), ">")
             pop!(w.scopes)
             i = e + 1
@@ -300,7 +337,7 @@ function _ns_rewrite(xml::String)
             decls = false
             for (a, v1, v2, _) in attrs
                 _ns_isdecl(a) || continue
-                decls || (scope = copy(scope); decls = true)
+                decls || (scope=copy(scope); decls=true)
                 scope[_ns_declprefix(a)] = String(s[v1:v2])
             end
             ename = _ns_name(w, scope, name, false)
@@ -317,14 +354,19 @@ function _ns_rewrite(xml::String)
                     haskey(_PREFIX_OF_URI, u) && continue          # declared on the root
                     dp = _ns_declprefix(a)
                     a = isempty(dp) ? a : "xmlns:" * _ns_prefix_for(w, dp, u)
-                    print(out, ' ', a, '=', Char(q)); write(out, view(s, v1:v2)); print(out, Char(q))
+                    print(out, ' ', a, '=', Char(q))
+                    write(out, view(s, v1:v2))
+                    print(out, Char(q))
                     continue
                 end
                 aname = _ns_name(w, scope, a, true)
                 print(out, ' ', aname, '=', Char(q))
-                if aname in _QNAME_VALUED && (c = findnext(==(UInt8(':')), s, v1)) !== nothing && c <= v2 &&
-                        all(_ns_namebyte, view(s, v1:c-1)) && c > v1
-                    vp = String(s[v1:c-1])
+                if aname in _QNAME_VALUED &&
+                    (c = findnext(==(UInt8(':')), s, v1)) !== nothing &&
+                    c <= v2 &&
+                    all(_ns_namebyte, view(s, v1:(c - 1))) &&
+                    c > v1
+                    vp = String(s[v1:(c - 1)])
                     print(out, _ns_prefix_for(w, vp, get(scope, vp, nothing)))
                     write(out, view(s, c:v2))
                 else
@@ -336,7 +378,8 @@ function _ns_rewrite(xml::String)
                 print(out, "/>")
             else
                 print(out, '>')
-                push!(w.names, ename); push!(w.scopes, scope)
+                push!(w.names, ename)
+                push!(w.scopes, scope)
             end
             i = e + 1
         end
@@ -347,15 +390,25 @@ end
 # The last index of a comment, CDATA section, processing instruction or DOCTYPE at `p`.
 function _ns_markup_end(s::AbstractVector{UInt8}, p::Int)
     n = length(s)
-    lit(t) = p + ncodeunits(t) - 1 <= n && view(s, p:p+ncodeunits(t)-1) == codeunits(t)
-    term = lit("<!--") ? "-->" : lit("<![CDATA[") ? "]]>" : s[p+1] == UInt8('?') ? "?>" : ""
+    lit(t) =
+        p + ncodeunits(t) - 1 <= n && view(s, p:(p + ncodeunits(t) - 1)) == codeunits(t)
+    term = if lit("<!--")
+        "-->"
+    elseif lit("<![CDATA[")
+        "]]>"
+    elseif s[p + 1] == UInt8('?')
+        "?>"
+    else
+        ""
+    end
     if !isempty(term)
         r = findnext(codeunits(term), s, p + 2)
         r === nothing && throw(ArgumentError("malformed XML: markup never ends"))
         return last(r)
     end
-    depth = 0; q = 0x00                                   # <!DOCTYPE …[ … ]>
-    for j in p+2:n
+    depth = 0
+    q = 0x00                                   # <!DOCTYPE …[ … ]>
+    for j in (p + 2):n
         b = s[j]
         if q != 0x00
             b == q && (q = 0x00)
@@ -369,5 +422,5 @@ function _ns_markup_end(s::AbstractVector{UInt8}, p::Int)
             return j
         end
     end
-    throw(ArgumentError("malformed XML: a declaration never ends"))
+    return throw(ArgumentError("malformed XML: a declaration never ends"))
 end

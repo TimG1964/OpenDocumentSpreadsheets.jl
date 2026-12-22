@@ -20,13 +20,18 @@ end
 const _TABLE_TAG = Vector{UInt8}("table:table")
 const _NAME_RX = r"table:name\s*=\s*(?:\"([^\"]*)\"|'([^']*)')"
 
-@inline _is_space_or_gt(b::UInt8) = b == UInt8(' ') || b == UInt8('\t') || b == UInt8('\n') || b == UInt8('\r') || b == UInt8('>')
+@inline _is_space_or_gt(b::UInt8) =
+    b == UInt8(' ') ||
+    b == UInt8('\t') ||
+    b == UInt8('\n') ||
+    b == UInt8('\r') ||
+    b == UInt8('>')
 
 # Whether `v` has `lit` at `i` (false when it runs past `n`).
 @inline function _bytes_at(v, i::Int, n::Int, lit::Vector{UInt8})
     i + length(lit) - 1 <= n || return false
     @inbounds for k in eachindex(lit)
-        v[i+k-1] == lit[k] || return false
+        v[i + k - 1] == lit[k] || return false
     end
     return true
 end
@@ -50,41 +55,49 @@ function _find_sheet_end!(f::_SheetFinder, data::Vector{UInt8}, n::Int)
     i = f.scan
     while true
         p = findnext(==(UInt8('<')), v, i)
-        p === nothing && (f.scan = n + 1; return nothing)
-        p + 14 > n && (f.scan = p; return nothing)          # the tag may be cut: wait
-        @inbounds b = data[p+1]
-        if b == UInt8('t') && _bytes_at(data, p + 1, n, _TABLE_TAG) && _is_space_or_gt(@inbounds data[p+12])
+        p === nothing && (f.scan=n + 1; return nothing)
+        p + 14 > n && (f.scan=p; return nothing)          # the tag may be cut: wait
+        @inbounds b = data[p + 1]
+        if b == UInt8('t') &&
+            _bytes_at(data, p + 1, n, _TABLE_TAG) &&
+            _is_space_or_gt(@inbounds data[p + 12])
             gt = findnext(==(UInt8('>')), v, p)
-            gt === nothing && (f.scan = p; return nothing)
-            empty = @inbounds data[gt-1] == UInt8('/')
+            gt === nothing && (f.scan=p; return nothing)
+            empty = @inbounds data[gt - 1] == UInt8('/')
             if f.depth == 0
                 f.count += 1
                 if f.want_name === nothing
                     f.found = f.count == f.want_index
                 else
                     m = match(_NAME_RX, String(data[p:gt]))
-                    name = m === nothing ? "" : XML.unescape(something(m.captures[1], m.captures[2]))
+                    name = if m === nothing
+                        ""
+                    else
+                        XML.unescape(something(m.captures[1], m.captures[2]))
+                    end
                     f.found = name == f.want_name
                 end
                 f.found && empty && return gt                # the wanted sheet is `<table:table …/>`
             end
             empty || (f.depth += 1)
             i = gt + 1
-        elseif b == UInt8('/') && _bytes_at(data, p + 2, n, _TABLE_TAG) && @inbounds data[p+13] == UInt8('>')
+        elseif b == UInt8('/') &&
+            _bytes_at(data, p + 2, n, _TABLE_TAG) &&
+            @inbounds data[p + 13] == UInt8('>')
             f.depth = max(0, f.depth - 1)
             f.depth == 0 && f.found && return p + 13
             i = p + 14
         elseif b == UInt8('?')
             e = _after_terminator(data, p + 2, n, _PI_END)
-            e == 0 && (f.scan = p; return nothing)
+            e == 0 && (f.scan=p; return nothing)
             i = e
         elseif b == UInt8('!') && _bytes_at(data, p, n, _COMMENT_START)
             e = _after_terminator(data, p + 4, n, _COMMENT_END)
-            e == 0 && (f.scan = p; return nothing)
+            e == 0 && (f.scan=p; return nothing)
             i = e
         elseif b == UInt8('!') && _bytes_at(data, p, n, _CDATA_START)
             e = _after_terminator(data, p + 9, n, _CDATA_END)
-            e == 0 && (f.scan = p; return nothing)
+            e == 0 && (f.scan=p; return nothing)
             i = e
         else
             i = p + 1
@@ -105,8 +118,11 @@ read instead, with the usual prefixes.
 """
 function content_through_sheet(c::ODFContainer, sheet::Union{AbstractString,Integer})
     c.zip === nothing && return c.flat
-    f = sheet isa Integer ? _SheetFinder(nothing, Int(sheet), 1, 0, 0, false) :
-                            _SheetFinder(SheetCore.unquoteit(String(sheet)), 0, 1, 0, 0, false)
+    f = if sheet isa Integer
+        _SheetFinder(nothing, Int(sheet), 1, 0, 0, false)
+    else
+        _SheetFinder(SheetCore.unquoteit(String(sheet)), 0, 1, 0, 0, false)
+    end
     # (want_name, want_index, scan, count, depth, found)
     s = readentry_prefix((data, n) -> _find_sheet_end!(f, data, n), c.zip, "content.xml")
     return _ns_usual(s) ? s : read_part_text(c, "content.xml")

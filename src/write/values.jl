@@ -10,7 +10,8 @@ const _TYPED_STYLE_INFO = Dict(
     :date => DataStyleInfo(DK_DATE, -1, false),
     :datetime => DataStyleInfo(DK_DATE, -1, true),
     :time => DataStyleInfo(DK_TIME, -1, true),
-    :boolean => DataStyleInfo(DK_BOOLEAN, -1, false))
+    :boolean => DataStyleInfo(DK_BOOLEAN, -1, false),
+)
 
 # the XML of each typed style: (data style, cell style), given their names
 function _typed_style_xml(kind::Symbol, cellname::AbstractString)
@@ -19,12 +20,17 @@ function _typed_style_xml(kind::Symbol, cellname::AbstractString)
 end
 
 function _typed_data_xml(kind::Symbol, dname::AbstractString)
-    ymd ="""<number:year number:style="long"/><number:text>-</number:text><number:month number:style="long"/><number:text>-</number:text><number:day number:style="long"/>"""
+    ymd = """<number:year number:style="long"/><number:text>-</number:text><number:month number:style="long"/><number:text>-</number:text><number:day number:style="long"/>"""
     hms = """<number:hours number:style="long"/><number:text>:</number:text><number:minutes number:style="long"/><number:text>:</number:text><number:seconds number:style="long"/>"""
-    data = kind === :date ? """<number:date-style style:name="$dname">$ymd</number:date-style>""" :
-           kind === :datetime ? """<number:date-style style:name="$dname">$ymd<number:text> </number:text>$hms</number:date-style>""" :
-           kind === :time ? """<number:time-style style:name="$dname" number:truncate-on-overflow="false">$hms</number:time-style>""" :
-           """<number:boolean-style style:name="$dname"><number:boolean/></number:boolean-style>"""
+    data = if kind === :date
+        """<number:date-style style:name="$dname">$ymd</number:date-style>"""
+    elseif kind === :datetime
+        """<number:date-style style:name="$dname">$ymd<number:text> </number:text>$hms</number:date-style>"""
+    elseif kind === :time
+        """<number:time-style style:name="$dname" number:truncate-on-overflow="false">$hms</number:time-style>"""
+    else
+        """<number:boolean-style style:name="$dname"><number:boolean/></number:boolean-style>"""
+    end
     return data
 end
 
@@ -50,7 +56,9 @@ function typed_style_id(styles::StyleIndex, kind::Symbol)
         sh.datainfo["$name-N"] = _TYPED_STYLE_INFO[kind]
         sh.datastyles["$name-N"] = _typed_data_xml(kind, "$name-N")    # for getFormat and getText (not written again)
     end
-    id = _register_style!(styles, name, _TYPED_STYLE_INFO[kind], CellStyle("Default", "$name-N"))
+    id = _register_style!(
+        styles, name, _TYPED_STYLE_INFO[kind], CellStyle("Default", "$name-N")
+    )
     styles.added[kind] = id
     return id
 end
@@ -111,11 +119,15 @@ _duration_ns(p::Dates.Period) = _duration_ns(Dates.CompoundPeriod(p))
 function _duration_ns(p::Dates.CompoundPeriod)
     total = Int128(0)
     for x in p.periods
-        x isa Union{Dates.Month,Dates.Year,Dates.Quarter} &&
-            throw(ODSError("A duration of $p can't be written: months and years have no fixed length."))
+        x isa Union{Dates.Month,Dates.Year,Dates.Quarter} && throw(
+            ODSError(
+                "A duration of $p can't be written: months and years have no fixed length.",
+            ),
+        )
         total += Dates.value(convert(Dates.Nanosecond, x))
     end
-    typemin(Int64) <= total <= typemax(Int64) || throw(ODSError("The duration $p is too long."))
+    typemin(Int64) <= total <= typemax(Int64) ||
+        throw(ODSError("The duration $p is too long."))
     return Int64(total)
 end
 
@@ -130,21 +142,44 @@ and `-Inf`, which ODF can't hold as numbers: they are stored as the text `"NaN"`
 and `"-Inf"`; dates, date-times,
 times and durations, booleans and strings as their ODF types.
 """
-function encode_value(v, style::Int32, pool::TextPool; colspan::Integer = 1, rowspan::Integer = 1, covered::Bool = false)
+function encode_value(
+    v,
+    style::Int32,
+    pool::TextPool;
+    colspan::Integer=1,
+    rowspan::Integer=1,
+    covered::Bool=false,
+)
     flags = covered ? F_COVERED : 0x00
-    mk(kind, bits, text = nothing; extra = 0x00) =
-        CellData(kind, flags | extra, style, bits, intern!(pool, text), NO_TEXT, Int32(colspan), Int32(rowspan))
+    mk(kind, bits, text=nothing; extra=0x00) = CellData(
+        kind,
+        flags | extra,
+        style,
+        bits,
+        intern!(pool, text),
+        NO_TEXT,
+        Int32(colspan),
+        Int32(rowspan),
+    )
     if v === missing || v === nothing
         return nothing
     elseif v isa Bool
         return mk(CK_BOOL, UInt64(v))
     elseif v isa Integer
-        typemin(Int64) <= v <= typemax(Int64) ||
-            throw(ODSError("$v is too large to write to a cell: it doesn't fit an `Int64`. Write it as `float(x)` or `string(x)`."))
+        typemin(Int64) <= v <= typemax(Int64) || throw(
+            ODSError(
+                "$v is too large to write to a cell: it doesn't fit an `Int64`. Write it as `float(x)` or `string(x)`.",
+            ),
+        )
         x = Int64(v)
         # the digits are kept only where a Float64 can't hold them: the writer prints the others
         # from the value, with the same digits
-        return mk(CK_FLOAT, reinterpret(UInt64, Float64(x)), -_EXACT_INT <= x <= _EXACT_INT ? nothing : string(x); extra = F_INTLIKE)
+        return mk(
+            CK_FLOAT,
+            reinterpret(UInt64, Float64(x)),
+            -_EXACT_INT <= x <= _EXACT_INT ? nothing : string(x);
+            extra=F_INTLIKE,
+        )
     elseif v isa Real
         x = Float64(v)
         # ODF has no NaN or Inf: like XLSX.jl, write them as the text "NaN", "Inf", "-Inf".
@@ -161,7 +196,11 @@ function encode_value(v, style::Int32, pool::TextPool; colspan::Integer = 1, row
     elseif v isa Union{Dates.Time,Dates.Period,Dates.CompoundPeriod}
         return mk(CK_TIME, reinterpret(UInt64, _duration_ns(v)))
     end
-    throw(ODSError("$(repr(v)): values of type $(typeof(v)) can't be written to a cell. Supported are numbers, strings, Bool, Date, DateTime, Time, periods, missing and nothing."))
+    return throw(
+        ODSError(
+            "$(repr(v)): values of type $(typeof(v)) can't be written to a cell. Supported are numbers, strings, Bool, Date, DateTime, Time, periods, missing and nothing.",
+        ),
+    )
 end
 
 # XML 1.0 allows no control characters but tab, LF and CR, nor U+FFFE, U+FFFF or text that
@@ -170,9 +209,15 @@ end
 function _check_xml_text(s::AbstractString)
     for c in s
         if !isvalid(c)
-            throw(ODSError("The text $(repr(s)) is not valid UTF-8, which an XML file needs."))
+            throw(
+                ODSError("The text $(repr(s)) is not valid UTF-8, which an XML file needs.")
+            )
         elseif (c < ' ' && !(c in ('\t', '\n', '\r'))) || c == '￾' || c == '￿'
-            throw(ODSError("The text $(repr(s)) holds the control character $(repr(c)), which an XML file can't hold."))
+            throw(
+                ODSError(
+                    "The text $(repr(s)) holds the control character $(repr(c)), which an XML file can't hold.",
+                ),
+            )
         end
     end
 end
@@ -219,9 +264,16 @@ function store_set!(s::SheetStore, row::Int, col::Int, d::Union{Nothing,CellData
         s.stale = true
     elseif !s.stale
         dim = s.dimension
-        s.dimension = dim === nothing ? CellRange(CellRef(row, col), CellRef(row, col)) :
-            CellRange(CellRef(min(row, row_number(dim.start)), min(col, column_number(dim.start))),
-                      CellRef(max(row, row_number(dim.stop)), max(col, column_number(dim.stop))))
+        s.dimension = if dim === nothing
+            CellRange(CellRef(row, col), CellRef(row, col))
+        else
+            CellRange(
+                CellRef(
+                    min(row, row_number(dim.start)), min(col, column_number(dim.start))
+                ),
+                CellRef(max(row, row_number(dim.stop)), max(col, column_number(dim.stop))),
+            )
+        end
     end
     return s
 end
@@ -236,7 +288,8 @@ function _rows_set!(rows::Vector{RowData}, row::Int, col::Int, d::Union{Nothing,
             parts = RowData[]
             rd.row < row && push!(parts, RowData(rd.row, row - rd.row, copy(rd.runs)))
             push!(parts, RowData(row, 1, copy(rd.runs)))
-            _lastrow(rd) > row && push!(parts, RowData(row + 1, _lastrow(rd) - row, copy(rd.runs)))
+            _lastrow(rd) > row &&
+                push!(parts, RowData(row + 1, _lastrow(rd) - row, copy(rd.runs)))
             splice!(rows, i, parts)
             rd.row < row && (i += 1)
         end

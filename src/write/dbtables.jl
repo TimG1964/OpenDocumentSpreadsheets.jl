@@ -72,7 +72,9 @@ const _ANON_DB = "__Anonymous_Sheet_DB__"
 
 # SUBTOTAL's codes for the totals functions, which ignore hidden rows (XLSX.jl's TOTALS_ROW_FUNCTIONS,
 # as LibreOffice's import writes them).
-const TOTALS_FUNCTIONS = (sum = 109, average = 101, count = 103, countnums = 102, max = 104, min = 105, stddev = 107, var = 110)
+const TOTALS_FUNCTIONS = (
+    sum=109, average=101, count=103, countnums=102, max=104, min=105, stddev=107, var=110
+)
 const _TOTALS_BY_CODE = Dict(v => k for (k, v) in pairs(TOTALS_FUNCTIONS))
 
 #
@@ -130,25 +132,47 @@ function _db_address(a::AbstractString)
     m === nothing && return nothing
     sh = String(m.captures[1])
     startswith(sh, '\'') && (sh = replace(sh[2:prevind(sh, lastindex(sh))], "''" => "'"))
-    c1 = SheetCore.decode_column_number(uppercase(m.captures[2])); r1 = Int(parse(Int64, m.captures[3]))
-    c2 = m.captures[4] === nothing ? c1 : SheetCore.decode_column_number(uppercase(m.captures[4]))
+    c1 = SheetCore.decode_column_number(uppercase(m.captures[2]))
+    r1 = Int(parse(Int64, m.captures[3]))
+    c2 = if m.captures[4] === nothing
+        c1
+    else
+        SheetCore.decode_column_number(uppercase(m.captures[4]))
+    end
     r2 = m.captures[5] === nothing ? r1 : Int(parse(Int64, m.captures[5]))
     return sh, min(r1, r2), min(c1, c2), max(r1, r2), max(c1, c2)
 end
 
-function _db_push!(out::Vector{_DBNow}, x::String, byname, kind::Symbol, k::Int, order::Float64)
-    isempty(x) && return                                   # its target is gone
+function _db_push!(
+    out::Vector{_DBNow}, x::String, byname, kind::Symbol, k::Int, order::Float64
+)
+    isempty(x) && return nothing                                   # its target is gone
     e = something(findfirst('>', x), ncodeunits(x))
     tag = SubString(x, 1, e)
     a = _tag_attr(tag, "table:target-range-address")
-    a === nothing && return
+    a === nothing && return nothing
     p = _db_address(a)
-    p === nothing && return
+    p === nothing && return nothing
     ws = get(byname, p[1], nothing)
-    ws === nothing && return
-    push!(out, _DBNow(something(_tag_attr(tag, "table:name"), ""), ws, p[2], p[3], p[4], p[5],
-                      _tag_attr(tag, "table:contains-header") != "false", _tag_attr(tag, "calcext:contains-footer") == "true",
-                      _tag_attr(tag, "table:display-filter-buttons") == "true", kind, k, order, x))
+    ws === nothing && return nothing
+    return push!(
+        out,
+        _DBNow(
+            something(_tag_attr(tag, "table:name"), ""),
+            ws,
+            p[2],
+            p[3],
+            p[4],
+            p[5],
+            _tag_attr(tag, "table:contains-header") != "false",
+            _tag_attr(tag, "calcext:contains-footer") == "true",
+            _tag_attr(tag, "table:display-filter-buttons") == "true",
+            kind,
+            k,
+            order,
+            x,
+        ),
+    )
 end
 
 # Every database range now, in the file's order (the file's, then copies', then those added).
@@ -160,29 +184,67 @@ function _db_now(xf::ODSFile)
     if !isnewfile(xf)
         for (k, (_, x)) in enumerate(_file_dbranges(xf))
             k in d.removed && continue
-            _db_push!(out, isempty(xf.ops) ? x : _rewritten(x, xf.ops), byname, :file, k, Float64(k))
+            _db_push!(
+                out,
+                isempty(xf.ops) ? x : _rewritten(x, xf.ops),
+                byname,
+                :file,
+                k,
+                Float64(k),
+            )
         end
         for (k, (x, n)) in enumerate(xf.extras)
             k in d.removedx && continue
-            _db_push!(out, _rewritten(x, xf.ops[n+1:end]), byname, :copy, k, 1.0e6 + k)
+            _db_push!(out, _rewritten(x, xf.ops[(n + 1):end]), byname, :copy, k, 1.0e6 + k)
         end
     end
     for (k, m) in enumerate(d.model)
         any(ws -> ws === m.sheet, sheets) || continue       # its sheet was deleted
-        push!(out, _DBNow(m.name, m.sheet, m.r1, m.c1, m.r2, m.c2, m.header, m.footer, m.buttons, :model, k, m.order, ""))
+        push!(
+            out,
+            _DBNow(
+                m.name,
+                m.sheet,
+                m.r1,
+                m.c1,
+                m.r2,
+                m.c2,
+                m.header,
+                m.footer,
+                m.buttons,
+                :model,
+                k,
+                m.order,
+                "",
+            ),
+        )
     end
-    sort!(out; by = x -> x.order)
+    sort!(out; by=x -> x.order)
     return out
 end
 
-_db_edited(xf::ODSFile) = (d = xf.dbedits; !isempty(d.model) || !isempty(d.removed) || !isempty(d.removedx))
+function _db_edited(xf::ODSFile)
+    return (d=xf.dbedits; !isempty(d.model) || !isempty(d.removed) || !isempty(d.removedx))
+end
 
 # A range now as one of the model, to change: the file's or a copy's is replaced by one.
 function _db_model!(xf::ODSFile, d::_DBNow)
     e = xf.dbedits
     d.kind === :model && return e.model[d.k]
     d.kind === :file ? push!(e.removed, d.k) : push!(e.removedx, d.k)
-    m = DBRange(d.name, d.sheet, d.r1, d.c1, d.r2, d.c2, d.header, d.footer, d.buttons, d.xml, d.order)
+    m = DBRange(
+        d.name,
+        d.sheet,
+        d.r1,
+        d.c1,
+        d.r2,
+        d.c2,
+        d.header,
+        d.footer,
+        d.buttons,
+        d.xml,
+        d.order,
+    )
     push!(e.model, m)
     return m
 end
@@ -194,7 +256,7 @@ function _db_remove!(xf::ODSFile, d::_DBNow)
     else
         d.kind === :file ? push!(e.removed, d.k) : push!(e.removedx, d.k)
     end
-    return
+    return nothing
 end
 
 _db_cell(r::Int, c::Int) = string(SheetCore.encode_column_number(c), r)
@@ -206,9 +268,13 @@ end
 # A range of the model as LibreOffice writes it; one replacing the file's keeps that element's other
 # attributes and its children (its filter and sort).
 function _db_xml(m::DBRange)
-    ch = Pair{String,Union{Nothing,String}}["table:name" => _escape_attr(m.name), "table:target-range-address" => _escape_attr(_db_target(m)),
-          "table:contains-header" => m.header ? nothing : "false", "table:display-filter-buttons" => m.buttons ? "true" : nothing,
-          "calcext:contains-footer" => m.footer ? "true" : nothing]
+    ch = Pair{String,Union{Nothing,String}}[
+        "table:name" => _escape_attr(m.name),
+        "table:target-range-address" => _escape_attr(_db_target(m)),
+        "table:contains-header" => m.header ? nothing : "false",
+        "table:display-filter-buttons" => m.buttons ? "true" : nothing,
+        "calcext:contains-footer" => m.footer ? "true" : nothing,
+    ]
     return _set_attrs(isempty(m.xml) ? "<table:database-range/>" : m.xml, ch)
 end
 
@@ -222,7 +288,7 @@ _has_footers(xf::ODSFile) = any(m -> m.footer && _db_alive(xf, m), xf.dbedits.mo
 # a range whose cells are all deleted goes.
 function _rewrite_db_refs!(xf::ODSFile, op)
     e = xf.dbedits
-    isempty(e.model) && return
+    isempty(e.model) && return nothing
     keep = trues(length(e.model))
     for (i, m) in enumerate(e.model)
         a = _db_target(m)
@@ -236,27 +302,43 @@ function _rewrite_db_refs!(xf::ODSFile, op)
         end
     end
     all(keep) || (e.model = e.model[keep])
-    return
+    return nothing
 end
 
 # The ranges of the model on `ws`, copied for its copy `new`, named as LibreOffice names copies.
 function _copy_model_dbranges!(xf::ODSFile, ws::Worksheet, new::Worksheet)
     src = [m for m in xf.dbedits.model if m.sheet === ws]
-    isempty(src) && return
+    isempty(src) && return nothing
     names = Set(uppercase(d.name) for d in _db_now(xf))
     for m in src
         newname = if startswith(m.name, _ANON_DB)
             _ANON_DB * string(length(xf.sheets) - 1)
         else
             k = 2
-            while uppercase("$(m.name)_$k") in names; k += 1; end
+            while uppercase("$(m.name)_$k") in names
+                k += 1
+            end
             "$(m.name)_$k"
         end
         push!(names, uppercase(newname))
-        push!(xf.dbedits.model, DBRange(newname, new, m.r1, m.c1, m.r2, m.c2, m.header, m.footer, m.buttons, m.xml,
-                                        1.0e9 + length(xf.dbedits.model) + 1))
+        push!(
+            xf.dbedits.model,
+            DBRange(
+                newname,
+                new,
+                m.r1,
+                m.c1,
+                m.r2,
+                m.c2,
+                m.header,
+                m.footer,
+                m.buttons,
+                m.xml,
+                1.0e9 + length(xf.dbedits.model) + 1,
+            ),
+        )
     end
-    return
+    return nothing
 end
 
 #
@@ -268,9 +350,27 @@ function _table_of(d::_DBNow, id::Int)
     cols = String[]
     for c in d.c1:d.c2
         v = d.header ? getdata(ws, d.r1, c) : missing
-        push!(cols, (v === missing || v === nothing || v == "") ? "Column " * SheetCore.encode_column_number(c) : string(v))
+        push!(
+            cols,
+            if (v === missing || v === nothing || v == "")
+                "Column " * SheetCore.encode_column_number(c)
+            else
+                string(v)
+            end,
+        )
     end
-    return Table(id, d.name, d.name, CellRange(d.r1, d.c1, d.r2, d.c2), cols, d.header, d.footer, nothing, ws, d.buttons)
+    return Table(
+        id,
+        d.name,
+        d.name,
+        CellRange(d.r1, d.c1, d.r2, d.c2),
+        cols,
+        d.header,
+        d.footer,
+        nothing,
+        ws,
+        d.buttons,
+    )
 end
 
 function _all_tables(xf::ODSFile)
@@ -329,7 +429,7 @@ function _db_of(t::Table)
     for d in _db_now(xf)
         uppercase(d.name) == uppercase(t.name) && return d
     end
-    throw(KeyError(t.name))
+    return throw(KeyError(t.name))
 end
 
 # XLSX.jl's compact form (`table.jl`).
@@ -341,14 +441,14 @@ function Base.show(io::IO, s::TableStyleInfo)
     s.show_row_stripes && push!(flags, "rows")
     s.show_column_stripes && push!(flags, "cols")
     isempty(flags) || print(io, ", ", join(flags, "+"))
-    print(io, ")")
+    return print(io, ")")
 end
 
 function Base.show(io::IO, t::Table)
     n = max(0, _last_data_row(t) - _first_data_row(t) + 1)
     print(io, n, "x", length(t.columns), " Table (id=", t.id, ", \"", t.name, "\", ", t.ref)
     t.has_totals_row && print(io, ", +totals")
-    print(io, ")")
+    return print(io, ")")
 end
 function Base.show(io::IO, ::MIME"text/plain", t::Table)
     println(io, "Table: \"", t.name, "\"")
@@ -357,7 +457,7 @@ function Base.show(io::IO, ::MIME"text/plain", t::Table)
     println(io, "  range   : ", t.ref)
     println(io, "  columns : ", join(t.columns, ", "))
     println(io, "  header  : ", t.has_header_row ? "yes" : "no")
-    print(io, "  totals  : ", t.has_totals_row ? "yes" : "no")
+    return print(io, "  totals  : ", t.has_totals_row ? "yes" : "no")
 end
 
 _first_data_row(t::Table) = row_number(t.ref.start) + (t.has_header_row ? 1 : 0)
@@ -366,31 +466,51 @@ _col0(t::Table) = column_number(t.ref.start)
 
 # A table's name, checked as LibreOffice checks a database range's; "" gives the first
 # free `TableN`.
-_new_table_name(xf::ODSFile, name::AbstractString) = _table_name(Set{String}(uppercase(d.name) for d in _db_now(xf)), name)
+function _new_table_name(xf::ODSFile, name::AbstractString)
+    return _table_name(Set{String}(uppercase(d.name) for d in _db_now(xf)), name)
+end
 
 # A table's name against the names in use (`used`, upper case): the one check, for `addtable!`
 # and the streaming writer's tables.
 function _table_name(used::Set{String}, name::AbstractString)
     if isempty(name)
         i = 1
-        while uppercase("Table$i") in used; i += 1; end
+        while uppercase("Table$i") in used
+            i += 1
+        end
         return "Table$i"
     end
-    startswith(name, _ANON_DB) && throw(ODSError("Table names starting with `$_ANON_DB` are LibreOffice's, for sheets' autofilters."))
+    startswith(name, _ANON_DB) && throw(
+        ODSError(
+            "Table names starting with `$_ANON_DB` are LibreOffice's, for sheets' autofilters.",
+        ),
+    )
     try
         _check_defined_name(name)
     catch e
         e isa ODSError || rethrow()
-        throw(ODSError("Invalid table name `$name`: as in LibreOffice, a table's name is formed as a defined name's: " *
-                       "it starts with a letter or `_`, holds only letters, digits, `_` and `?`, and doesn't read as a cell reference."))
+        throw(
+            ODSError(
+                "Invalid table name `$name`: as in LibreOffice, a table's name is formed as a defined name's: " *
+                "it starts with a letter or `_`, holds only letters, digits, `_` and `?`, and doesn't read as a cell reference.",
+            ),
+        )
     end
-    uppercase(name) in used && throw(ODSError("Table name `$name` is already in use (LibreOffice ignores case in them)."))
+    uppercase(name) in used && throw(
+        ODSError(
+            "Table name `$name` is already in use (LibreOffice ignores case in them)."
+        ),
+    )
     return String(name)
 end
 
 function _check_table_style(style)
-    (style === nothing || style == "None") && return
-    throw(ODSError("LibreOffice has no table styles: leave out `style` (or give `\"None\"`). Got `$style`."))
+    (style === nothing || style == "None") && return nothing
+    return throw(
+        ODSError(
+            "LibreOffice has no table styles: leave out `style` (or give `\"None\"`). Got `$style`.",
+        ),
+    )
 end
 
 function _table_range(ref)
@@ -398,7 +518,7 @@ function _table_range(ref)
     s = String(ref)
     is_valid_cellname(s) && return CellRange(CellRef(s), CellRef(s))
     is_valid_cellrange(s) && return CellRange(s)
-    throw(ODSError("Give a table's cells as a range such as `A1:C10`. Got `$ref`."))
+    return throw(ODSError("Give a table's cells as a range such as `A1:C10`. Got `$ref`."))
 end
 
 """
@@ -423,28 +543,56 @@ buttons, which a table shows by default.
 As in LibreOffice, tables may overlap each other and merged cells, and a table may be its header
 row alone. The file must be writable.
 """
-function addtable!(ws::Worksheet, ref; name::AbstractString = "", style = nothing, has_totals_row::Bool = false,
-                   has_header_row::Bool = true, filterButtons::Bool = true)
+function addtable!(
+    ws::Worksheet,
+    ref;
+    name::AbstractString="",
+    style=nothing,
+    has_totals_row::Bool=false,
+    has_header_row::Bool=true,
+    filterButtons::Bool=true,
+)
     _require_writable(ws, "add a table")
     xf = get_odsfile(ws)
     _check_table_style(style)
     rng = _table_range(ref)
-    r1, c1, r2, c2 = row_number(rng.start), column_number(rng.start), row_number(rng.stop), column_number(rng.stop)
-    r2 - r1 + 1 >= has_header_row + has_totals_row ||
-        throw(ODSError("Table `$ref` has one row: it can't hold both its header and its totals."))
+    r1, c1, r2, c2 = row_number(rng.start),
+    column_number(rng.start), row_number(rng.stop),
+    column_number(rng.stop)
+    r2 - r1 + 1 >= has_header_row + has_totals_row || throw(
+        ODSError("Table `$ref` has one row: it can't hold both its header and its totals."),
+    )
     name = _new_table_name(xf, name)
     if has_header_row
         cols = String[]
         for c in c1:c2
             v = getdata(ws, r1, c)
-            (v === missing || v == "") &&
-                throw(ODSError("Table header cell $(_db_cell(r1, c)) is empty; every column needs a header value before calling `addtable!`."))
+            (v === missing || v == "") && throw(
+                ODSError(
+                    "Table header cell $(_db_cell(r1, c)) is empty; every column needs a header value before calling `addtable!`.",
+                ),
+            )
             push!(cols, string(v))
         end
-        length(unique(uppercase.(cols))) == length(cols) || throw(ODSError("Table header row contains duplicate column names."))
+        length(unique(uppercase.(cols))) == length(cols) ||
+            throw(ODSError("Table header row contains duplicate column names."))
     end
-    push!(xf.dbedits.model, DBRange(name, ws, r1, c1, r2, c2, has_header_row, has_totals_row, filterButtons, "",
-                                    1.0e9 + length(xf.dbedits.model) + 1))
+    push!(
+        xf.dbedits.model,
+        DBRange(
+            name,
+            ws,
+            r1,
+            c1,
+            r2,
+            c2,
+            has_header_row,
+            has_totals_row,
+            filterButtons,
+            "",
+            1.0e9 + length(xf.dbedits.model) + 1,
+        ),
+    )
     return table(ws, name)
 end
 
@@ -485,59 +633,101 @@ end
 function _totals_setting(t::Table, c::Int)
     ws = t.sheet
     r = row_number(t.ref.stop)
-    f = getFormula(ws, r, c; raw = true)
+    f = getFormula(ws, r, c; raw=true)
     if f === nothing
         v = getdata(ws, r, c)
-        return v === missing ? :none : v isa AbstractString ? :label : :custom
+        return if v === missing
+            :none
+        elseif v isa AbstractString
+            :label
+        else
+            :custom
+        end
     end
     m = match(r"^(?:of:)?=SUBTOTAL\(\s*(\d+)\s*;\s*\[([^\]]*)\]\s*\)$", f)
     m === nothing && return :custom
     code = Int(parse(Int64, m.captures[1]))
     haskey(_TOTALS_BY_CODE, code) || return :custom
-    p = _db_address(replace(m.captures[2], r"^\$?\." => SheetCore.quoteit(t.sheet.name) * ".", ":." => ":"))
+    p = _db_address(
+        replace(
+            m.captures[2], r"^\$?\." => SheetCore.quoteit(t.sheet.name) * ".", ":." => ":"
+        ),
+    )
     p === nothing && return :custom
-    ok = _same_sheetname(p[1], t.sheet.name) && p[3] == c && p[5] == c && p[2] == _first_data_row(t) && p[4] == _last_data_row(t)
+    ok =
+        _same_sheetname(p[1], t.sheet.name) &&
+        p[3] == c &&
+        p[5] == c &&
+        p[2] == _first_data_row(t) &&
+        p[4] == _last_data_row(t)
     return ok ? _TOTALS_BY_CODE[code] : :custom
 end
 
 # In a formula: a string or a quoted sheet's name, to skip, or bracketed text with any name before it.
-const _STRUCT_RX = Regex("\"(?:[^\"]|\"\")*\"|'(?:[^']|'')*'|" *
-    "(?<table>(?<![\\p{L}\\p{N}_.\$])[\\p{L}_][\\p{L}\\p{N}_.]*)?(?<spec>(?<br>\\[(?:[^\\[\\]']|'.|(?&br))*\\]))", "s")
+const _STRUCT_RX = Regex(
+    "\"(?:[^\"]|\"\")*\"|'(?:[^']|'')*'|" *
+    "(?<table>(?<![\\p{L}\\p{N}_.\$])[\\p{L}_][\\p{L}\\p{N}_.]*)?(?<spec>(?<br>\\[(?:[^\\[\\]']|'.|(?&br))*\\]))",
+    "s",
+)
 
 # The structured references of the formula `f`, for a cell in row `row` of the cells `rng` of `ws`
 # (`Sales[Revenue]`, `[@Revenue]`, `Sales[[#All],[Revenue]]`, …), as the ranges LibreOffice saves them
 # as: absolute, but for the row of a `#This Row` one. One without a name is to the table `rng` is in. A
 # reference in stored form (`[.A1]`) is left as it is. With `rng` nothing,
 # the formula is a defined name's, which is in no table and no row.
-function _structured_refs(f::AbstractString, ws::Worksheet, rng::Union{Nothing,CellRange},
-                          row::Int = rng === nothing ? 0 : row_number(rng.start);
-                          tabs::Vector{Table} = occursin('[', f) ? _all_tables(get_odsfile(ws)) : Table[])
+function _structured_refs(
+    f::AbstractString,
+    ws::Worksheet,
+    rng::Union{Nothing,CellRange},
+    row::Int=rng === nothing ? 0 : row_number(rng.start);
+    tabs::Vector{Table}=occursin('[', f) ? _all_tables(get_odsfile(ws)) : Table[],
+)
     occursin('[', f) || return String(f)
-    return replace(String(f), _STRUCT_RX => function (x)
-        m = match(_STRUCT_RX, x)
-        spec = m[:spec]
-        spec === nothing && return x
-        name = m[:table]
-        inner = String(chop(spec; head = 1, tail = 1))
-        name === nothing && parse_ref(inner) !== nothing && return x
-        t = name === nothing ? _table_around(ws, rng, tabs, x) : _named_table(tabs, name, x)
-        return _structured_range(t, inner, x, row)
-    end)
+    return replace(
+        String(f),
+        _STRUCT_RX => function (x)
+            m = match(_STRUCT_RX, x)
+            spec = m[:spec]
+            spec === nothing && return x
+            name = m[:table]
+            inner = String(chop(spec; head=1, tail=1))
+            name === nothing && parse_ref(inner) !== nothing && return x
+            t = if name === nothing
+                _table_around(ws, rng, tabs, x)
+            else
+                _named_table(tabs, name, x)
+            end
+            return _structured_range(t, inner, x, row)
+        end,
+    )
 end
 
 function _named_table(tabs::Vector{Table}, name::AbstractString, x)
     i = findfirst(t -> uppercase(t.name) == uppercase(name), tabs)
-    i === nothing && throw(ODSError("The formula refers to `$x`, but the file has no table `$name`."))
+    i === nothing &&
+        throw(ODSError("The formula refers to `$x`, but the file has no table `$name`."))
     return tabs[i]
 end
 
 # The table that the cells `rng` are in, for the reference `x`, which doesn't name one.
 function _table_around(ws::Worksheet, rng::Union{Nothing,CellRange}, tabs::Vector{Table}, x)
-    rng === nothing && throw(ODSError("A defined name's formula must name the table it refers to, as in `Sales$x`: got `$x`."))
+    rng === nothing && throw(
+        ODSError(
+            "A defined name's formula must name the table it refers to, as in `Sales$x`: got `$x`.",
+        ),
+    )
     found = [t for t in tabs if t.sheet === ws && issubset(rng, t.ref)]
     at = rng.start == rng.stop ? rng.start : rng
-    isempty(found) && throw(ODSError("The formula refers to `$x` without naming a table, so it must be in one, and `$at` isn't. Name the table, as in `Sales$x`."))
-    length(found) > 1 && throw(ODSError("The formula refers to `$x` without naming a table, and `$at` is in several: $(join((t.name for t in found), ", ")). Name one of them."))
+    isempty(found) && throw(
+        ODSError(
+            "The formula refers to `$x` without naming a table, so it must be in one, and `$at` isn't. Name the table, as in `Sales$x`.",
+        ),
+    )
+    length(found) > 1 && throw(
+        ODSError(
+            "The formula refers to `$x` without naming a table, and `$at` is in several: $(join((t.name for t in found), ", ")). Name one of them.",
+        ),
+    )
     return found[1]
 end
 
@@ -546,42 +736,70 @@ end
 function _structured_range(t::Table, inner::String, x, row::Int)
     s = strip(inner)
     own = startswith(s, '@')
-    own && (s = strip(chop(s; head = 1, tail = 0)))
-    items = startswith(s, '[') ? [String(strip(m.captures[1])) for m in eachmatch(r"\[((?:[^\[\]']|'.)*)\]"s, s)] : isempty(s) ? String[] : [String(s)]
-    areas = String[]; cols = Int[]
+    own && (s = strip(chop(s; head=1, tail=0)))
+    items = if startswith(s, '[')
+        [String(strip(m.captures[1])) for m in eachmatch(r"\[((?:[^\[\]']|'.)*)\]"s, s)]
+    elseif isempty(s)
+        String[]
+    else
+        [String(s)]
+    end
+    areas = String[]
+    cols = Int[]
     for it in items
         if startswith(it, '#')
             push!(areas, lowercase(it))
         elseif !isempty(it)
             col = replace(it, r"'(.)"s => s"\1")
             k = findfirst(c -> uppercase(c) == uppercase(col), t.columns)
-            k === nothing && throw(ODSError("Table `$(t.name)` has no column `$col`, which the formula refers to as `$x`. Its columns are: $(join(t.columns, ", "))."))
+            k === nothing && throw(
+                ODSError(
+                    "Table `$(t.name)` has no column `$col`, which the formula refers to as `$x`. Its columns are: $(join(t.columns, ", ")).",
+                ),
+            )
             push!(cols, _col0(t) + k - 1)
         end
     end
     "#this row" in areas && (own = true)
     top, bottom = row_number(t.ref.start), row_number(t.ref.stop)
     a, b = if own
-        row == 0 && throw(ODSError("A defined name's formula isn't in a row, so it can't refer to `$x`."))
-        all(==("#this row"), areas) || throw(ODSError("`$x` can't join the formula's own row to another part of the table."))
-        top <= row <= bottom || throw(ODSError("The formula refers to `$x`, its own row of table `$(t.name)`, but row $row isn't one of the table's ($top to $bottom)."))
+        row == 0 && throw(
+            ODSError("A defined name's formula isn't in a row, so it can't refer to `$x`."),
+        )
+        all(==("#this row"), areas) || throw(
+            ODSError("`$x` can't join the formula's own row to another part of the table."),
+        )
+        top <= row <= bottom || throw(
+            ODSError(
+                "The formula refers to `$x`, its own row of table `$(t.name)`, but row $row isn't one of the table's ($top to $bottom).",
+            ),
+        )
         row, row
     else
         isempty(areas) && push!(areas, "#data")
-        "#headers" in areas && "#totals" in areas && !("#data" in areas) && throw(ODSError("`$x` can't join a table's header and totals without its data."))
+        "#headers" in areas &&
+            "#totals" in areas &&
+            !("#data" in areas) &&
+            throw(ODSError("`$x` can't join a table's header and totals without its data."))
         parts = map(areas) do area
             if area == "#data"
                 _table_data_rows(t)
             elseif area == "#all"
                 top, bottom
             elseif area == "#headers"
-                t.has_header_row || throw(ODSError("Table `$(t.name)` has no header row, for `$x`."))
+                t.has_header_row ||
+                    throw(ODSError("Table `$(t.name)` has no header row, for `$x`."))
                 top, top
             elseif area == "#totals"
-                t.has_totals_row || throw(ODSError("Table `$(t.name)` has no totals row, for `$x`."))
+                t.has_totals_row ||
+                    throw(ODSError("Table `$(t.name)` has no totals row, for `$x`."))
                 bottom, bottom
             else
-                throw(ODSError("Unknown part `$area` in the structured reference `$x`: give `#Data`, `#All`, `#Headers`, `#Totals` or `#This Row`."))
+                throw(
+                    ODSError(
+                        "Unknown part `$area` in the structured reference `$x`: give `#Data`, `#All`, `#Headers`, `#Totals` or `#This Row`.",
+                    ),
+                )
             end
         end
         minimum(first, parts), maximum(last, parts)
@@ -600,16 +818,32 @@ function _set_totals_cell!(t::Table, c::Int, value)
     if value === :none
         _set_cell!(ws, r, c, missing)
     elseif value isa Symbol
-        haskey(TOTALS_FUNCTIONS, value) || throw(ODSError("Unknown totals function `:$value`. Supported: $(join(sort!(string.(collect(keys(TOTALS_FUNCTIONS)))), ", ")), or pass `(:custom, \"formula\")` for a custom function."))
-        setFormula(ws, CellRef(r, c); val = "=SUBTOTAL($(TOTALS_FUNCTIONS[value]),$(_data_ref(t, c)))")
+        haskey(TOTALS_FUNCTIONS, value) || throw(
+            ODSError(
+                "Unknown totals function `:$value`. Supported: $(join(sort!(string.(collect(keys(TOTALS_FUNCTIONS)))), ", ")), or pass `(:custom, \"formula\")` for a custom function.",
+            ),
+        )
+        setFormula(
+            ws,
+            CellRef(r, c);
+            val="=SUBTOTAL($(TOTALS_FUNCTIONS[value]),$(_data_ref(t, c)))",
+        )
     elseif value isa Tuple{Symbol,<:AbstractString}
-        value[1] === :custom || throw(ODSError("Tuple totals setting for column `$col` must be `(:custom, formula)`; got `(:$(value[1]), ...)`."))
+        value[1] === :custom || throw(
+            ODSError(
+                "Tuple totals setting for column `$col` must be `(:custom, formula)`; got `(:$(value[1]), ...)`.",
+            ),
+        )
         f = value[2]
-        setFormula(ws, CellRef(r, c); val = startswith(f, '=') ? f : "=" * f)
+        setFormula(ws, CellRef(r, c); val=startswith(f, '=') ? f : "=" * f)
     elseif value isa AbstractString
         _set_cell!(ws, r, c, String(value))
     else
-        throw(ODSError("Totals setting for column `$col` must be a Symbol (built-in function), a `(:custom, formula)` tuple, or a String (label); got $(typeof(value))."))
+        throw(
+            ODSError(
+                "Totals setting for column `$col` must be a Symbol (built-in function), a `(:custom, formula)` tuple, or a String (label); got $(typeof(value)).",
+            ),
+        )
     end
 end
 
@@ -631,26 +865,44 @@ in LibreOffice's notation; references to a table in it (`Sales[Revenue]`,
 `Sales[[#All],[Revenue]]`) are written as ranges too, as by [`setFormula`](@ref). The file must be writable.
 """
 settotals!(t::Table, settings::Pair...) = _settotals!(_resolve(t), settings...)
-settotals!(t::Table; kwargs...) = _settotals!(_resolve(t), (String(k) => v for (k, v) in kwargs)...)
-settotals!(ws::Worksheet, name::Union{AbstractString,Integer}, settings::Pair...) = _settotals!(table(ws, name), settings...)
-settotals!(ws::Worksheet, name::Union{AbstractString,Integer}; kwargs...) =
-    _settotals!(table(ws, name), (String(k) => v for (k, v) in kwargs)...)
+function settotals!(t::Table; kwargs...)
+    return _settotals!(_resolve(t), (String(k) => v for (k, v) in kwargs)...)
+end
+function settotals!(ws::Worksheet, name::Union{AbstractString,Integer}, settings::Pair...)
+    return _settotals!(table(ws, name), settings...)
+end
+function settotals!(ws::Worksheet, name::Union{AbstractString,Integer}; kwargs...)
+    return _settotals!(table(ws, name), (String(k) => v for (k, v) in kwargs)...)
+end
 
 function _settotals!(t::Table, settings::Pair...)
     ws = t.sheet
     xf = get_odsfile(ws)
     _require_writable(xf, "set a totals row")
     for (col, _) in settings
-        String(col) in t.columns || throw(ODSError("Column `$col` not found in table `$(t.name)`. Available columns: $(join(t.columns, ", "))."))
+        String(col) in t.columns || throw(
+            ODSError(
+                "Column `$col` not found in table `$(t.name)`. Available columns: $(join(t.columns, ", ")).",
+            ),
+        )
     end
     if !t.has_totals_row
         r = row_number(t.ref.stop) + 1
-        r > SheetCore.MAX_ROWS && throw(ODSError("Cannot add a totals row to table `$(t.name)`: it already reaches the sheet's last row."))
+        r > SheetCore.MAX_ROWS && throw(
+            ODSError(
+                "Cannot add a totals row to table `$(t.name)`: it already reaches the sheet's last row.",
+            ),
+        )
         for c in _col0(t):column_number(t.ref.stop)
-            _is_blank_cell(ws, r, c) || throw(ODSError("Cannot add a totals row to table `$(t.name)`: row $r already has content at $(_db_cell(r, c)). Clear that row first, or use `addtable!` with `has_totals_row=true` if this row was always meant to be part of the table."))
+            _is_blank_cell(ws, r, c) || throw(
+                ODSError(
+                    "Cannot add a totals row to table `$(t.name)`: row $r already has content at $(_db_cell(r, c)). Clear that row first, or use `addtable!` with `has_totals_row=true` if this row was always meant to be part of the table.",
+                ),
+            )
         end
         m = _db_model!(xf, _db_of(t))
-        m.r2 = r; m.footer = true
+        m.r2 = r
+        m.footer = true
         t = _resolve(t)
     end
     for (col, value) in settings
@@ -678,7 +930,14 @@ function _gettotals(t::Table)
     vals = Any[]
     for i in eachindex(t.columns)
         c = _col0(t) + i - 1
-        push!(vals, (setting = _totals_setting(t, c), formula = getFormula(ws, r, c), value = getdata(ws, r, c)))
+        push!(
+            vals,
+            (
+                setting=_totals_setting(t, c),
+                formula=getFormula(ws, r, c),
+                value=getdata(ws, r, c),
+            ),
+        )
     end
     return NamedTuple{Tuple(Symbol.(t.columns))}(Tuple(vals))
 end
@@ -691,7 +950,9 @@ Remove a table's totals row: its cells are emptied and the table loses the row. 
 for a table without one. The file must be writable.
 """
 deletetotals!(t::Table) = _removetotals!(_resolve(t))
-deletetotals!(ws::Worksheet, name::Union{AbstractString,Integer}) = _removetotals!(table(ws, name))
+function deletetotals!(ws::Worksheet, name::Union{AbstractString,Integer})
+    return _removetotals!(table(ws, name))
+end
 function _removetotals!(t::Table)
     xf = get_odsfile(t.sheet)
     _require_writable(xf, "remove a totals row")
@@ -701,7 +962,8 @@ function _removetotals!(t::Table)
         _set_cell!(t.sheet, r, c, missing)
     end
     m = _db_model!(xf, _db_of(t))
-    m.r2 = r - 1; m.footer = false
+    m.r2 = r - 1
+    m.footer = false
     return _resolve(t)
 end
 
@@ -714,26 +976,49 @@ function _append_rows(data, t::Table)
     ncols = length(t.columns)
     rows = if data isa AbstractMatrix
         [collect(data[r, :]) for r in axes(data, 1)]
-    elseif data isa AbstractVector && (isempty(data) || first(data) isa Union{AbstractVector,Tuple})
+    elseif data isa AbstractVector &&
+        (isempty(data) || first(data) isa Union{AbstractVector,Tuple})
         [collect(r) for r in data]
     else
-        Tables.istable(data) || throw(ODSError("Give the rows to append as a Tables.jl table, a matrix, or a vector of rows."))
+        Tables.istable(data) || throw(
+            ODSError(
+                "Give the rows to append as a Tables.jl table, a matrix, or a vector of rows.",
+            ),
+        )
         sch = Tables.schema(data)
-        src = sch !== nothing && sch.names !== nothing ? sch.names :
-              Tables.columnaccess(data) ? Tables.columnnames(Tables.columns(data)) : nothing
+        src = if sch !== nothing && sch.names !== nothing
+            sch.names
+        elseif Tables.columnaccess(data)
+            Tables.columnnames(Tables.columns(data))
+        else
+            nothing
+        end
         if src === nothing
             [collect(Tables.getcolumn(r, i) for i in 1:ncols) for r in Tables.rows(data)]
         else
-            have = collect(Symbol.(src)); want = Symbol.(t.columns)
+            have = collect(Symbol.(src))
+            want = Symbol.(t.columns)
             miss = setdiff(want, have)
-            isempty(miss) || throw(ODSError("Source is missing column(s) $(join(miss, ", ")) required by table `$(t.name)`. Table columns are: $(join(t.columns, ", "))."))
+            isempty(miss) || throw(
+                ODSError(
+                    "Source is missing column(s) $(join(miss, ", ")) required by table `$(t.name)`. Table columns are: $(join(t.columns, ", ")).",
+                ),
+            )
             extra = setdiff(have, want)
-            isempty(extra) || throw(ODSError("Source has column(s) $(join(extra, ", ")) that table `$(t.name)` does not have. Table columns are: $(join(t.columns, ", "))."))
+            isempty(extra) || throw(
+                ODSError(
+                    "Source has column(s) $(join(extra, ", ")) that table `$(t.name)` does not have. Table columns are: $(join(t.columns, ", ")).",
+                ),
+            )
             [collect(Tables.getcolumn(r, nm) for nm in want) for r in Tables.rows(data)]
         end
     end
     for (i, r) in enumerate(rows)
-        length(r) == ncols || throw(ODSError("Row $i has $(length(r)) values but table `$(t.name)` has $ncols columns."))
+        length(r) == ncols || throw(
+            ODSError(
+                "Row $i has $(length(r)) values but table `$(t.name)` has $ncols columns.",
+            ),
+        )
     end
     return rows
 end
@@ -749,21 +1034,32 @@ kept, and its custom formulas' references to the old data rows made to reach the
 rows below the table must be empty, unless `check_empty=false`. The file must be writable.
 """
 appendtable!(t::Table, data; kw...) = _appendtable!(_resolve(t), data; kw...)
-appendtable!(ws::Worksheet, name::Union{AbstractString,Integer}, data; kw...) = _appendtable!(table(ws, name), data; kw...)
-function _appendtable!(t::Table, data; check_empty::Bool = true)
+function appendtable!(ws::Worksheet, name::Union{AbstractString,Integer}, data; kw...)
+    return _appendtable!(table(ws, name), data; kw...)
+end
+function _appendtable!(t::Table, data; check_empty::Bool=true)
     ws = t.sheet
     xf = get_odsfile(ws)
     _require_writable(xf, "append to a table")
     rows = _append_rows(data, t)
     n = length(rows)
     n == 0 && return t
-    c0 = _col0(t); c9 = column_number(t.ref.stop)
+    c0 = _col0(t)
+    c9 = column_number(t.ref.stop)
     old = row_number(t.ref.stop)
     stop = old + n
-    stop > SheetCore.MAX_ROWS && throw(ODSError("Appending $n rows to table `$(t.name)` would go past the sheet's last row."))
+    stop > SheetCore.MAX_ROWS && throw(
+        ODSError(
+            "Appending $n rows to table `$(t.name)` would go past the sheet's last row."
+        ),
+    )
     if check_empty
-        for r in old+1:stop, c in c0:c9
-            _is_blank_cell(ws, r, c) || throw(ODSError("Cannot append to table `$(t.name)`: cell $(_db_cell(r, c)) is not empty. Clear the rows below the table, or pass `check_empty=false` to overwrite."))
+        for r in (old + 1):stop, c in c0:c9
+            _is_blank_cell(ws, r, c) || throw(
+                ODSError(
+                    "Cannot append to table `$(t.name)`: cell $(_db_cell(r, c)) is not empty. Clear the rows below the table, or pass `check_empty=false` to overwrite.",
+                ),
+            )
         end
     end
     # the totals row's settings and custom formulas, before it is written over
@@ -788,7 +1084,14 @@ end
 # The totals row of `t`, to write again elsewhere: each column, its setting, stored formula and value.
 function _read_totals(t::Table)
     r = row_number(t.ref.stop)
-    return [(c, _totals_setting(t, c), getFormula(t.sheet, r, c; raw = true), getdata(t.sheet, r, c)) for c in _col0(t):column_number(t.ref.stop)]
+    return [
+        (
+            c,
+            _totals_setting(t, c),
+            getFormula(t.sheet, r, c; raw=true),
+            getdata(t.sheet, r, c),
+        ) for c in _col0(t):column_number(t.ref.stop)
+    ]
 end
 
 # Writes `totals` (`_read_totals`) into the totals row `t` has now, whose cells are empty. A function is
@@ -805,16 +1108,20 @@ function _write_totals!(t::Table, totals, a::Int, b::Int, cols::UnitRange{Int})
             f = raw
             for x in cols
                 l = _col_letters(x)
-                f = replace(f, Regex("(\\\$?$l\\\$?$a:\\.?\\\$?$l\\\$?)$b(?![0-9])") => SubstitutionString("\\g<1>$nb"))
+                f = replace(
+                    f,
+                    Regex("(\\\$?$l\\\$?$a:\\.?\\\$?$l\\\$?)$b(?![0-9])") =>
+                        SubstitutionString("\\g<1>$nb"),
+                )
             end
-            setFormula(ws, CellRef(r, c); val = f, raw = true)
+            setFormula(ws, CellRef(r, c); val=f, raw=true)
         elseif setting === :custom
             _set_cell!(ws, r, c, v)
         else
             _set_totals_cell!(t, c, setting)
         end
     end
-    return
+    return nothing
 end
 
 function _table_data_rows(t::Table)
@@ -825,11 +1132,19 @@ end
 
 function _table_column(t::Table, column)
     if column isa Integer
-        1 <= column <= length(t.columns) || throw(ODSError("Table `$(t.name)` has $(length(t.columns)) columns; asked for column $column."))
+        1 <= column <= length(t.columns) || throw(
+            ODSError(
+                "Table `$(t.name)` has $(length(t.columns)) columns; asked for column $column.",
+            ),
+        )
         return Int(column)
     end
     i = findfirst(==(String(column)), t.columns)
-    i === nothing && throw(ODSError("Table `$(t.name)` has no column `$column`. Its columns are: $(join(t.columns, ", "))."))
+    i === nothing && throw(
+        ODSError(
+            "Table `$(t.name)` has no column `$column`. Its columns are: $(join(t.columns, ", ")).",
+        ),
+    )
     return i
 end
 
@@ -845,13 +1160,19 @@ from `first` to `last`. The table is looked up again, so `t` may be from before 
 function gettablerange(t::Table)
     t = _resolve(t)
     a, b = _table_data_rows(t)
-    return SheetCellRange(t.sheet.name, CellRange(a, _col0(t), b, column_number(t.ref.stop)))
+    return SheetCellRange(
+        t.sheet.name, CellRange(a, _col0(t), b, column_number(t.ref.stop))
+    )
 end
-function gettablerange(t::Table, column; header::Bool = false)
+function gettablerange(t::Table, column; header::Bool=false)
     t = _resolve(t)
     c = _col0(t) + _table_column(t, column) - 1
     if header
-        t.has_header_row || throw(ODSError("Table `$(t.name)` has no header row, so column `$column` has no header cell."))
+        t.has_header_row || throw(
+            ODSError(
+                "Table `$(t.name)` has no header row, so column `$column` has no header cell.",
+            ),
+        )
         return SheetCellRef(t.sheet.name, CellRef(row_number(t.ref.start), c))
     end
     a, b = _table_data_rows(t)
@@ -872,16 +1193,33 @@ columns: its range is the table's, so empty rows inside it are
 data. `normalizenames`, `missing_strings` and `infer_eltypes` are as for
 [`gettable(sheet)`](@ref gettable).
 """
-function gettable(t::Table; infer_eltypes::Bool = true, normalizenames::Bool = false,
-                  missing_strings::Union{AbstractString,AbstractVector{<:AbstractString},Nothing} = nothing)
+function gettable(
+    t::Table;
+    infer_eltypes::Bool=true,
+    normalizenames::Bool=false,
+    missing_strings::Union{AbstractString,AbstractVector{<:AbstractString},Nothing}=nothing,
+)
     t = _resolve(t)
-    miss = missing_strings === nothing ? nothing : missing_strings isa AbstractString ? Set([missing_strings]) : Set(missing_strings)
+    miss = if missing_strings === nothing
+        nothing
+    elseif missing_strings isa AbstractString
+        Set([missing_strings])
+    else
+        Set(missing_strings)
+    end
     a, b = _first_data_row(t), _last_data_row(t)
     nc = length(t.columns)
     data = Vector{Any}(undef, nc)
-    m = b >= a ? getdata(t.sheet, CellRange(a, _col0(t), b, column_number(t.ref.stop))) : Matrix{Any}(undef, 0, nc)
+    m = if b >= a
+        getdata(t.sheet, CellRange(a, _col0(t), b, column_number(t.ref.stop)))
+    else
+        Matrix{Any}(undef, 0, nc)
+    end
     for i in 1:nc
-        col = Any[(miss !== nothing && x isa AbstractString && x in miss) ? missing : x for x in m[:, i]]
+        col = Any[
+            (miss !== nothing && x isa AbstractString && x in miss) ? missing : x for
+            x in m[:, i]
+        ]
         data[i] = infer_eltypes ? SheetCore.typed_column(col) : col
     end
     labels = normalizenames ? SheetCore.normalizename.(t.columns) : Symbol.(t.columns)

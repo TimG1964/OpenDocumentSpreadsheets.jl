@@ -13,15 +13,49 @@
 Excel's built-in number formats, by their ids.
 """
 const BUILTIN_FORMATS = Dict{Int,String}(
-    0 => "General", 1 => "0", 2 => "0.00", 3 => "#,##0", 4 => "#,##0.00",
-    5 => "\$#,##0_);(\$#,##0)", 6 => "\$#,##0_);[Red](\$#,##0)", 7 => "\$#,##0.00_);(\$#,##0.00)",
-    8 => "\$#,##0.00_);[Red](\$#,##0.00)", 9 => "0%", 10 => "0.00%", 11 => "0.00E+00", 12 => "# ?/?",
-    13 => "# ??/??", 14 => "m/d/yyyy", 15 => "d-mmm-yy", 16 => "d-mmm", 17 => "mmm-yy", 18 => "h:mm AM/PM",
-    19 => "h:mm:ss AM/PM", 20 => "h:mm", 21 => "h:mm:ss", 22 => "m/d/yyyy h:mm", 37 => "#,##0_);(#,##0)",
-    38 => "#,##0_);[Red](#,##0)", 39 => "#,##0.00_);(#,##0.00)", 40 => "#,##0.00_);[Red](#,##0.00)",
-    45 => "mm:ss", 46 => "[h]:mm:ss", 47 => "mm:ss.0", 48 => "##0.0E+0", 49 => "@")
-const BUILTIN_FORMAT_NAMES = Dict("General" => 0, "Number" => 2, "Currency" => 7, "Percentage" => 9,
-                                  "ShortDate" => 14, "LongDate" => 15, "Time" => 21, "Scientific" => 48)
+    0 => "General",
+    1 => "0",
+    2 => "0.00",
+    3 => "#,##0",
+    4 => "#,##0.00",
+    5 => "\$#,##0_);(\$#,##0)",
+    6 => "\$#,##0_);[Red](\$#,##0)",
+    7 => "\$#,##0.00_);(\$#,##0.00)",
+    8 => "\$#,##0.00_);[Red](\$#,##0.00)",
+    9 => "0%",
+    10 => "0.00%",
+    11 => "0.00E+00",
+    12 => "# ?/?",
+    13 => "# ??/??",
+    14 => "m/d/yyyy",
+    15 => "d-mmm-yy",
+    16 => "d-mmm",
+    17 => "mmm-yy",
+    18 => "h:mm AM/PM",
+    19 => "h:mm:ss AM/PM",
+    20 => "h:mm",
+    21 => "h:mm:ss",
+    22 => "m/d/yyyy h:mm",
+    37 => "#,##0_);(#,##0)",
+    38 => "#,##0_);[Red](#,##0)",
+    39 => "#,##0.00_);(#,##0.00)",
+    40 => "#,##0.00_);[Red](#,##0.00)",
+    45 => "mm:ss",
+    46 => "[h]:mm:ss",
+    47 => "mm:ss.0",
+    48 => "##0.0E+0",
+    49 => "@",
+)
+const BUILTIN_FORMAT_NAMES = Dict(
+    "General" => 0,
+    "Number" => 2,
+    "Currency" => 7,
+    "Percentage" => 9,
+    "ShortDate" => 14,
+    "LongDate" => 15,
+    "Time" => 21,
+    "Scientific" => 48,
+)
 const _BUILTIN_IDS = Dict(v => k for (k, v) in BUILTIN_FORMATS)
 const _FIRST_CUSTOM_ID = 164
 
@@ -47,7 +81,9 @@ function _resolved_datastyle(st::StyleIndex, cs::CellStyle)
     return ""
 end
 
-function _format_transform(st::StyleIndex, caller::Symbol; format::Union{Nothing,AbstractString} = nothing, kw...)
+function _format_transform(
+    st::StyleIndex, caller::Symbol; format::Union{Nothing,AbstractString}=nothing, kw...
+)
     _check_keywords(caller, kw)
     format === nothing && return identity
     code = _format_code(format)
@@ -55,7 +91,9 @@ function _format_transform(st::StyleIndex, caller::Symbol; format::Union{Nothing
     return function (cs::CellStyle)
         d = ds
         # General under a parent with a format of its own: say so (LibreOffice's Standard)
-        isempty(d) && !isempty(_resolved_datastyle(st, with_datastyle(cs, ""))) && (d = general_data_style!(st))
+        isempty(d) &&
+            !isempty(_resolved_datastyle(st, with_datastyle(cs, ""))) &&
+            (d = general_data_style!(st))
         return with_datastyle(cs, d)
     end
 end
@@ -112,8 +150,13 @@ function _code_of_style(sh::StyleSheet, ds::AbstractString)
 end
 
 # The numFmtId of a code: a built-in one's, else one from 164 in the order codes are met.
-_numfmt_id(sh::StyleSheet, code::String) =
-    get(_BUILTIN_IDS, code, nothing) === nothing ? get!(sh.numfmt_ids, code, _FIRST_CUSTOM_ID + length(sh.numfmt_ids)) : _BUILTIN_IDS[code]
+function _numfmt_id(sh::StyleSheet, code::String)
+    return if get(_BUILTIN_IDS, code, nothing) === nothing
+        get!(sh.numfmt_ids, code, _FIRST_CUSTOM_ID + length(sh.numfmt_ids))
+    else
+        _BUILTIN_IDS[code]
+    end
+end
 
 """
     getFormat(sheet, ref) -> CellFormat
@@ -133,8 +176,13 @@ function getFormat(x::Union{Worksheet,ODSFile}, ref...)
     code = _code_of_style(sh, _resolved_datastyle(st, cs))
     fid = _numfmt_id(sh, code)
     applied = any(s -> !isempty(s.datastyle), _style_chain(st, cs)) && code != "General"
-    return CellFormat(fid, Dict{String,Union{Nothing,Dict{String,String}}}("numFmt" => Dict("numFmtId" => string(fid), "formatCode" => code)),
-                      applied ? "1" : "0")
+    return CellFormat(
+        fid,
+        Dict{String,Union{Nothing,Dict{String,String}}}(
+            "numFmt" => Dict("numFmtId" => string(fid), "formatCode" => code)
+        ),
+        applied ? "1" : "0",
+    )
 end
 
 """
@@ -169,7 +217,8 @@ function _engine_value(d::CellData, null_date::Dates.Date, pool::TextPool)
     elseif k === CK_DATE
         return Float64(reinterpret(Int64, d.bits) - Dates.value(null_date))
     elseif k === CK_DATETIME
-        return (reinterpret(Int64, d.bits) - Dates.value(Dates.DateTime(null_date))) / 86_400_000
+        return (reinterpret(Int64, d.bits) - Dates.value(Dates.DateTime(null_date))) /
+               86_400_000
     elseif k === CK_TIME
         return reinterpret(Int64, d.bits) / 86_400e9
     end
@@ -182,7 +231,7 @@ const _CodeCache = Dict{Int32,Tuple{String,Union{Nothing,Vector{SheetCore._FmtSe
 function _code_of(st::StyleIndex, id::Int32, cache::_CodeCache)
     get!(cache, id) do
         code = data_style_code(stylesheet(st), _resolved_datastyle(st, cell_style(st, id)))
-        (code, code == "BOOLEAN" ? nothing : SC._parse_numfmt(code))
+        return (code, code == "BOOLEAN" ? nothing : SC._parse_numfmt(code))
     end
 end
 
@@ -192,8 +241,14 @@ end
 The text cell (row, col) shows (see [`getText`](@ref)). With `for_width`, padding is given as
 the characters whose width it takes, for measuring the text.
 """
-function cell_text(ws::Worksheet, row::Integer, col::Integer; for_width::Bool = false, cache::_CodeCache = _CodeCache(),
-                   store::SheetStore = _store_for(ws, row:row))
+function cell_text(
+    ws::Worksheet,
+    row::Integer,
+    col::Integer;
+    for_width::Bool=false,
+    cache::_CodeCache=_CodeCache(),
+    store::SheetStore=_store_for(ws, row:row),
+)
     d = cell_data(store, row, col)
     d === nothing && return ""
     d.kind === CK_EMPTY && return ""                    # a formula without a value
@@ -202,9 +257,19 @@ function cell_text(ws::Worksheet, row::Integer, col::Integer; for_width::Bool = 
     code, sections = _code_of(xf.styles, d.style, cache)
     v = _engine_value(d, xf.null_date, store.pool)
     if code == "BOOLEAN"
-        return (v isa Bool ? v : v isa Real ? v != 0 : nothing) |> b -> b === nothing ? String(v) : (b ? "TRUE" : "FALSE")
+        return (
+            if v isa Bool
+                v
+            elseif v isa Real
+                v != 0
+            else
+                nothing
+            end
+        ) |> b -> b === nothing ? String(v) : (b ? "TRUE" : "FALSE")
     end
-    return SC._display_text(v, code; epoch = xf.null_date, for_width, libreoffice = true, sections)
+    return SC._display_text(
+        v, code; epoch=xf.null_date, for_width, libreoffice=true, sections
+    )
 end
 
 """
@@ -230,5 +295,7 @@ end
 function Base.show(io::IO, f::CellFormat)
     nf = get(f.format, "numFmt", nothing)
     code = nf === nothing ? "General" : get(nf, "formatCode", "General")
-    print(io, "CellFormat(", repr(code), f.numFmtId == 0 ? "" : ", id $(f.numFmtId)", ")")
+    return print(
+        io, "CellFormat(", repr(code), f.numFmtId == 0 ? "" : ", id $(f.numFmtId)", ")"
+    )
 end

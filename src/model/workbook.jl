@@ -24,7 +24,9 @@ struct NameDef
     base::Union{Nothing,String}
     span::UnitRange{Int}
 end
-NameDef(name, scope, range, expression, base) = NameDef(name, scope, range, expression, base, 0:-1)
+function NameDef(name, scope, range, expression, base)
+    return NameDef(name, scope, range, expression, base, 0:-1)
+end
 
 """
     Worksheet
@@ -70,8 +72,9 @@ Base.@kwdef mutable struct Worksheet
     touched::Bool = false
 end
 
-Worksheet(xf, name, index, entry, visible, store, localnames, lock) =
-    Worksheet(; package = xf, name, index, entry, visible, store, localnames, lock)
+function Worksheet(xf, name, index, entry, visible, store, localnames, lock)
+    return Worksheet(; package=xf, name, index, entry, visible, store, localnames, lock)
+end
 
 # Whether the sheet was made by OpenDocumentSpreadsheets (so it is written whole), not read from the file.
 isnewsheet(ws::Worksheet) = ws.entry === nothing
@@ -130,8 +133,33 @@ Base.@kwdef mutable struct ODSFile
     chartdocs::Dict{String,Any} = Dict{String,Any}()
 end
 
-ODSFile(source, container, content, version, styles, sheets, names, null_date, use_cache, writable = false, source_io = nothing) =
-    ODSFile(; source, container, content, version, styles, sheets, names, null_date, use_cache, writable, source_io)
+function ODSFile(
+    source,
+    container,
+    content,
+    version,
+    styles,
+    sheets,
+    names,
+    null_date,
+    use_cache,
+    writable=false,
+    source_io=nothing,
+)
+    return ODSFile(;
+        source,
+        container,
+        content,
+        version,
+        styles,
+        sheets,
+        names,
+        null_date,
+        use_cache,
+        writable,
+        source_io,
+    )
+end
 
 #
 # The sheet index is built as far as it is needed: `xf["Sheet1"]` or `xf[1]` finds the first
@@ -149,7 +177,19 @@ function _index_next!(xf::ODSFile)
             kind, node, name = item
             if kind === :table
                 e = SheetEntry(name, length(xf.sheets) + 1, node)
-                push!(xf.sheets, Worksheet(xf, e.name, e.index, e, _sheet_visible(e, xf.styles), nothing, nothing, ReentrantLock()))
+                push!(
+                    xf.sheets,
+                    Worksheet(
+                        xf,
+                        e.name,
+                        e.index,
+                        e,
+                        _sheet_visible(e, xf.styles),
+                        nothing,
+                        nothing,
+                        ReentrantLock(),
+                    ),
+                )
                 return true
             elseif kind === :names
                 append!(xf.names, _read_names(node, nothing))
@@ -162,7 +202,11 @@ function _index_next!(xf::ODSFile)
     end
 end
 
-_index_all!(xf::ODSFile) = (while _index_next!(xf) end; xf)
+_index_all!(xf::ODSFile) = (
+    while _index_next!(xf)
+    end;
+    xf
+)
 _sheets(xf::ODSFile) = (_index_all!(xf); xf.sheets)
 _wb_names(xf::ODSFile) = (_index_all!(xf); xf.names)
 
@@ -182,7 +226,7 @@ function _parse_file_mode(mode::AbstractString)
     m == "r" && return (true, false)
     m == "w" && return (false, true)
     (m == "rw" || m == "wr") && return (true, true)
-    throw(ODSError("Couldn't parse file mode $mode."))
+    return throw(ODSError("Couldn't parse file mode $mode."))
 end
 
 """
@@ -221,17 +265,32 @@ saveods(ods)
 
 See also [`readods`](@ref), [`newods`](@ref).
 """
-function openods(f::Function, source::Union{AbstractString,IO}; mode::AbstractString = "r", enable_cache::Bool = true)
+function openods(
+    f::Function,
+    source::Union{AbstractString,IO};
+    mode::AbstractString="r",
+    enable_cache::Bool=true,
+)
     xf = openods(source; mode, enable_cache)
     result = f(xf)
     xf.writable && saveods(xf)
     return result
 end
 
-function openods(source::Union{AbstractString,IO}; mode::AbstractString = "r", enable_cache::Bool = true)
+function openods(
+    source::Union{AbstractString,IO}; mode::AbstractString="r", enable_cache::Bool=true
+)
     reads, writes = _parse_file_mode(mode)
-    writes && !enable_cache && throw(ODSError("Writing a file (mode \"$mode\") needs `enable_cache=true`."))
-    name = source isa AbstractString ? String(source) : source isa IOBuffer ? "IOBuffer" : "IO"
+    writes &&
+        !enable_cache &&
+        throw(ODSError("Writing a file (mode \"$mode\") needs `enable_cache=true`."))
+    name = if source isa AbstractString
+        String(source)
+    elseif source isa IOBuffer
+        "IOBuffer"
+    else
+        "IO"
+    end
     if !reads                      # "w": a new file
         xf = newods()
         xf.source = name
@@ -266,22 +325,34 @@ sh["B3"]                  # 100.0
 sh["A1:C3"]               # a 3×3 matrix
 ```
 """
-readods(source::Union{AbstractString,IO}) = openods(source; mode = "r", enable_cache = true)
+readods(source::Union{AbstractString,IO}) = openods(source; mode="r", enable_cache=true)
 
 # A read-only, uncached open for a one-shot read of `sheet` (readtable, readdata): only the
 # part of content.xml up to that sheet's end is inflated.
-function _open_through(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer})
+function _open_through(
+    source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer}
+)
     if source isa AbstractString
         isfile(source) || throw(ODSError("File $source not found."))
     end
-    name = source isa AbstractString ? String(source) : source isa IOBuffer ? "IOBuffer" : "IO"
-    return _open_bytes(read(source), name, false; through = sheet)
+    name = if source isa AbstractString
+        String(source)
+    elseif source isa IOBuffer
+        "IOBuffer"
+    else
+        "IO"
+    end
+    return _open_bytes(read(source), name, false; through=sheet)
 end
 
 # `through`: a sheet (name or number) that is all a one-shot read needs; content.xml is
 # then inflated only as far as its end. The file is read-only then.
-function _open_bytes(bytes::Vector{UInt8}, name::String, enable_cache::Bool;
-                     through::Union{Nothing,AbstractString,Integer} = nothing)
+function _open_bytes(
+    bytes::Vector{UInt8},
+    name::String,
+    enable_cache::Bool;
+    through::Union{Nothing,AbstractString,Integer}=nothing,
+)
     container = try
         open_container(bytes)
     catch e
@@ -289,8 +360,11 @@ function _open_bytes(bytes::Vector{UInt8}, name::String, enable_cache::Bool;
         throw(ODSError("$name is not a readable OpenDocument spreadsheet: $(e.msg)"))
     end
     content = try
-        through === nothing || !haspart(container, "content.xml") ? read_xml(container, :content) :
+        if through === nothing || !haspart(container, "content.xml")
+            read_xml(container, :content)
+        else
             content_through_sheet(container, through)
+        end
     catch e
         e isa ArgumentError || rethrow()
         throw(ODSError("$name is not a readable OpenDocument spreadsheet: $(e.msg)"))
@@ -298,8 +372,17 @@ function _open_bytes(bytes::Vector{UInt8}, name::String, enable_cache::Bool;
     content === nothing && throw(ODSError("$name has no content.xml."))
     styles_xml = container.flat === nothing ? read_xml(container, :styles) : nothing
     styles = build_style_index(styles_xml, content)
-    xf = ODSFile(name, container, content, odf_version(content), styles, Worksheet[], NameDef[],
-                 SheetCore.DEFAULT_NULL_DATE, enable_cache)
+    xf = ODSFile(
+        name,
+        container,
+        content,
+        odf_version(content),
+        styles,
+        Worksheet[],
+        NameDef[],
+        SheetCore.DEFAULT_NULL_DATE,
+        enable_cache,
+    )
     xf.scanner = BodyScanner(content)
     return xf
 end
@@ -319,7 +402,7 @@ function _null_date(node)
     XML.next!(c)
     result = SheetCore.DEFAULT_NULL_DATE
     XML.for_each_child!(c) do ch
-        XML.nodetype(ch) === XML.Element || return
+        XML.nodetype(ch) === XML.Element || return nothing
         if XML.tag(ch) == "table:null-date"
             for (k, v) in XML.eachattribute!(ch)
                 if k == "table:date-value"
@@ -328,7 +411,7 @@ function _null_date(node)
                 end
             end
         end
-        XML.skip_element!(ch)
+        return XML.skip_element!(ch)
     end
     return result
 end
@@ -339,10 +422,13 @@ function _read_names(node::XML.LazyNode{String}, scope::Union{Nothing,String})
     c = XML.Cursor(node)
     XML.next!(c)
     XML.for_each_child!(c) do ch
-        XML.nodetype(ch) === XML.Element || return
+        XML.nodetype(ch) === XML.Element || return nothing
         t = XML.tag(ch)
         if t == "table:named-range" || t == "table:named-expression"
-            name = ""; rng = nothing; expr = nothing; base = nothing
+            name = ""
+            rng = nothing
+            expr = nothing
+            base = nothing
             sp = XML.sourcespan(XML.LazyNode(ch))
             for (k, v) in XML.eachattribute!(ch)
                 k == "table:name" && (name = String(v))
@@ -352,15 +438,23 @@ function _read_names(node::XML.LazyNode{String}, scope::Union{Nothing,String})
             end
             isempty(name) || push!(names, NameDef(name, scope, rng, expr, base, sp))
         end
-        XML.skip_element!(ch)
+        return XML.skip_element!(ch)
     end
     return names
 end
 
 # The elements that come after a table's names (ODF 1.3 and LibreOffice's extensions).
-const _AFTER_NAMES = ("table:database-ranges", "table:data-pilot-tables", "table:consolidation", "table:dde-links",
-                      "calcext:conditional-formats", "calcext:sparkline-groups", "loext:sparkline-groups",
-                      "office:event-listeners", "table:named-expressions")
+const _AFTER_NAMES = (
+    "table:database-ranges",
+    "table:data-pilot-tables",
+    "table:consolidation",
+    "table:dde-links",
+    "calcext:conditional-formats",
+    "calcext:sparkline-groups",
+    "loext:sparkline-groups",
+    "office:event-listeners",
+    "table:named-expressions",
+)
 
 # The sheet's own names (inside its table:table), read on first use. Where they are is noted
 # too, or, if it has none, where they would go: before the first element that follows them, or
@@ -369,13 +463,13 @@ function _local_names(ws::Worksheet)
     lock(ws.lock) do
         ws.localnames === nothing || return ws.localnames
         found = NameDef[]
-        ws.entry === nothing && (ws.localnames = found; return found)
+        ws.entry === nothing && (ws.localnames=found; return found)
         c = XML.Cursor(ws.entry.node)
         XML.next!(c)
         span = 0:-1
         at = 0
         XML.for_each_child!(c) do ch
-            XML.nodetype(ch) === XML.Element || return
+            XML.nodetype(ch) === XML.Element || return nothing
             tg = XML.tag(ch)
             if tg == "table:named-expressions"
                 ln = XML.LazyNode(ch)
@@ -384,11 +478,11 @@ function _local_names(ws::Worksheet)
             elseif at == 0 && tg in _AFTER_NAMES
                 at = first(XML.sourcespan(XML.LazyNode(ch)))
             end
-            XML.skip_element!(ch)
+            return XML.skip_element!(ch)
         end
         # none and nothing after them: the table's end tag, found when a name is added
         # (`_names_at!`; finding it here would scan the whole table again)
-        ws.nameedits.at = isempty(span) ? (at:at-1) : span
+        ws.nameedits.at = isempty(span) ? (at:(at - 1)) : span
         ws.localnames = found
         return found
     end
@@ -404,7 +498,11 @@ function _cached_store(ws::Worksheet)::SheetStore
     s === nothing || return s
     lock(ws.lock) do
         if ws.store === nothing
-            ws.store = ws.entry === nothing ? SheetStore() : read_store(ws.entry.node, get_odsfile(ws).styles)
+            ws.store = if ws.entry === nothing
+                SheetStore()
+            else
+                read_store(ws.entry.node, get_odsfile(ws).styles)
+            end
         end
         return ws.store
     end
@@ -414,7 +512,12 @@ end
 function _store_for(ws::Worksheet, rows::AbstractUnitRange{<:Integer})::SheetStore
     (is_cache_enabled(ws) || ws.entry === nothing) && return _cached_store(ws)
     isempty(rows) && return SheetStore(RowData[], ColRun[], CellRange[], nothing)
-    return read_store(ws.entry.node, get_odsfile(ws).styles; skip_before = first(rows), stop_after = last(rows))
+    return read_store(
+        ws.entry.node,
+        get_odsfile(ws).styles;
+        skip_before=first(rows),
+        stop_after=last(rows),
+    )
 end
 _store_for(ws::Worksheet) = _store_for(ws, 1:SheetCore.MAX_ROWS)
 
@@ -448,7 +551,7 @@ function _sheet_index(xf::ODSFile, sheetname::AbstractString)
     name = SheetCore.unquoteit(String(sheetname))
     # indexed to the end (as by any save, or the reference rewriter's first lookup): the index no
     # longer grows, so it is read without the lock
-    if (s = xf.scanner; s === nothing || s.done)
+    if (s=xf.scanner; s === nothing || s.done)
         i = findfirst(s -> s.name == name, xf.sheets)
         return i !== nothing ? i : findfirst(s -> _same_sheetname(s.name, name), xf.sheets)
     end
@@ -458,13 +561,15 @@ function _sheet_index(xf::ODSFile, sheetname::AbstractString)
         while _index_next!(xf)
             xf.sheets[end].name == name && return length(xf.sheets)
         end
-        findfirst(s -> _same_sheetname(s.name, name), xf.sheets)
+        return findfirst(s -> _same_sheetname(s.name, name), xf.sheets)
     end
 end
 # Sheet names (and defined names) match without regard to case as LibreOffice matches them: by
 # simple per-character case mapping, so `Ab` is `AB` but `Straße` is not `STRASSE`, which full
 # case folding made one. Formula references use the same rule (formula/refs.jl).
-_same_sheetname(a::AbstractString, b::AbstractString) = a == b || lowercase(a) == lowercase(b)
+function _same_sheetname(a::AbstractString, b::AbstractString)
+    return a == b || lowercase(a) == lowercase(b)
+end
 
 """
     hassheet(ods::ODSFile, sheetname) -> Bool
@@ -472,18 +577,21 @@ _same_sheetname(a::AbstractString, b::AbstractString) = a == b || lowercase(a) =
 Whether the file has a sheet named `sheetname`. Names match without regard to case, as in
 LibreOffice, which does not allow two sheets whose names differ only in case.
 """
-hassheet(xf::ODSFile, sheetname::AbstractString)::Bool = _sheet_index(xf, sheetname) !== nothing
+hassheet(xf::ODSFile, sheetname::AbstractString)::Bool =
+    _sheet_index(xf, sheetname) !== nothing
 
 function getsheet(xf::ODSFile, sheetname::AbstractString)::Worksheet
     i = _sheet_index(xf, sheetname)
-    i === nothing && throw(ODSError("$(xf.source) does not have a sheet named `$sheetname`."))
+    i === nothing &&
+        throw(ODSError("$(xf.source) does not have a sheet named `$sheetname`."))
     return xf.sheets[i]
 end
 
 function getsheet(xf::ODSFile, i::Integer)::Worksheet
     n = lock(xf.lock) do                         # see `_sheet_index`
-        while length(xf.sheets) < i && _index_next!(xf) end
-        length(xf.sheets)
+        while length(xf.sheets) < i && _index_next!(xf)
+        end
+        return length(xf.sheets)
     end
     1 <= i <= n || throw(ODSError("$(xf.source) has no sheet $i: it has $n sheet(s)."))
     return xf.sheets[i]
@@ -524,8 +632,12 @@ function _find_name(names::Vector{NameDef}, name::AbstractString)
     return nothing
 end
 
-is_workbook_defined_name(xf::ODSFile, name::AbstractString) = _find_name(_wb_names(xf), name) !== nothing
-is_worksheet_defined_name(ws::Worksheet, name::AbstractString) = _find_name(_local_names(ws), name) !== nothing
+function is_workbook_defined_name(xf::ODSFile, name::AbstractString)
+    return _find_name(_wb_names(xf), name) !== nothing
+end
+function is_worksheet_defined_name(ws::Worksheet, name::AbstractString)
+    return _find_name(_local_names(ws), name) !== nothing
+end
 
 """
     get_defined_name_value(dn::NameDef)
@@ -539,8 +651,12 @@ references joined by `~`, `;` or spaces.
 """
 function get_defined_name_value(dn::NameDef)
     v, _, isformula = _name_value(dn)      # src/write/names.jl
-    isformula && throw(ODSError("The defined name `$(dn.name)` is the expression `$(something(dn.expression, dn.range))`, " *
-                                "which OpenDocumentSpreadsheets cannot evaluate."))
+    isformula && throw(
+        ODSError(
+            "The defined name `$(dn.name)` is the expression `$(something(dn.expression, dn.range))`, " *
+            "which OpenDocumentSpreadsheets cannot evaluate.",
+        ),
+    )
     return v
 end
 # (a missing name was a MethodError on `nothing`)
@@ -551,11 +667,16 @@ function get_defined_name_value(xf::ODSFile, name::AbstractString)
 end
 function get_defined_name_value(ws::Worksheet, name::AbstractString)
     dn = _find_name(_local_names(ws), name)
-    dn === nothing && throw(ODSError("`$name` is not a defined name of sheet `$(ws.name)`."))
+    dn === nothing &&
+        throw(ODSError("`$name` is not a defined name of sheet `$(ws.name)`."))
     return get_defined_name_value(dn)
 end
 
-is_defined_name_value_a_reference(v) = v isa Union{SheetCellRef,SheetCellRange,SheetColumnRange,SheetRowRange,NonContiguousRange}
+function is_defined_name_value_a_reference(v)
+    return v isa Union{
+        SheetCellRef,SheetCellRange,SheetColumnRange,SheetRowRange,NonContiguousRange
+    }
+end
 
 """
     defined_names(ods::ODSFile) -> Vector{NameDef}
@@ -578,7 +699,7 @@ so it is computed from the sheet (the cache, or a scan without the cache). An em
 gives `A1:A1` (shown as `empty` when the sheet or its file is displayed). With
 `allow_load=false`, an unread sheet gives `A1:A1` without being read.
 """
-function get_dimension(ws::Worksheet; allow_load::Bool = true)::CellRange
+function get_dimension(ws::Worksheet; allow_load::Bool=true)::CellRange
     fallback = CellRange(CellRef(1, 1), CellRef(1, 1))
     if !allow_load && ws.store === nothing
         return fallback
@@ -588,16 +709,19 @@ end
 
 # The dimension, `nothing` for an empty sheet: the sheet is read if it hasn't been (into the cache,
 # or scanned without it).
-_sheet_dimension(ws::Worksheet) = store_dimension(is_cache_enabled(ws) ? _cached_store(ws) : _store_for(ws))
+function _sheet_dimension(ws::Worksheet)
+    return store_dimension(is_cache_enabled(ws) ? _cached_store(ws) : _store_for(ws))
+end
 
 # The dimension for display (issue #1): `show` reads an unread sheet, as ODS records no used range.
 # A sheet that can't be read shows no size rather than making `show` throw; using it shows the error.
-_display_dimension(ws::Worksheet) = try
-    (_sheet_dimension(ws), true)
-catch e
-    e isa InterruptException && rethrow()
-    (nothing, false)
-end
+_display_dimension(ws::Worksheet) =
+    try
+        (_sheet_dimension(ws), true)
+    catch e
+        e isa InterruptException && rethrow()
+        (nothing, false)
+    end
 
 Base.size(ws::Worksheet) = size(get_dimension(ws))
 
@@ -606,16 +730,36 @@ function Base.show(io::IO, ws::Worksheet)
     rg, ok = _display_dimension(ws)
     if rg !== nothing
         nrow, ncol = size(rg)
-        print(io, nrow, "×", ncol, " OpenDocumentSpreadsheets.Worksheet: [\"", ws.name, "\"](", rg, ")", hidden)
+        print(
+            io,
+            nrow,
+            "×",
+            ncol,
+            " OpenDocumentSpreadsheets.Worksheet: [\"",
+            ws.name,
+            "\"](",
+            rg,
+            ")",
+            hidden,
+        )
     else
-        print(io, "OpenDocumentSpreadsheets.Worksheet: [\"", ws.name, "\"]", ok ? " (empty)" : "", hidden)
+        print(
+            io,
+            "OpenDocumentSpreadsheets.Worksheet: [\"",
+            ws.name,
+            "\"]",
+            ok ? " (empty)" : "",
+            hidden,
+        )
     end
 end
 
 function Base.show(io::IO, xf::ODSFile)
     n = sheetcount(xf)
     src = xf.source in ("IOBuffer", "IO") ? xf.source : repr(xf.source)
-    print(io, "ODSFile(", src, ") containing ", n, n == 1 ? " Worksheet\n" : " Worksheets\n")
+    print(
+        io, "ODSFile(", src, ") containing ", n, n == 1 ? " Worksheet\n" : " Worksheets\n"
+    )
     @printf(io, "%21s %-13s %-13s\n", "sheetname", "size", "range")
     print(io, "-"^(21 + 1 + 13 + 1 + 13))
     for s in _sheets(xf)

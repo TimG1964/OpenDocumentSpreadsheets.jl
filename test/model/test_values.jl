@@ -2,13 +2,22 @@
 # text content, and the LibreOffice-written lo-values fixture.
 
 using Dates
-using OpenDocumentSpreadsheets: parse_odf_date, parse_odf_duration, duration_value, _is_intlike, getcell, Cell, EmptyCell, getFormula
+using OpenDocumentSpreadsheets:
+    parse_odf_date,
+    parse_odf_duration,
+    duration_value,
+    _is_intlike,
+    getcell,
+    Cell,
+    EmptyCell,
+    getFormula
 
 @testset "parse_odf_date" begin
     @test parse_odf_date("2024-03-05") === Date(2024, 3, 5)
     @test parse_odf_date("2024-03-05T13:45:30") == DateTime(2024, 3, 5, 13, 45, 30)
     @test parse_odf_date("2024-03-05T13:45:30.25") == DateTime(2024, 3, 5, 13, 45, 30, 250)
-    @test parse_odf_date("2024-03-05T13:45:30.123456") == DateTime(2024, 3, 5, 13, 45, 30, 123)
+    @test parse_odf_date("2024-03-05T13:45:30.123456") ==
+        DateTime(2024, 3, 5, 13, 45, 30, 123)
     @test parse_odf_date("2024-03-05T13:45") == DateTime(2024, 3, 5, 13, 45)
     @test parse_odf_date("2024-03-05T00:00:00Z") == DateTime(2024, 3, 5)
     @test parse_odf_date("0100-01-01") == Date(100, 1, 1)
@@ -21,7 +30,7 @@ using OpenDocumentSpreadsheets: parse_odf_date, parse_odf_duration, duration_val
 end
 
 @testset "parse_odf_duration" begin
-    ns(h, m = 0, s = 0) = (Int64(h) * 3600 + m * 60 + s) * 1_000_000_000   # Int64 on 32-bit too
+    ns(h, m=0, s=0) = (Int64(h) * 3600 + m * 60 + s) * 1_000_000_000   # Int64 on 32-bit too
     @test parse_odf_duration("PT13H45M30S") == ns(13, 45, 30)
     @test parse_odf_duration("PT00H00M00S") == 0
     @test parse_odf_duration("PT36H00M00S") == ns(36)
@@ -129,17 +138,34 @@ const LO_VALUES = [
     "err 502" => (missing, :error),
     "err 504" => (missing, :error),
 ]
-const LO_ERRORS = Dict("err DIV0" => "#DIV/0!", "err NA" => "#N/A", "err NAME" => "#NAME?",
-    "err VALUE" => "#VALUE!", "err NUM" => "Err:502", "err REF" => "#REF!", "err NULL" => "#NULL!",
-    "err 502" => "#NUM!", "err 504" => "#VALUE!")
-const LO_FORMULAS = Dict("formula num" => "=1+1", "formula str" => "=\"abc\"", "formula empty str" => "=\"\"",
-    "formula bool" => "=1=1", "formula date" => "=DATE(2024,3,5)", "formula time" => "=TIME(1,2,3)",
-    "err DIV0" => "=1/0", "err NAME" => "=nosuchfn(1)", "err REF" => "=#REF!",
-    "err NULL" => "=SUM(A1:A2 ! B5:B6)", "err 504" => "=SUM(1,\"x\",)")
+const LO_ERRORS = Dict(
+    "err DIV0" => "#DIV/0!",
+    "err NA" => "#N/A",
+    "err NAME" => "#NAME?",
+    "err VALUE" => "#VALUE!",
+    "err NUM" => "Err:502",
+    "err REF" => "#REF!",
+    "err NULL" => "#NULL!",
+    "err 502" => "#NUM!",
+    "err 504" => "#VALUE!",
+)
+const LO_FORMULAS = Dict(
+    "formula num" => "=1+1",
+    "formula str" => "=\"abc\"",
+    "formula empty str" => "=\"\"",
+    "formula bool" => "=1=1",
+    "formula date" => "=DATE(2024,3,5)",
+    "formula time" => "=TIME(1,2,3)",
+    "err DIV0" => "=1/0",
+    "err NAME" => "=nosuchfn(1)",
+    "err REF" => "=#REF!",
+    "err NULL" => "=SUM(A1:A2 ! B5:B6)",
+    "err 504" => "=SUM(1,\"x\",)",
+)
 
 @testset "lo-values fixture ($ext)" for ext in ("ods", "fods")
     for cache in (true, false)
-        xf = openods(joinpath(DATA, "lo-values.$ext"); enable_cache = cache)
+        xf = openods(joinpath(DATA, "lo-values.$ext"); enable_cache=cache)
         ws = xf["V"]
         @test OpenDocumentSpreadsheets.get_dimension(ws) == SheetCore.CellRange("A1:B78")
         labels = ws["A1:A78"]
@@ -157,7 +183,8 @@ const LO_FORMULAS = Dict("formula num" => "=1+1", "formula str" => "=\"abc\"", "
                 @test c isa Cell && c.datatype === dt
                 @test isequal(getdata(ws, c), v)
             end
-            haskey(LO_ERRORS, label) && @test geterror(ws, r, 2) == LO_ERRORS[label] && iserror(ws, r, 2)
+            haskey(LO_ERRORS, label) &&
+                @test geterror(ws, r, 2) == LO_ERRORS[label] && iserror(ws, r, 2)
             haskey(LO_ERRORS, label) || @test !iserror(ws, r, 2) && geterror(ws, r, 2) == ""
             haskey(LO_FORMULAS, label) && @test getFormula(ws, r, 2) == LO_FORMULAS[label]
         end
@@ -172,27 +199,40 @@ const LO_FORMULAS = Dict("formula num" => "=1+1", "formula str" => "=\"abc\"", "
 end
 
 # A flat document written by hand, opened from memory.
-const NS_ALL = join([
-    "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\"",
-    "xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\"",
-    "xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\"",
-    "xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\"",
-    "xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\"",
-    "xmlns:xlink=\"http://www.w3.org/1999/xlink\"",
-    "xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\"",
-    "xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\""], " ")
-fods(body; styles = "", named = "") = """<?xml version="1.0" encoding="UTF-8"?>
+const NS_ALL = join(
+    [
+        "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\"",
+        "xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\"",
+        "xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\"",
+        "xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\"",
+        "xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\"",
+        "xmlns:xlink=\"http://www.w3.org/1999/xlink\"",
+        "xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\"",
+        "xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\"",
+    ],
+    " ",
+)
+function fods(body; styles="", named="")
+    return """<?xml version="1.0" encoding="UTF-8"?>
 <office:document $NS_ALL office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
 <office:styles>$styles</office:styles><office:body><office:spreadsheet>$body$named</office:spreadsheet></office:body></office:document>"""
-open_fods(body; cache = true, kw...) = openods(IOBuffer(fods(body; kw...)); enable_cache = cache)
+end
+function open_fods(body; cache=true, kw...)
+    return openods(IOBuffer(fods(body; kw...)); enable_cache=cache)
+end
 
 @testset "text content" begin
     cell(x) = "<table:table name=\"x\"><table:table-row><table:table-cell office:value-type=\"string\">$x</table:table-cell></table:table-row></table:table>"
     rd(x) = open_fods(replace(cell(x), "name=" => "table:name="))[1]["A1"]
-    @test rd("<text:p>a<text:span>b<text:span>c</text:span></text:span>d</text:p>") == "abcd"
+    @test rd("<text:p>a<text:span>b<text:span>c</text:span></text:span>d</text:p>") ==
+        "abcd"
     @test rd("<text:p>a<text:s text:c=\"0\"/>b</text:p>") == "a b"      # LibreOffice: one space
-    @test rd("<text:p>x<office:annotation><text:p>note</text:p></office:annotation>y</text:p>") == "xy"
-    @test rd("<office:annotation><text:p>note</text:p></office:annotation><text:p>v</text:p>") == "v"
+    @test rd(
+        "<text:p>x<office:annotation><text:p>note</text:p></office:annotation>y</text:p>"
+    ) == "xy"
+    @test rd(
+        "<office:annotation><text:p>note</text:p></office:annotation><text:p>v</text:p>"
+    ) == "v"
     @test rd("<text:h>head</text:h><text:p>body</text:p>") == "head\nbody"
     @test rd("<text:p><![CDATA[a<b]]></text:p>") == "a<b"
     @test rd("<text:p>a\r\nb</text:p>") == "a\nb"
@@ -218,17 +258,39 @@ end
     <style:style style:name="dt" style:family="table-cell" style:data-style-name="DT"/>
     <style:style style:name="loop1" style:family="table-cell" style:parent-style-name="loop2"/>
     <style:style style:name="loop2" style:family="table-cell" style:parent-style-name="loop1"/>"""
-    v(style) = "<table:table-cell" * (style === nothing ? "" : " table:style-name=\"$style\"") * " office:value-type=\"float\" office:value=\"3\"/>"
-    body = "<table:table table:name=\"S\"><table:table-column table:number-columns-repeated=\"2\"/>" *
+    v(style) =
+        "<table:table-cell" *
+        (style === nothing ? "" : " table:style-name=\"$style\"") *
+        " office:value-type=\"float\" office:value=\"3\"/>"
+    body =
+        "<table:table table:name=\"S\"><table:table-column table:number-columns-repeated=\"2\"/>" *
         "<table:table-column table:default-cell-style-name=\"dec\"/>" *
-        "<table:table-row>" * join(v.([nothing, "dec", nothing, "child", "whole", "mapped", "sci", "frac", "loop1", "nosuch"])) * "</table:table-row>" *
-        "<table:table-row table:default-cell-style-name=\"dec\">" * v(nothing) * "</table:table-row>" *
+        "<table:table-row>" *
+        join(
+            v.([
+                nothing,
+                "dec",
+                nothing,
+                "child",
+                "whole",
+                "mapped",
+                "sci",
+                "frac",
+                "loop1",
+                "nosuch",
+            ]),
+        ) *
+        "</table:table-row>" *
+        "<table:table-row table:default-cell-style-name=\"dec\">" *
+        v(nothing) *
+        "</table:table-row>" *
         "<table:table-row><table:table-cell table:style-name=\"dt\" office:value-type=\"date\" office:date-value=\"2024-01-02\"/></table:table-row>" *
         "</table:table>"
     for cache in (true, false)
         ws = open_fods(body; styles, cache)[1]
         @test ws["A1:J1"] == Any[3 3.0 3.0 3.0 3 3.0 3.0 3.0 3 3]
-        @test typeof.(ws["A1:J1"]) == [Int64 Float64 Float64 Float64 Int64 Float64 Float64 Float64 Int64 Int64]
+        @test typeof.(ws["A1:J1"]) ==
+            [Int64 Float64 Float64 Float64 Int64 Float64 Float64 Float64 Int64 Int64]
         @test ws["A2"] === 3.0                   # the row's default style
         @test ws["A3"] == DateTime(2024, 1, 2)   # a date style showing a time
         @test getcell(ws, "C1").style == "dec"   # the column's default style
@@ -250,23 +312,32 @@ end
     ws = open_fods(body)[1]
     @test isequal(ws["A1:H1"], Any[0.0 missing missing true missing missing 2.5 missing])
     @test getcell(ws, "B1") isa EmptyCell
-    @test getcell(ws, "H1") isa Cell && getcell(ws, "H1").datatype === :empty && getFormula(ws, "H1") == "=A1"
+    @test getcell(ws, "H1") isa Cell &&
+        getcell(ws, "H1").datatype === :empty &&
+        getFormula(ws, "H1") == "=A1"
     @test !isempty(getcell(ws, "H1"))
 end
 
 @testset "counts, spans and spaces from a file" begin
     using OpenDocumentSpreadsheets: _file_count, _space_count, _parse_float
-    MR, MC = OpenDocumentSpreadsheets.SheetCore.MAX_ROWS, OpenDocumentSpreadsheets.SheetCore.MAX_COLS
+    MR, MC = OpenDocumentSpreadsheets.SheetCore.MAX_ROWS,
+    OpenDocumentSpreadsheets.SheetCore.MAX_COLS
     # counts are read as Int64, so a 32-bit build reads 3000000000 as a 64-bit one does
     @test _file_count("3000000000", 1, 1, MR) === MR
     @test _file_count("99999999999999999999", 1, 1, MR) === MR       # too long for Int64: past the end
-    @test _file_count("x", 1, 1, MR) === 1 && _file_count("-3", 1, 1, MR) === 1 && _file_count(" 7 ", 1, 1, MR) === 7
+    @test _file_count("x", 1, 1, MR) === 1 &&
+        _file_count("-3", 1, 1, MR) === 1 &&
+        _file_count(" 7 ", 1, 1, MR) === 7
     # spaces as LibreOffice reads them: not 1 to 2^31 - 1 is one space; past 2^24, cut
     @test _space_count(nothing) === 1 && _space_count("5") === 5
-    @test _space_count("3000000000") === 1 && _space_count("-4") === 1 && _space_count("x") === 1
+    @test _space_count("3000000000") === 1 &&
+        _space_count("-4") === 1 &&
+        _space_count("x") === 1
     @test _space_count("2000000000") === 1 << 24
     # LibreOffice reads INF, -inf and NaN as 0
-    @test _parse_float("INF") === 0.0 && _parse_float("-inf") === 0.0 && _parse_float("NaN") === 0.0
+    @test _parse_float("INF") === 0.0 &&
+        _parse_float("-inf") === 0.0 &&
+        _parse_float("NaN") === 0.0
     # a year too long for any date is no date (it threw OverflowError)
     @test parse_odf_date("99999999999999999999-01-01") === nothing
     @test parse_odf_date("123456789-01-01") == Date(123456789, 1, 1)
@@ -288,6 +359,7 @@ end
         @test ws["B3"] == "a b   c"
         @test ws["C3"] === 0.0
         # the repeated row stops at the sheet's end, so the row after it is past the end
-        @test OpenDocumentSpreadsheets.get_dimension(ws) == OpenDocumentSpreadsheets.SheetCore.CellRange("A1:C3")
+        @test OpenDocumentSpreadsheets.get_dimension(ws) ==
+            OpenDocumentSpreadsheets.SheetCore.CellRange("A1:C3")
     end
 end

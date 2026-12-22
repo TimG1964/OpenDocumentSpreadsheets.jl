@@ -7,12 +7,32 @@ function _on_sheet(xf::ODSFile, ref::AbstractString)
     r = _tryparse_sheet_ref(String(ref))
     r isa SheetCellRef && return getsheet(xf, r.sheet), r.cellref
     r isa SheetCellRange && return getsheet(xf, r.sheet), r.rng
-    throw(ODSError("`$ref` is not a cell or range with its sheet (`\"Sheet1.A1\"`, `\"Sheet1.A1:B2\"`)."))
+    return throw(
+        ODSError(
+            "`$ref` is not a cell or range with its sheet (`\"Sheet1.A1\"`, `\"Sheet1.A1:B2\"`).",
+        ),
+    )
 end
 
-for f in (:addComment, :deleteComment, :getComment, :addThreadedComment, :addThreadedReply, :deleteThreadedComment,
-          :getThreadedComment, :setThreadedCommentResolved, :addHyperlink, :deleteHyperlink, :getHyperlink, :addImage,
-          :deleteImage, :getDataValidation, :getConditionalFormats, :setFormula, :setColoredDataBars)
+for f in (
+    :addComment,
+    :deleteComment,
+    :getComment,
+    :addThreadedComment,
+    :addThreadedReply,
+    :deleteThreadedComment,
+    :getThreadedComment,
+    :setThreadedCommentResolved,
+    :addHyperlink,
+    :deleteHyperlink,
+    :getHyperlink,
+    :addImage,
+    :deleteImage,
+    :getDataValidation,
+    :getConditionalFormats,
+    :setFormula,
+    :setColoredDataBars,
+)
     @eval begin
         """
             $($(string(f)))(ods::ODSFile, "Sheet1.A1", args...; kw...)

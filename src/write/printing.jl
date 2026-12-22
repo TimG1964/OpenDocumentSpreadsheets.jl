@@ -14,30 +14,49 @@
 # of its own, `PageStyle_<sheet>` as LibreOffice names the ones its import makes, made from the one it
 # had (or LibreOffice's default), and its table style names it (a derived table style).
 
-const PAPER_SIZES = (letter = 1, tabloid = 3, ledger = 4, legal = 5, executive = 7,
-                     A3 = 8, A4 = 9, A5 = 11, B4 = 12, B5 = 13)
+const PAPER_SIZES = (
+    letter=1, tabloid=3, ledger=4, legal=5, executive=7, A3=8, A4=9, A5=11, B4=12, B5=13
+)
 
 # Excel's paper numbers and the sizes (cm, portrait) LibreOffice's import gives them.
-const _EXCEL_PAPER = Dict(1 => (21.59, 27.94), 3 => (27.94, 43.18), 4 => (43.18, 27.94), 5 => (21.59, 35.56),   # ledger: wide, as the import gives it
-                          7 => (18.415, 26.67), 8 => (29.7, 42.0), 9 => (21.001, 29.7), 11 => (14.801, 21.001),
-                          12 => (25.7, 36.4), 13 => (18.2, 25.7), 70 => (10.5, 14.801))
+const _EXCEL_PAPER = Dict(
+    1 => (21.59, 27.94),
+    3 => (27.94, 43.18),
+    4 => (43.18, 27.94),
+    5 => (21.59, 35.56),   # ledger: wide, as the import gives it
+    7 => (18.415, 26.67),
+    8 => (29.7, 42.0),
+    9 => (21.001, 29.7),
+    11 => (14.801, 21.001),
+    12 => (25.7, 36.4),
+    13 => (18.2, 25.7),
+    70 => (10.5, 14.801),
+)
 
 const _IN = 2.54
 const _HF_GAP_CM = 0.423                        # LibreOffice's import: the header's height less its spacing
 
 # LibreOffice's default page style (a new document's `Default`), used for a sheet that names none.
-const _LO_DEFAULT_MASTER = "<style:master-page style:name=\"Default\" style:page-layout-name=\"pm1\">" *
+const _LO_DEFAULT_MASTER =
+    "<style:master-page style:name=\"Default\" style:page-layout-name=\"pm1\">" *
     "<style:header><text:p><text:sheet-name>???</text:sheet-name></text:p></style:header>" *
     "<style:header-left style:display=\"false\"/><style:header-first style:display=\"false\"/>" *
     "<style:footer><text:p>Page <text:page-number>1</text:page-number></text:p></style:footer>" *
     "<style:footer-left style:display=\"false\"/><style:footer-first style:display=\"false\"/></style:master-page>"
-const _LO_DEFAULT_LAYOUT = "<style:page-layout style:name=\"pm1\"><style:page-layout-properties style:writing-mode=\"lr-tb\"/>" *
+const _LO_DEFAULT_LAYOUT =
+    "<style:page-layout style:name=\"pm1\"><style:page-layout-properties style:writing-mode=\"lr-tb\"/>" *
     "<style:header-style><style:header-footer-properties fo:min-height=\"0.75cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:margin-bottom=\"0.25cm\"/></style:header-style>" *
     "<style:footer-style><style:header-footer-properties fo:min-height=\"0.75cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:margin-top=\"0.25cm\"/></style:footer-style></style:page-layout>"
 const _LO_MARGIN_CM = 2.0                       # LibreOffice's page margins when the layout gives none
 
-const _REGION_TAGS = ("style:header", "style:header-left", "style:header-first",
-                      "style:footer", "style:footer-left", "style:footer-first")
+const _REGION_TAGS = (
+    "style:header",
+    "style:header-left",
+    "style:header-first",
+    "style:footer",
+    "style:footer-left",
+    "style:footer-first",
+)
 
 #
 # The styles document
@@ -50,9 +69,12 @@ function _styles_doc(xf::ODSFile)
     return something(read_xml(xf.container, :styles), "")
 end
 
-_attr_pairs(tag::AbstractString) = Pair{String,String}[String(k) => _unquote_attr(v)
-                                                       for (k, v) in _raw_attrs(tag)]
-_get(v::Vector{Pair{String,String}}, k, default = nothing) = (i = findfirst(p -> p.first == k, v); i === nothing ? default : v[i].second)
+function _attr_pairs(tag::AbstractString)
+    return Pair{String,String}[String(k) => _unquote_attr(v) for (k, v) in _raw_attrs(tag)]
+end
+function _get(v::Vector{Pair{String,String}}, k, default=nothing)
+    return (i=findfirst(p -> p.first == k, v); i === nothing ? default : v[i].second)
+end
 function _put!(v::Vector{Pair{String,String}}, k, x)
     i = findfirst(p -> p.first == k, v)
     if x === nothing
@@ -64,7 +86,12 @@ function _put!(v::Vector{Pair{String,String}}, k, x)
 end
 
 # The style sections of a document (styles.xml, or a flat document) where named styles are.
-const _STYLE_SECTIONS = ("office:font-face-decls", "office:styles", "office:automatic-styles", "office:master-styles")
+const _STYLE_SECTIONS = (
+    "office:font-face-decls",
+    "office:styles",
+    "office:automatic-styles",
+    "office:master-styles",
+)
 
 # The element `<tag style:name="name" …>` of a document's style sections, as text, or nothing. Read
 # as XML.jl trees: any quoting, and names with any character.
@@ -98,10 +125,10 @@ function _children(x::AbstractString)
         XML.nodetype(c) === XML.Element && break
     end
     XML.for_each_child!(c) do ch
-        XML.nodetype(ch) === XML.Element || return
+        XML.nodetype(ch) === XML.Element || return nothing
         ln = XML.LazyNode(ch)
         push!(out, String(XML.tag(ch)) => String(XML.sourcetext(ln)))
-        XML.skip_element!(ch)
+        return XML.skip_element!(ch)
     end
     return out
 end
@@ -110,28 +137,57 @@ end
 # Reading a sheet's page style
 #
 
-_cm_attr(v::Vector{Pair{String,String}}, k, default) = something(_length_cm(_get(v, k)), default)
-_shown(regions, tag) = (i = findfirst(p -> p.first == tag, regions); i !== nothing &&
-    _get(_attr_pairs(SubString(regions[i].second, 1, _start_tag_end(regions[i].second))), "style:display") != "false")
+function _cm_attr(v::Vector{Pair{String,String}}, k, default)
+    return something(_length_cm(_get(v, k)), default)
+end
+function _shown(regions, tag)
+    return (
+        i=findfirst(p -> p.first == tag, regions);
+        i !== nothing &&
+            _get(
+                _attr_pairs(
+                    SubString(regions[i].second, 1, _start_tag_end(regions[i].second))
+                ),
+                "style:display",
+            ) != "false"
+    )
+end
 
 function _print_state(ws::Worksheet)
     ws.print === nothing || return ws.print
     xf = get_odsfile(ws)
     doc = _styles_doc(xf)
     mname = something(_sheet_props(ws).master, "Default")
-    mx = haskey(xf.pageedits.pages, mname) ? xf.pageedits.pages[mname][1] : _named_element(doc, "style:master-page", mname)
+    mx = if haskey(xf.pageedits.pages, mname)
+        xf.pageedits.pages[mname][1]
+    else
+        _named_element(doc, "style:master-page", mname)
+    end
     mx === nothing && (mx = _LO_DEFAULT_MASTER)
     mtag = _attr_pairs(SubString(mx, 1, _start_tag_end(mx)))
     lname = _get(mtag, "style:page-layout-name", "")
-    lx = haskey(xf.pageedits.pages, mname) ? xf.pageedits.pages[mname][2] : _named_element(doc, "style:page-layout", lname)
+    lx = if haskey(xf.pageedits.pages, mname)
+        xf.pageedits.pages[mname][2]
+    else
+        _named_element(doc, "style:page-layout", lname)
+    end
     lx === nothing && (lx = _LO_DEFAULT_LAYOUT)
     regions = _children(mx)
-    lattrs = filter(p -> p.first != "style:name", _attr_pairs(SubString(lx, 1, _start_tag_end(lx))))
-    lprops = Pair{String,String}[]; linner = ""; hprops = Pair{String,String}[]; fprops = Pair{String,String}[]
+    lattrs = filter(
+        p -> p.first != "style:name", _attr_pairs(SubString(lx, 1, _start_tag_end(lx)))
+    )
+    lprops = Pair{String,String}[]
+    linner = ""
+    hprops = Pair{String,String}[]
+    fprops = Pair{String,String}[]
     for (tag, x) in _children(lx)
         if tag == "style:page-layout-properties"
             lprops = _attr_pairs(SubString(x, 1, _start_tag_end(x)))
-            linner = endswith(x, "/>") ? "" : x[nextind(x, _start_tag_end(x)):prevind(x, first(findlast("</", x)))]
+            linner = if endswith(x, "/>")
+                ""
+            else
+                x[nextind(x, _start_tag_end(x)):prevind(x, first(findlast("</", x)))]
+            end
         elseif tag in ("style:header-style", "style:footer-style")
             m = _first_start_tag(x, "style:header-footer-properties")
             pr = m === nothing ? Pair{String,String}[] : _attr_pairs(m)
@@ -140,18 +196,39 @@ function _print_state(ws::Worksheet)
     end
     # Excel's margins, as LibreOffice's import maps them: with a header shown, the page's top
     # margin is the header's distance and the header's height the rest of Excel's top margin
-    L = _cm_attr(lprops, "fo:margin-left", _LO_MARGIN_CM); R = _cm_attr(lprops, "fo:margin-right", _LO_MARGIN_CM)
-    T = _cm_attr(lprops, "fo:margin-top", _LO_MARGIN_CM); B = _cm_attr(lprops, "fo:margin-bottom", _LO_MARGIN_CM)
-    H = 0.3 * _IN; F = 0.3 * _IN
+    L = _cm_attr(lprops, "fo:margin-left", _LO_MARGIN_CM)
+    R = _cm_attr(lprops, "fo:margin-right", _LO_MARGIN_CM)
+    T = _cm_attr(lprops, "fo:margin-top", _LO_MARGIN_CM)
+    B = _cm_attr(lprops, "fo:margin-bottom", _LO_MARGIN_CM)
+    H = 0.3 * _IN
+    F = 0.3 * _IN
     if _shown(regions, "style:header")
-        H = T; T += _cm_attr(hprops, "fo:min-height", 0.0)
+        H = T
+        T += _cm_attr(hprops, "fo:min-height", 0.0)
     end
     if _shown(regions, "style:footer")
-        F = B; B += _cm_attr(fprops, "fo:min-height", 0.0)
+        F = B
+        B += _cm_attr(fprops, "fo:min-height", 0.0)
     end
-    keep = filter(p -> !(p.first in ("style:name", "style:display-name", "style:page-layout-name")), mtag)
-    ws.print = PrintState(mname, keep, regions, lattrs, lprops, linner, hprops, fprops,
-                          [L, R, T, B, H, F] ./ _IN, false, false, _print_area_now(ws), false)
+    keep = filter(
+        p -> !(p.first in ("style:name", "style:display-name", "style:page-layout-name")),
+        mtag,
+    )
+    ws.print = PrintState(
+        mname,
+        keep,
+        regions,
+        lattrs,
+        lprops,
+        linner,
+        hprops,
+        fprops,
+        [L, R, T, B, H, F] ./ _IN,
+        false,
+        false,
+        _print_area_now(ws),
+        false,
+    )
     return ws.print
 end
 
@@ -165,12 +242,13 @@ end
 # Writing a sheet's page style
 #
 
-_cm_text(x::Real) = _length_text(round(Float64(x); digits = 3))
+_cm_text(x::Real) = _length_text(round(Float64(x); digits=3))
 
 # LibreOffice's margins from Excel's.
 function _apply_margins!(p::PrintState)
     L, R, T, B, H, F = p.margins .* _IN
-    _put!(p.lprops, "fo:margin-left", _cm_text(L)); _put!(p.lprops, "fo:margin-right", _cm_text(R))
+    _put!(p.lprops, "fo:margin-left", _cm_text(L))
+    _put!(p.lprops, "fo:margin-right", _cm_text(R))
     if _shown(p.regions, "style:header")
         _put!(p.lprops, "fo:margin-top", _cm_text(H))
         _put!(p.hprops, "fo:min-height", _cm_text(max(0.0, T - H)))
@@ -185,7 +263,7 @@ function _apply_margins!(p::PrintState)
     else
         _put!(p.lprops, "fo:margin-bottom", _cm_text(B))
     end
-    return
+    return nothing
 end
 
 _attrs_xml(v) = join(" " * k * "=\"" * _escape_attr(x) * "\"" for (k, x) in v)
@@ -199,23 +277,45 @@ function _page_changed!(ws::Worksheet)
         doc = _styles_doc(xf)
         k = 1
         name(k) = "PageStyle_odsf$k"
-        while haskey(xf.pageedits.pages, name(k)) || occursin("style:name=\"$(name(k))\"", doc)
+        while haskey(xf.pageedits.pages, name(k)) ||
+              occursin("style:name=\"$(name(k))\"", doc)
             k += 1
         end
         p.master = name(k)
         p.page_changed = true
     end
     lname = "pm_" * p.master
-    master = "<style:master-page style:name=\"" * p.master * "\" style:display-name=\"" * _escape_attr("PageStyle_" * ws.name) *
-             "\" style:page-layout-name=\"" * lname * "\"" * _attrs_xml(p.mattrs) * ">" * join(last.(p.regions)) * "</style:master-page>"
-    layout = "<style:page-layout style:name=\"" * lname * "\"" * _attrs_xml(p.lattrs) * ">" *
-             "<style:page-layout-properties" * _attrs_xml(p.lprops) * (isempty(p.linner) ? "/>" : ">" * p.linner * "</style:page-layout-properties>") *
-             "<style:header-style><style:header-footer-properties" * _attrs_xml(p.hprops) * "/></style:header-style>" *
-             "<style:footer-style><style:header-footer-properties" * _attrs_xml(p.fprops) * "/></style:footer-style></style:page-layout>"
+    master =
+        "<style:master-page style:name=\"" *
+        p.master *
+        "\" style:display-name=\"" *
+        _escape_attr("PageStyle_" * ws.name) *
+        "\" style:page-layout-name=\"" *
+        lname *
+        "\"" *
+        _attrs_xml(p.mattrs) *
+        ">" *
+        join(last.(p.regions)) *
+        "</style:master-page>"
+    layout =
+        "<style:page-layout style:name=\"" *
+        lname *
+        "\"" *
+        _attrs_xml(p.lattrs) *
+        ">" *
+        "<style:page-layout-properties" *
+        _attrs_xml(p.lprops) *
+        (isempty(p.linner) ? "/>" : ">" * p.linner * "</style:page-layout-properties>") *
+        "<style:header-style><style:header-footer-properties" *
+        _attrs_xml(p.hprops) *
+        "/></style:header-style>" *
+        "<style:footer-style><style:header-footer-properties" *
+        _attrs_xml(p.fprops) *
+        "/></style:footer-style></style:page-layout>"
     xf.pageedits.pages[p.master] = (master, layout)
     sp = _sheet_props(ws)
-    sp.master == p.master || _restyle_table!(ws, sp.display, sp.tabcolor; master = p.master)
-    return
+    sp.master == p.master || _restyle_table!(ws, sp.display, sp.tabcolor; master=p.master)
+    return nothing
 end
 
 # The page styles and text styles to write: those a sheet names now.
@@ -224,13 +324,27 @@ function _page_styles_xml(xf::ODSFile)
     used = Set{String}()
     for ws in xf.sheets
         p = ws.props
-        m = p === nothing ? (ws.entry === nothing ? nothing : _table_style_master(_table_style_xml(xf, something(_table_style_name(ws), "")))) : p.master
+        m = if p === nothing
+            (
+                if ws.entry === nothing
+                    nothing
+                else
+                    _table_style_master(
+                        _table_style_xml(xf, something(_table_style_name(ws), ""))
+                    )
+                end
+            )
+        else
+            p.master
+        end
         m === nothing || push!(used, m)
     end
-    masters = IOBuffer(); autos = IOBuffer()
-    for (n, (m, l)) in sort!(collect(xf.pageedits.pages); by = first)
+    masters = IOBuffer()
+    autos = IOBuffer()
+    for (n, (m, l)) in sort!(collect(xf.pageedits.pages); by=first)
         n in used || continue
-        print(masters, m); print(autos, l)
+        print(masters, m)
+        print(autos, l)
     end
     foreach(t -> print(autos, t.second), xf.pageedits.text)
     return String(take!(autos)), String(take!(masters))
@@ -264,71 +378,154 @@ Also:
 A sheet gets a page style of its own on its first change (`PageStyle_<sheet>`), made from the one
 it had.
 """
-function setPageSetup(ws::Worksheet; orientation::Union{Nothing,Symbol} = nothing, paperSize::Union{Nothing,Symbol,Integer} = nothing,
-                      scale::Union{Nothing,Integer} = nothing, fitToWidth::Union{Nothing,Integer} = nothing,
-                      fitToHeight::Union{Nothing,Integer} = nothing, paperWidth::Union{Nothing,Real} = nothing,
-                      paperHeight::Union{Nothing,Real} = nothing, unit::Symbol = :cm, scaleToPages::Union{Nothing,Integer} = nothing)
+function setPageSetup(
+    ws::Worksheet;
+    orientation::Union{Nothing,Symbol}=nothing,
+    paperSize::Union{Nothing,Symbol,Integer}=nothing,
+    scale::Union{Nothing,Integer}=nothing,
+    fitToWidth::Union{Nothing,Integer}=nothing,
+    fitToHeight::Union{Nothing,Integer}=nothing,
+    paperWidth::Union{Nothing,Real}=nothing,
+    paperHeight::Union{Nothing,Real}=nothing,
+    unit::Symbol=:cm,
+    scaleToPages::Union{Nothing,Integer}=nothing,
+)
     _require_writable(ws, "set up the page")
-    haskey(_CM_PER, unit) || throw(ODSError("Invalid unit `:$unit`: give :cm, :mm, :in or :pt."))
+    haskey(_CM_PER, unit) ||
+        throw(ODSError("Invalid unit `:$unit`: give :cm, :mm, :in or :pt."))
     custom = paperWidth !== nothing || paperHeight !== nothing
-    custom && paperSize !== nothing && throw(ODSError("Give `paperSize` or `paperWidth`/`paperHeight`, not both."))
+    custom &&
+        paperSize !== nothing &&
+        throw(ODSError("Give `paperSize` or `paperWidth`/`paperHeight`, not both."))
     for (k, v) in (("paperWidth", paperWidth), ("paperHeight", paperHeight))
-        v === nothing || (isfinite(v) && v > 0) || throw(ODSError("`$k` must be a positive length. Found `$v`."))
+        v === nothing ||
+            (isfinite(v) && v > 0) ||
+            throw(ODSError("`$k` must be a positive length. Found `$v`."))
     end
     fit = fitToWidth !== nothing || fitToHeight !== nothing
     if scaleToPages !== nothing
-        (fit || scale !== nothing) && throw(ODSError("Give one of `scale`, `fitToWidth`/`fitToHeight` and `scaleToPages`: LibreOffice uses one of them."))
-        1 <= scaleToPages <= 32767 || throw(ODSError("Invalid `scaleToPages` $scaleToPages. Must be from 1 to 32767."))
+        (fit || scale !== nothing) && throw(
+            ODSError(
+                "Give one of `scale`, `fitToWidth`/`fitToHeight` and `scaleToPages`: LibreOffice uses one of them.",
+            ),
+        )
+        1 <= scaleToPages <= 32767 || throw(
+            ODSError("Invalid `scaleToPages` $scaleToPages. Must be from 1 to 32767.")
+        )
     end
-    orientation === nothing || orientation in (:portrait, :landscape) ||
-        throw(ODSError("Invalid `orientation` `:$orientation`. Must be `:portrait` or `:landscape`."))
+    orientation === nothing ||
+        orientation in (:portrait, :landscape) ||
+        throw(
+            ODSError(
+                "Invalid `orientation` `:$orientation`. Must be `:portrait` or `:landscape`.",
+            ),
+        )
     size = nothing
     if paperSize !== nothing
-        n = paperSize isa Symbol ? (haskey(PAPER_SIZES, paperSize) ? PAPER_SIZES[paperSize] :
-             throw(ODSError("Unknown `paperSize` `:$paperSize`. Must be one of $(join(keys(PAPER_SIZES), ", ")), or Excel's number for the size."))) : Int(paperSize)
-        haskey(_EXCEL_PAPER, n) || throw(ODSError("Excel's paper size $n has no size in OpenDocumentSpreadsheets: give one of $(join(sort!(collect(keys(_EXCEL_PAPER))), ", "))."))
+        n = if paperSize isa Symbol
+            (
+                if haskey(PAPER_SIZES, paperSize)
+                    PAPER_SIZES[paperSize]
+                else
+                    throw(
+                        ODSError(
+                            "Unknown `paperSize` `:$paperSize`. Must be one of $(join(keys(PAPER_SIZES), ", ")), or Excel's number for the size.",
+                        ),
+                    )
+                end
+            )
+        else
+            Int(paperSize)
+        end
+        haskey(_EXCEL_PAPER, n) || throw(
+            ODSError(
+                "Excel's paper size $n has no size in OpenDocumentSpreadsheets: give one of $(join(sort!(collect(keys(_EXCEL_PAPER))), ", ")).",
+            ),
+        )
         size = _EXCEL_PAPER[n]
     end
     if scale !== nothing
-        fit && throw(ODSError("Give `scale` or `fitToWidth`/`fitToHeight`, not both: LibreOffice uses one or the other."))
+        fit && throw(
+            ODSError(
+                "Give `scale` or `fitToWidth`/`fitToHeight`, not both: LibreOffice uses one or the other.",
+            ),
+        )
         # LibreOffice keeps 1 to 32767 % (it clamps larger ones), but prints anything under 10 % at 10 %
-        10 <= scale <= 32767 || throw(ODSError("Invalid `scale` $scale. Must be from 10 to 32767 (percent)."))
+        10 <= scale <= 32767 ||
+            throw(ODSError("Invalid `scale` $scale. Must be from 10 to 32767 (percent)."))
     end
     # LibreOffice keeps 0 to 32767 pages, and clamps larger counts
     for (k, v) in (("fitToWidth", fitToWidth), ("fitToHeight", fitToHeight))
-        v === nothing || 0 <= v <= 32767 || throw(ODSError("Invalid `$k` $v. Must be from 0 (as many pages as needed) to 32767."))
+        v === nothing ||
+            0 <= v <= 32767 ||
+            throw(
+                ODSError(
+                    "Invalid `$k` $v. Must be from 0 (as many pages as needed) to 32767."
+                ),
+            )
     end
     p = _print_state(ws)
-    land = something(orientation, Symbol(_get(p.lprops, "style:print-orientation", "portrait"))) === :landscape
+    land =
+        something(
+            orientation, Symbol(_get(p.lprops, "style:print-orientation", "portrait"))
+        ) === :landscape
     if custom
-        w = paperWidth === nothing ? something(_length_cm(_get(p.lprops, "fo:page-width")), _EXCEL_PAPER[1][1]) : paperWidth * _CM_PER[unit]
-        h = paperHeight === nothing ? something(_length_cm(_get(p.lprops, "fo:page-height")), _EXCEL_PAPER[1][2]) : paperHeight * _CM_PER[unit]
+        w = if paperWidth === nothing
+            something(_length_cm(_get(p.lprops, "fo:page-width")), _EXCEL_PAPER[1][1])
+        else
+            paperWidth * _CM_PER[unit]
+        end
+        h = if paperHeight === nothing
+            something(_length_cm(_get(p.lprops, "fo:page-height")), _EXCEL_PAPER[1][2])
+        else
+            paperHeight * _CM_PER[unit]
+        end
         if orientation === nothing
             land = w > h
         elseif land != (w > h) && w != h
             (w, h) = (h, w)
         end
-        _put!(p.lprops, "fo:page-width", _cm_text(w)); _put!(p.lprops, "fo:page-height", _cm_text(h))
+        _put!(p.lprops, "fo:page-width", _cm_text(w))
+        _put!(p.lprops, "fo:page-height", _cm_text(h))
         _put!(p.lprops, "style:print-orientation", land ? "landscape" : "portrait")
     elseif orientation !== nothing || size !== nothing
-        w, h = something(size, Some(nothing)) === nothing ?
-            (something(_length_cm(_get(p.lprops, "fo:page-width")), _EXCEL_PAPER[1][1]),
-             something(_length_cm(_get(p.lprops, "fo:page-height")), _EXCEL_PAPER[1][2])) : size
+        w, h = if something(size, Some(nothing)) === nothing
+            (
+                something(_length_cm(_get(p.lprops, "fo:page-width")), _EXCEL_PAPER[1][1]),
+                something(_length_cm(_get(p.lprops, "fo:page-height")), _EXCEL_PAPER[1][2]),
+            )
+        else
+            size
+        end
         # the size as given is portrait; a page read from the file is as it is
         size === nothing && (w > h) && ((w, h) = (h, w))
         land && ((w, h) = (h, w))
-        _put!(p.lprops, "fo:page-width", _cm_text(w)); _put!(p.lprops, "fo:page-height", _cm_text(h))
+        _put!(p.lprops, "fo:page-width", _cm_text(w))
+        _put!(p.lprops, "fo:page-height", _cm_text(h))
         _put!(p.lprops, "style:print-orientation", land ? "landscape" : "portrait")
     end
     if scale !== nothing
         _put!(p.lprops, "style:scale-to", string(scale, "%"))
-        _put!(p.lprops, "style:scale-to-X", nothing); _put!(p.lprops, "style:scale-to-Y", nothing); _put!(p.lprops, "style:scale-to-pages", nothing)
+        _put!(p.lprops, "style:scale-to-X", nothing)
+        _put!(p.lprops, "style:scale-to-Y", nothing)
+        _put!(p.lprops, "style:scale-to-pages", nothing)
     elseif fit
-        _put!(p.lprops, "style:scale-to", nothing); _put!(p.lprops, "style:scale-to-pages", nothing)
-        _put!(p.lprops, "style:scale-to-X", something(fitToWidth, 0) == 0 ? nothing : string(fitToWidth))
-        _put!(p.lprops, "style:scale-to-Y", something(fitToHeight, 0) == 0 ? nothing : string(fitToHeight))
+        _put!(p.lprops, "style:scale-to", nothing)
+        _put!(p.lprops, "style:scale-to-pages", nothing)
+        _put!(
+            p.lprops,
+            "style:scale-to-X",
+            something(fitToWidth, 0) == 0 ? nothing : string(fitToWidth),
+        )
+        _put!(
+            p.lprops,
+            "style:scale-to-Y",
+            something(fitToHeight, 0) == 0 ? nothing : string(fitToHeight),
+        )
     elseif scaleToPages !== nothing
-        _put!(p.lprops, "style:scale-to", nothing); _put!(p.lprops, "style:scale-to-X", nothing); _put!(p.lprops, "style:scale-to-Y", nothing)
+        _put!(p.lprops, "style:scale-to", nothing)
+        _put!(p.lprops, "style:scale-to-X", nothing)
+        _put!(p.lprops, "style:scale-to-Y", nothing)
         _put!(p.lprops, "style:scale-to-pages", string(scaleToPages))
     end
     _page_changed!(ws)
@@ -346,11 +543,13 @@ the page's size as it is printed (turned when landscape), in `unit`s; `scaleToPa
 of pages to fit the sheet on in all.
 Works on read-only files.
 """
-function getPageSetup(ws::Worksheet; unit::Symbol = :cm)
-    haskey(_CM_PER, unit) || throw(ODSError("Invalid unit `:$unit`: give :cm, :mm, :in or :pt."))
+function getPageSetup(ws::Worksheet; unit::Symbol=:cm)
+    haskey(_CM_PER, unit) ||
+        throw(ODSError("Invalid unit `:$unit`: give :cm, :mm, :in or :pt."))
     p = _print_state(ws)
     o = _get(p.lprops, "style:print-orientation")
-    w = _length_cm(_get(p.lprops, "fo:page-width")); h = _length_cm(_get(p.lprops, "fo:page-height"))
+    w = _length_cm(_get(p.lprops, "fo:page-width"))
+    h = _length_cm(_get(p.lprops, "fo:page-height"))
     paper = nothing
     if w !== nothing && h !== nothing
         # the size as it is first (ledger is tabloid turned), then turned
@@ -360,24 +559,34 @@ function getPageSetup(ws::Worksheet; unit::Symbol = :cm)
         i === nothing && (i = findfirst(n -> near(_EXCEL_PAPER[n]..., h, w), ns))
         i === nothing || (paper = ns[i])
     end
-    x = _get(p.lprops, "style:scale-to-X"); y = _get(p.lprops, "style:scale-to-Y")
+    x = _get(p.lprops, "style:scale-to-X")
+    y = _get(p.lprops, "style:scale-to-Y")
     pages = _get(p.lprops, "style:scale-to-pages")
     fit = x !== nothing || y !== nothing
     s = _get(p.lprops, "style:scale-to")
-    sc = (fit || pages !== nothing || s === nothing) ? nothing : round(Int, something(tryparse(Float64, rstrip(s, '%')), 100.0))
-    len(v) = v === nothing ? nothing : round(v / _CM_PER[unit]; digits = 4)
-    return (orientation = o === nothing ? nothing : Symbol(o), paperSize = paper, scale = sc == 100 ? nothing : sc,
-            fitToWidth = fit ? _file_count(something(x, "0"), 0, 0, typemax(Int32)) : nothing,
-            fitToHeight = fit ? _file_count(something(y, "0"), 0, 0, typemax(Int32)) : nothing,
-            paperWidth = len(w), paperHeight = len(h),
-            scaleToPages = pages === nothing ? nothing : tryparse(Int64, pages))
+    sc = if (fit || pages !== nothing || s === nothing)
+        nothing
+    else
+        round(Int, something(tryparse(Float64, rstrip(s, '%')), 100.0))
+    end
+    len(v) = v === nothing ? nothing : round(v / _CM_PER[unit]; digits=4)
+    return (
+        orientation=o === nothing ? nothing : Symbol(o),
+        paperSize=paper,
+        scale=sc == 100 ? nothing : sc,
+        fitToWidth=fit ? _file_count(something(x, "0"), 0, 0, typemax(Int32)) : nothing,
+        fitToHeight=fit ? _file_count(something(y, "0"), 0, 0, typemax(Int32)) : nothing,
+        paperWidth=len(w),
+        paperHeight=len(h),
+        scaleToPages=pages === nothing ? nothing : tryparse(Int64, pages),
+    )
 end
 
 #
 # Margins
 #
 
-const _PAGE_MARGINS = (left = 0.7, right = 0.7, top = 0.75, bottom = 0.75, header = 0.3, footer = 0.3)
+const _PAGE_MARGINS = (left=0.7, right=0.7, top=0.75, bottom=0.75, header=0.3, footer=0.3)
 
 """
     setPageMargins(sheet; left, right, top, bottom, header, footer)
@@ -394,8 +603,14 @@ same way.
 function setPageMargins(ws::Worksheet; kw...)
     _require_writable(ws, "set page margins")
     for (k, v) in kw
-        haskey(_PAGE_MARGINS, k) || throw(ODSError("Unknown keyword `$k`. Must be one of $(join(keys(_PAGE_MARGINS), ", "))."))
-        (v isa Real && isfinite(v) && v >= 0) || throw(ODSError("`$k` must be a number of inches, 0 or more. Found `$(repr(v))`."))
+        haskey(_PAGE_MARGINS, k) || throw(
+            ODSError(
+                "Unknown keyword `$k`. Must be one of $(join(keys(_PAGE_MARGINS), ", ")).",
+            ),
+        )
+        (v isa Real && isfinite(v) && v >= 0) || throw(
+            ODSError("`$k` must be a number of inches, 0 or more. Found `$(repr(v))`.")
+        )
     end
     p = _print_state(ws)
     for (i, k) in enumerate(keys(_PAGE_MARGINS))
@@ -413,16 +628,28 @@ The printed margins in inches, `(left, right, top, bottom, header, footer)`, mea
 [`setPageMargins`](@ref) takes them. Where the page style gives none, LibreOffice's 2 cm. Works on read-only
 files.
 """
-getPageMargins(ws::Worksheet) = NamedTuple{keys(_PAGE_MARGINS)}(Tuple(round.(_print_state(ws).margins; digits = 4)))
+function getPageMargins(ws::Worksheet)
+    return NamedTuple{keys(_PAGE_MARGINS)}(
+        Tuple(round.(_print_state(ws).margins; digits=4))
+    )
+end
 
 #
 # Print options
 #
 
 # XLSX.jl's, then LibreOffice's own: the `style:print` tokens Excel has no option for.
-const _LO_PRINT_TOKENS = (comments = "annotations", formulas = "formulas", zeroValues = "zero-values",
-                          charts = "charts", drawings = "drawings", objects = "objects")
-const _PRINT_OPTIONS = (:gridLines, :headings, :horizontalCentered, :verticalCentered, keys(_LO_PRINT_TOKENS)...)
+const _LO_PRINT_TOKENS = (
+    comments="annotations",
+    formulas="formulas",
+    zeroValues="zero-values",
+    charts="charts",
+    drawings="drawings",
+    objects="objects",
+)
+const _PRINT_OPTIONS = (
+    :gridLines, :headings, :horizontalCentered, :verticalCentered, keys(_LO_PRINT_TOKENS)...
+)
 const _LO_PRINT_DEFAULT = "charts drawings objects zero-values"
 
 """
@@ -441,12 +668,15 @@ objects and zero values unless told not to.
 function setPrintOptions(ws::Worksheet; kw...)
     _require_writable(ws, "set print options")
     for (k, v) in kw
-        k in _PRINT_OPTIONS || throw(ODSError("Unknown keyword `$k`. Must be one of $(join(_PRINT_OPTIONS, ", "))."))
+        k in _PRINT_OPTIONS || throw(
+            ODSError("Unknown keyword `$k`. Must be one of $(join(_PRINT_OPTIONS, ", "))."),
+        )
         v isa Bool || throw(ODSError("`$k` must be `true` or `false`. Found `$(repr(v))`."))
     end
     p = _print_state(ws)
     toks = Set(split(_get(p.lprops, "style:print", _LO_PRINT_DEFAULT)))
-    for (k, tok) in ((:gridLines, "grid"), (:headings, "headers"), pairs(_LO_PRINT_TOKENS)...)
+    for (k, tok) in
+        ((:gridLines, "grid"), (:headings, "headers"), pairs(_LO_PRINT_TOKENS)...)
         haskey(kw, k) && (kw[k] ? push!(toks, tok) : delete!(toks, tok))
     end
     _put!(p.lprops, "style:print", join(sort!(collect(toks)), ' '))
@@ -454,7 +684,19 @@ function setPrintOptions(ws::Worksheet; kw...)
         c = _get(p.lprops, "style:table-centering", "none")
         h = get(kw, :horizontalCentered, c in ("horizontal", "both"))
         v = get(kw, :verticalCentered, c in ("vertical", "both"))
-        _put!(p.lprops, "style:table-centering", h && v ? "both" : h ? "horizontal" : v ? "vertical" : nothing)
+        _put!(
+            p.lprops,
+            "style:table-centering",
+            if h && v
+                "both"
+            elseif h
+                "horizontal"
+            elseif v
+                "vertical"
+            else
+                nothing
+            end,
+        )
     end
     _page_changed!(ws)
     return nothing
@@ -471,17 +713,33 @@ function getPrintOptions(ws::Worksheet)
     p = _print_state(ws)
     toks = split(_get(p.lprops, "style:print", _LO_PRINT_DEFAULT))
     c = _get(p.lprops, "style:table-centering", "none")
-    return (gridLines = "grid" in toks, headings = "headers" in toks,
-            horizontalCentered = c in ("horizontal", "both"), verticalCentered = c in ("vertical", "both")) |>
-        x -> merge(x, NamedTuple{keys(_LO_PRINT_TOKENS)}(Tuple(t in toks for t in values(_LO_PRINT_TOKENS))))
+    return (
+        gridLines="grid" in toks,
+        headings="headers" in toks,
+        horizontalCentered=c in ("horizontal", "both"),
+        verticalCentered=c in ("vertical", "both"),
+    ) |>
+           x -> merge(
+        x,
+        NamedTuple{keys(_LO_PRINT_TOKENS)}(
+            Tuple(t in toks for t in values(_LO_PRINT_TOKENS))
+        ),
+    )
 end
 
 #
 # Print areas
 #
 
-_odf_print_area(sheet, x::CellRef) = (q = SheetCore.quoteit(sheet); q * "." * string(x) * ":" * q * "." * string(x))
-_odf_print_area(sheet, x::CellRange) = (q = SheetCore.quoteit(sheet); q * "." * string(x.start) * ":" * q * "." * string(x.stop))
+function _odf_print_area(sheet, x::CellRef)
+    return (q=SheetCore.quoteit(sheet); q * "." * string(x) * ":" * q * "." * string(x))
+end
+function _odf_print_area(sheet, x::CellRange)
+    return (
+        q=SheetCore.quoteit(sheet);
+        q * "." * string(x.start) * ":" * q * "." * string(x.stop)
+    )
+end
 
 """
     setPrintArea(sheet, rng)
@@ -494,22 +752,45 @@ function setPrintArea(ws::Worksheet, rng::Union{AbstractString,CellRange})
     _require_writable(ws, "set a print area")
     parts = rng isa CellRange ? Any[rng] : Any[]
     if rng isa AbstractString
-        dn = something(_find_name(_local_names(ws), rng), _find_name(_wb_names(get_odsfile(ws)), rng), Some(nothing))
+        dn = something(
+            _find_name(_local_names(ws), rng),
+            _find_name(_wb_names(get_odsfile(ws)), rng),
+            Some(nothing),
+        )
         if dn !== nothing
             v = get_defined_name_value(dn)
             for r in (v isa NonContiguousRange ? v.rng : [v])
-                push!(parts, r isa SheetCellRef ? r.cellref : r isa SheetCellRange ? r.rng : r)
+                push!(
+                    parts,
+                    if r isa SheetCellRef
+                        r.cellref
+                    elseif r isa SheetCellRange
+                        r.rng
+                    else
+                        r
+                    end,
+                )
             end
         else
             for it in _split_unquoted(String(rng), (',', '~'))
                 q = replace(strip(it), "\$" => "")
-                is_valid_cellname(q) ? push!(parts, CellRef(q)) : is_valid_cellrange(q) ? push!(parts, CellRange(q)) :
-                    throw(ODSError("A print area is made of cells, such as `A1:F40`. Found `$it`."))
+                if is_valid_cellname(q)
+                    push!(parts, CellRef(q))
+                elseif is_valid_cellrange(q)
+                    push!(parts, CellRange(q))
+                else
+                    throw(
+                        ODSError(
+                            "A print area is made of cells, such as `A1:F40`. Found `$it`."
+                        ),
+                    )
+                end
             end
         end
     end
     for x in parts
-        x isa Union{CellRef,CellRange} || throw(ODSError("A print area is made of cells, such as `A1:F40`. Found `$x`."))
+        x isa Union{CellRef,CellRange} ||
+            throw(ODSError("A print area is made of cells, such as `A1:F40`. Found `$x`."))
     end
     p = _print_state(ws)
     p.area = join((_odf_print_area(ws.name, x) for x in parts), ' ')
@@ -529,8 +810,10 @@ function getPrintArea(ws::Worksheet)
     rngs = CellRange[]
     for (x, y) in _areas(String(a))
         ends = parse_ref(SubString(a, x, y))
-        (ends === nothing || any(e -> e.err || e.col == 0 || e.row == 0, ends)) && return String(a)
-        c1 = CellRef(ends[1].row, ends[1].col); c2 = CellRef(ends[end].row, ends[end].col)
+        (ends === nothing || any(e -> e.err || e.col == 0 || e.row == 0, ends)) &&
+            return String(a)
+        c1 = CellRef(ends[1].row, ends[1].col)
+        c2 = CellRef(ends[end].row, ends[end].col)
         push!(rngs, CellRange(c1, c2))
     end
     length(rngs) == 1 && return rngs[1]
@@ -546,7 +829,8 @@ function deletePrintArea(ws::Worksheet)
     _require_writable(ws, "remove a print area")
     p = _print_state(ws)
     (p.area === nothing || isempty(p.area)) && return false
-    p.area = nothing; p.area_changed = true
+    p.area = nothing
+    p.area_changed = true
     return true
 end
 
@@ -564,15 +848,24 @@ range (`1:2`) or a string (`"1:2"`); `cols` a column number, a range or a string
 are the table's `table:table-header-rows` and `-columns`, as LibreOffice stores them. They replace
 any titles the sheet has; the one not given is kept.
 """
-function setPrintTitles(ws::Worksheet; rows = nothing, cols = nothing)
+function setPrintTitles(ws::Worksheet; rows=nothing, cols=nothing)
     _require_writable(ws, "set print titles")
-    rows === nothing && cols === nothing &&
-        throw(ODSError("Give the rows or columns to repeat as `rows`, `cols` or both. To remove the titles, use `deletePrintTitles`."))
+    rows === nothing &&
+        cols === nothing &&
+        throw(
+            ODSError(
+                "Give the rows or columns to repeat as `rows`, `cols` or both. To remove the titles, use `deletePrintTitles`.",
+            ),
+        )
     f = sheet_formats(ws)
     for (axis, x) in ((1, rows), (2, cols))
         x === nothing && continue
         spans = _hidden_lines(ws, axis, x)
-        length(spans) == 1 || throw(ODSError("Print titles must be adjacent $(axis == 1 ? "rows" : "columns"). Found $(join(spans, ", "))."))
+        length(spans) == 1 || throw(
+            ODSError(
+                "Print titles must be adjacent $(axis == 1 ? "rows" : "columns"). Found $(join(spans, ", ")).",
+            ),
+        )
         axis == 1 ? (f.title_rows = only(spans)) : (f.title_cols = only(spans))
     end
     f.groups_touched = true
@@ -588,7 +881,7 @@ read-only files.
 function getPrintTitles(ws::Worksheet)
     f = sheet_formats(ws)
     (f.title_rows === nothing && f.title_cols === nothing) && return nothing
-    return (rows = f.title_rows, cols = f.title_cols)
+    return (rows=f.title_rows, cols=f.title_cols)
 end
 
 """
@@ -600,7 +893,9 @@ function deletePrintTitles(ws::Worksheet)
     _require_writable(ws, "remove print titles")
     f = sheet_formats(ws)
     (f.title_rows === nothing && f.title_cols === nothing) && return false
-    f.title_rows = nothing; f.title_cols = nothing; f.groups_touched = true
+    f.title_rows = nothing
+    f.title_cols = nothing
+    f.groups_touched = true
     return true
 end
 
@@ -608,11 +903,21 @@ end
 # Headers and footers: Excel's codes ↔ ODF's fields and text styles
 #
 
-const _HEADER_FOOTER_PARTS = (header = "style:header", footer = "style:footer", evenHeader = "style:header-left",
-                              evenFooter = "style:footer-left", firstHeader = "style:header-first", firstFooter = "style:footer-first")
-const _HEADER_FOOTER_FLAGS = (differentOddEven = false, differentFirst = false, scaleWithDoc = true, alignWithMargins = true)
-const _HEADER_FOOTER_SECTIONS = (left = 'L', center = 'C', right = 'R')
-const _HEADER_FOOTER_FIELDS = (page = "&P", pages = "&N", date = "&D", time = "&T", file = "&F", path = "&Z", sheet = "&A")
+const _HEADER_FOOTER_PARTS = (
+    header="style:header",
+    footer="style:footer",
+    evenHeader="style:header-left",
+    evenFooter="style:footer-left",
+    firstHeader="style:header-first",
+    firstFooter="style:footer-first",
+)
+const _HEADER_FOOTER_FLAGS = (
+    differentOddEven=false, differentFirst=false, scaleWithDoc=true, alignWithMargins=true
+)
+const _HEADER_FOOTER_SECTIONS = (left='L', center='C', right='R')
+const _HEADER_FOOTER_FIELDS = (
+    page="&P", pages="&N", date="&D", time="&T", file="&F", path="&Z", sheet="&A"
+)
 
 """
     headerFooterField(field::Symbol) -> String
@@ -622,8 +927,11 @@ The code for `field` in a header or footer: `:page` `&P`, `:pages` `&N`, `:date`
 Header/Footer dialog inserts for it.
 """
 function headerFooterField(field::Symbol)
-    haskey(_HEADER_FOOTER_FIELDS, field) ||
-        throw(ODSError("Unknown header or footer field `:$field`. Must be one of $(join((":$k" for k in keys(_HEADER_FOOTER_FIELDS)), ", "))."))
+    haskey(_HEADER_FOOTER_FIELDS, field) || throw(
+        ODSError(
+            "Unknown header or footer field `:$field`. Must be one of $(join((":$k" for k in keys(_HEADER_FOOTER_FIELDS)), ", ")).",
+        ),
+    )
     return _HEADER_FOOTER_FIELDS[field]
 end
 
@@ -635,28 +943,56 @@ The codes that change the font of the text that follows them in a header or foot
 font. `size` is in points, 1 to 1000, as in LibreOffice. `color` takes OpenDocumentSpreadsheets'
 colour forms (not theme colours).
 """
-function headerFooterFont(; name::Union{Nothing,AbstractString} = nothing, bold::Bool = false, italic::Bool = false,
-                          under::Union{Nothing,AbstractString} = nothing, strike::Bool = false,
-                          size::Union{Nothing,Integer} = nothing, color = nothing, vertAlign::Union{Nothing,AbstractString} = nothing)
+function headerFooterFont(;
+    name::Union{Nothing,AbstractString}=nothing,
+    bold::Bool=false,
+    italic::Bool=false,
+    under::Union{Nothing,AbstractString}=nothing,
+    strike::Bool=false,
+    size::Union{Nothing,Integer}=nothing,
+    color=nothing,
+    vertAlign::Union{Nothing,AbstractString}=nothing,
+)
     io = IOBuffer()
     if name !== nothing || bold || italic
-        name === nothing || (!isempty(name) && !any(in(",\""), name)) ||
-            throw(ODSError("Invalid font name `$(repr(name))`: a header's font name can't be empty or contain a comma or a quote."))
-        style = bold && italic ? "Bold Italic" : bold ? "Bold" : italic ? "Italic" : "Regular"
+        name === nothing ||
+            (!isempty(name) && !any(in(",\""), name)) ||
+            throw(
+                ODSError(
+                    "Invalid font name `$(repr(name))`: a header's font name can't be empty or contain a comma or a quote.",
+                ),
+            )
+        style = if bold && italic
+            "Bold Italic"
+        elseif bold
+            "Bold"
+        elseif italic
+            "Italic"
+        else
+            "Regular"
+        end
         print(io, "&\"", something(name, "-"), ',', style, '"')
     end
     if size !== nothing
-        1 <= size <= 1000 || throw(ODSError("Invalid font `size` $size. Must be from 1 to 1000."))   # LibreOffice's range
+        1 <= size <= 1000 ||
+            throw(ODSError("Invalid font `size` $size. Must be from 1 to 1000."))   # LibreOffice's range
         print(io, '&', size)
     end
     if under !== nothing
-        under in ("single", "double", "none") || throw(ODSError("Invalid `under` `$(repr(under))`. Must be \"single\", \"double\" or \"none\"."))
+        under in ("single", "double", "none") || throw(
+            ODSError(
+                "Invalid `under` `$(repr(under))`. Must be \"single\", \"double\" or \"none\".",
+            ),
+        )
         under == "none" || print(io, under == "single" ? "&U" : "&E")
     end
     strike && print(io, "&S")
     if vertAlign !== nothing
-        vertAlign in ("superscript", "subscript", "baseline") ||
-            throw(ODSError("Invalid `vertAlign` `$(repr(vertAlign))`. Must be \"superscript\", \"subscript\" or \"baseline\"."))
+        vertAlign in ("superscript", "subscript", "baseline") || throw(
+            ODSError(
+                "Invalid `vertAlign` `$(repr(vertAlign))`. Must be \"superscript\", \"subscript\" or \"baseline\".",
+            ),
+        )
         vertAlign == "baseline" || print(io, vertAlign == "superscript" ? "&X" : "&Y")
     end
     color === nothing || print(io, "&K", SheetCore.get_color(color)[3:end])
@@ -665,27 +1001,59 @@ end
 
 # The font state while reading Excel's codes, and an ODF text style's.
 mutable struct _HFFont
-    name::Union{Nothing,String}; bold::Bool; italic::Bool; size::Union{Nothing,Int}; color::Union{Nothing,String}
-    under::Symbol; strike::Bool; pos::Symbol      # under :none/:single/:double; pos :none/:super/:sub
+    name::Union{Nothing,String}
+    bold::Bool
+    italic::Bool
+    size::Union{Nothing,Int}
+    color::Union{Nothing,String}
+    under::Symbol
+    strike::Bool
+    pos::Symbol      # under :none/:single/:double; pos :none/:super/:sub
 end
 _HFFont() = _HFFont(nothing, false, false, nothing, nothing, :none, false, :none)
-_copyfont(f::_HFFont) = _HFFont(f.name, f.bold, f.italic, f.size, f.color, f.under, f.strike, f.pos)
-_isplain(f::_HFFont) = f.name === nothing && !f.bold && !f.italic && f.size === nothing && f.color === nothing &&
-                        f.under === :none && !f.strike && f.pos === :none
-_samefont(a::_HFFont, b::_HFFont) = a.name == b.name && a.bold == b.bold && a.italic == b.italic && a.size == b.size &&
-    a.color == b.color && a.under == b.under && a.strike == b.strike && a.pos == b.pos
+function _copyfont(f::_HFFont)
+    return _HFFont(f.name, f.bold, f.italic, f.size, f.color, f.under, f.strike, f.pos)
+end
+function _isplain(f::_HFFont)
+    return f.name === nothing &&
+           !f.bold &&
+           !f.italic &&
+           f.size === nothing &&
+           f.color === nothing &&
+           f.under === :none &&
+           !f.strike &&
+           f.pos === :none
+end
+function _samefont(a::_HFFont, b::_HFFont)
+    return a.name == b.name &&
+           a.bold == b.bold &&
+           a.italic == b.italic &&
+           a.size == b.size &&
+           a.color == b.color &&
+           a.under == b.under &&
+           a.strike == b.strike &&
+           a.pos == b.pos
+end
 
 function _font_props_xml(f::_HFFont)
     io = IOBuffer()
-    f.name === nothing || (print(io, " fo:font-family=\""); _escape_attr(io, f.name); print(io, '"'))
+    f.name === nothing ||
+        (print(io, " fo:font-family=\""); _escape_attr(io, f.name); print(io, '"'))
     f.bold && print(io, " fo:font-weight=\"bold\"")
     f.italic && print(io, " fo:font-style=\"italic\"")
     f.size === nothing || print(io, " fo:font-size=\"", f.size, "pt\"")
     f.color === nothing || print(io, " fo:color=\"#", lowercase(f.color), '"')
-    f.under === :none || print(io, " style:text-underline-style=\"solid\" style:text-underline-width=\"auto\" style:text-underline-color=\"font-color\"",
-                               f.under === :double ? " style:text-underline-type=\"double\"" : "")
-    f.strike && print(io, " style:text-line-through-style=\"solid\" style:text-line-through-type=\"single\"")
-    f.pos === :none || print(io, " style:text-position=\"", f.pos === :super ? "super" : "sub", " 58%\"")
+    f.under === :none || print(
+        io,
+        " style:text-underline-style=\"solid\" style:text-underline-width=\"auto\" style:text-underline-color=\"font-color\"",
+        f.under === :double ? " style:text-underline-type=\"double\"" : "",
+    )
+    f.strike && print(
+        io,
+        " style:text-line-through-style=\"solid\" style:text-line-through-type=\"single\"",
+    )
+    f.pos === :none ||
+        print(io, " style:text-position=\"", f.pos === :super ? "super" : "sub", " 58%\"")
     return String(take!(io))
 end
 
@@ -701,17 +1069,23 @@ function _font_style!(xf::ODSFile, f::_HFFont)
         k += 1
     end
     n = "T_odsf$k"
-    push!(xf.pageedits.text, n => "<style:style style:name=\"$n\" style:family=\"text\"><style:text-properties$props/></style:style>")
+    push!(
+        xf.pageedits.text,
+        n => "<style:style style:name=\"$n\" style:family=\"text\"><style:text-properties$props/></style:style>",
+    )
     return n
 end
 
-const _FIELD_XML = Dict('P' => "<text:page-number>1</text:page-number>", 'N' => "<text:page-count>99</text:page-count>",
-                        'D' => "<text:date>00/00/0000</text:date>", 'T' => "<text:time>00:00:00</text:time>",
-                        'F' => "<text:file-name text:display=\"name-and-extension\">???</text:file-name>",
-                        'Z' => "<text:file-name text:display=\"path\">???</text:file-name>",
-                        'A' => "<text:sheet-name>???</text:sheet-name>",
-                        'Q' => "<text:file-name text:display=\"full\">???</text:file-name>")   # Q: &Z&F, the whole path
-
+const _FIELD_XML = Dict(
+    'P' => "<text:page-number>1</text:page-number>",
+    'N' => "<text:page-count>99</text:page-count>",
+    'D' => "<text:date>00/00/0000</text:date>",
+    'T' => "<text:time>00:00:00</text:time>",
+    'F' => "<text:file-name text:display=\"name-and-extension\">???</text:file-name>",
+    'Z' => "<text:file-name text:display=\"path\">???</text:file-name>",
+    'A' => "<text:sheet-name>???</text:sheet-name>",
+    'Q' => "<text:file-name text:display=\"full\">???</text:file-name>",
+)   # Q: &Z&F, the whole path
 
 # One section's codes as ODF paragraphs (`\n` starts a new one).
 function _section_xml(xf::ODSFile, text::AbstractString)
@@ -724,13 +1098,18 @@ function _section_xml(xf::ODSFile, text::AbstractString)
         while k <= length(runs)
             f = runs[k][1]
             j = k
-            while j < length(runs) && _samefont(runs[j+1][1], f)
+            while j < length(runs) && _samefont(runs[j + 1][1], f)
                 j += 1
             end
-            _isplain(f) || print(io, "<text:span text:style-name=\"", _font_style!(xf, f), "\">")
+            _isplain(f) ||
+                print(io, "<text:span text:style-name=\"", _font_style!(xf, f), "\">")
             for m in k:j
                 x = runs[m][2]
-                x isa Char ? print(io, _FIELD_XML[x]) : _write_line(io, x, m == 1, m == length(runs))
+                if x isa Char
+                    print(io, _FIELD_XML[x])
+                else
+                    _write_line(io, x, m == 1, m == length(runs))
+                end
             end
             _isplain(f) || print(io, "</text:span>")
             k = j + 1
@@ -739,16 +1118,21 @@ function _section_xml(xf::ODSFile, text::AbstractString)
         empty!(runs)
     end
     buf = IOBuffer()
-    pushtext() = (s = String(take!(buf)); isempty(s) || push!(runs, (_copyfont(font), s)))
+    pushtext() = (s=String(take!(buf)); isempty(s) || push!(runs, (_copyfont(font), s)))
     i = firstindex(text)
     while i <= lastindex(text)
         c = text[i]
         j = nextind(text, i)
         if c == '\n'
-            pushtext(); flush_para(); i = j; continue
+            pushtext()
+            flush_para()
+            i = j
+            continue
         end
         if c != '&' || j > lastindex(text)
-            print(buf, c); i = j; continue
+            print(buf, c)
+            i = j
+            continue
         end
         d = text[j]
         k = nextind(text, j)
@@ -756,7 +1140,11 @@ function _section_xml(xf::ODSFile, text::AbstractString)
             print(buf, '&')
         elseif haskey(_FIELD_XML, d)
             pushtext()
-            if d == 'Z' && k <= lastindex(text) && text[k] == '&' && nextind(text, k) <= lastindex(text) && text[nextind(text, k)] == 'F'
+            if d == 'Z' &&
+                k <= lastindex(text) &&
+                text[k] == '&' &&
+                nextind(text, k) <= lastindex(text) &&
+                text[nextind(text, k)] == 'F'
                 push!(runs, (_copyfont(font), 'Q'))           # &Z&F: the whole path, as LibreOffice's import makes it
                 k = nextind(text, nextind(text, k))
             else
@@ -766,10 +1154,11 @@ function _section_xml(xf::ODSFile, text::AbstractString)
             pushtext()
             e = something(findnext('"', text, k), lastindex(text) + 1)
             spec = SubString(text, k, prevind(text, e))
-            nm, st = occursin(',', spec) ? split(spec, ','; limit = 2) : (spec, "Regular")
+            nm, st = occursin(',', spec) ? split(spec, ','; limit=2) : (spec, "Regular")
             nm == "-" || (font.name = String(nm))
             st = lowercase(st)
-            font.bold = occursin("bold", st); font.italic = occursin("italic", st)
+            font.bold = occursin("bold", st)
+            font.italic = occursin("italic", st)
             k = nextind(text, e)
         elseif isdigit(d)
             pushtext()
@@ -791,23 +1180,30 @@ function _section_xml(xf::ODSFile, text::AbstractString)
                 k = min(lastindex(text) + 1, k + 6)          # a theme colour: Excel's, not kept
             end
         elseif d in ('U', 'E')
-            pushtext(); font.under = font.under === :none ? (d == 'U' ? :single : :double) : :none
+            pushtext()
+            font.under = font.under === :none ? (d == 'U' ? :single : :double) : :none
         elseif d == 'S'
-            pushtext(); font.strike = !font.strike
+            pushtext()
+            font.strike = !font.strike
         elseif d == 'X'
-            pushtext(); font.pos = font.pos === :super ? :none : :super
+            pushtext()
+            font.pos = font.pos === :super ? :none : :super
         elseif d == 'Y'
-            pushtext(); font.pos = font.pos === :sub ? :none : :sub
+            pushtext()
+            font.pos = font.pos === :sub ? :none : :sub
         elseif d == 'B'
-            pushtext(); font.bold = !font.bold
+            pushtext()
+            font.bold = !font.bold
         elseif d == 'I'
-            pushtext(); font.italic = !font.italic
+            pushtext()
+            font.italic = !font.italic
         else
             print(buf, c, d)                                  # a code OpenDocumentSpreadsheets doesn't know: kept as text
         end
         i = k
     end
-    pushtext(); flush_para()
+    pushtext()
+    flush_para()
     return String(take!(io))
 end
 
@@ -818,7 +1214,10 @@ function _region_xml(xf::ODSFile, tag::String, text::Union{Nothing,AbstractStrin
     body = if !coded
         _section_xml(xf, text)
     else
-        join(("<style:region-$(k)>" * _section_xml(xf, v) * "</style:region-$(k)>" for (k, v) in pairs(secs) if v !== nothing))
+        join((
+            "<style:region-$(k)>" * _section_xml(xf, v) * "</style:region-$(k)>" for
+            (k, v) in pairs(secs) if v !== nothing
+        ))
     end
     return "<$tag>" * body * "</$tag>"
 end
@@ -840,13 +1239,20 @@ function _header_footer_sections(text::AbstractString)
                 i = nextind(text, j)
                 continue
             end
-            stop = d == '"' ? something(findnext('"', text, nextind(text, j)), lastindex(text)) : j
+            stop = if d == '"'
+                something(findnext('"', text, nextind(text, j)), lastindex(text))
+            else
+                j
+            end
         end
         print(secs[cur], SubString(text, i, stop))
         i = nextind(text, stop)
     end
-    section(c) = (s = String(take!(secs[c])); isempty(s) ? nothing : s)
-    return NamedTuple{keys(_HEADER_FOOTER_SECTIONS)}(map(section, values(_HEADER_FOOTER_SECTIONS))), coded
+    section(c) = (s=String(take!(secs[c])); isempty(s) ? nothing : s)
+    return NamedTuple{keys(_HEADER_FOOTER_SECTIONS)}(
+        map(section, values(_HEADER_FOOTER_SECTIONS))
+    ),
+    coded
 end
 
 # Reading: an ODF header's text style's font.
@@ -865,7 +1271,11 @@ function _text_style_font(xf::ODSFile, doc::AbstractString, name::AbstractString
     if fn === nothing && (sn = _get(a, "style:font-name")) !== nothing
         # the face by its name (which was put in a regex: a `+` or `(` in it matched another, or threw)
         face = _named_element(doc, "style:font-face", sn)
-        fam = face === nothing ? nothing : _get(_attr_pairs(SubString(face, 1, _start_tag_end(face))), "svg:font-family")
+        fam = if face === nothing
+            nothing
+        else
+            _get(_attr_pairs(SubString(face, 1, _start_tag_end(face))), "svg:font-family")
+        end
         fn = fam === nothing ? sn : replace(fam, "'" => "")
     end
     f.name = fn
@@ -883,12 +1293,32 @@ function _text_style_font(xf::ODSFile, doc::AbstractString, name::AbstractString
     rgb = col === nothing ? nothing : SheetCore.parse_odf_color(col)
     rgb === nothing || (f.color = rgb[3:end])
     u = _get(a, "style:text-underline-style", "none")
-    f.under = u == "none" ? :none : _get(a, "style:text-underline-type", "single") == "double" ? :double : :single
+    f.under = if u == "none"
+        :none
+    elseif _get(a, "style:text-underline-type", "single") == "double"
+        :double
+    else
+        :single
+    end
     f.strike = _get(a, "style:text-line-through-style", "none") != "none"
     pos = split(_get(a, "style:text-position", "0%"))
     p1 = isempty(pos) ? "0%" : pos[1]
-    f.pos = p1 == "super" ? :super : p1 == "sub" ? :sub :
-            (v = tryparse(Float64, rstrip(p1, '%')); v === nothing || v == 0 ? :none : v > 0 ? :super : :sub)
+    f.pos = if p1 == "super"
+        :super
+    elseif p1 == "sub"
+        :sub
+    else
+        (
+            v=tryparse(Float64, rstrip(p1, '%'));
+            if v === nothing || v == 0
+                :none
+            elseif v > 0
+                :super
+            else
+                :sub
+            end
+        )
+    end
     return f
 end
 
@@ -896,28 +1326,47 @@ end
 function _font_codes(a::_HFFont, b::_HFFont)
     io = IOBuffer()
     if a.name != b.name || a.bold != b.bold || a.italic != b.italic
-        st = b.bold && b.italic ? "Bold Italic" : b.bold ? "Bold" : b.italic ? "Italic" : "Regular"
+        st = if b.bold && b.italic
+            "Bold Italic"
+        elseif b.bold
+            "Bold"
+        elseif b.italic
+            "Italic"
+        else
+            "Regular"
+        end
         print(io, "&\"", a.name == b.name ? "-" : something(b.name, "-"), ',', st, '"')
     end
     a.size == b.size || b.size === nothing || print(io, '&', b.size)
     if a.under != b.under
-        a.under === :single && print(io, "&U"); a.under === :double && print(io, "&E")
-        b.under === :single && print(io, "&U"); b.under === :double && print(io, "&E")
+        a.under === :single && print(io, "&U")
+        a.under === :double && print(io, "&E")
+        b.under === :single && print(io, "&U")
+        b.under === :double && print(io, "&E")
     end
     a.strike == b.strike || print(io, "&S")
     if a.pos != b.pos
-        a.pos === :super && print(io, "&X"); a.pos === :sub && print(io, "&Y")
-        b.pos === :super && print(io, "&X"); b.pos === :sub && print(io, "&Y")
+        a.pos === :super && print(io, "&X")
+        a.pos === :sub && print(io, "&Y")
+        b.pos === :super && print(io, "&X")
+        b.pos === :sub && print(io, "&Y")
     end
     a.color == b.color || print(io, "&K", something(b.color, "000000"))
     return String(take!(io))
 end
 
-const _ODF_FIELD_CODES = Dict("text:page-number" => "&P", "text:page-count" => "&N", "text:date" => "&D", "text:time" => "&T",
-                              "text:sheet-name" => "&A")
+const _ODF_FIELD_CODES = Dict(
+    "text:page-number" => "&P",
+    "text:page-count" => "&N",
+    "text:date" => "&D",
+    "text:time" => "&T",
+    "text:sheet-name" => "&A",
+)
 
 # A region's (or a section's) ODF paragraphs as Excel's codes. `base`: the font plain text has.
-function _odf_section_codes(xf::ODSFile, doc::AbstractString, x::AbstractString, base::_HFFont)
+function _odf_section_codes(
+    xf::ODSFile, doc::AbstractString, x::AbstractString, base::_HFFont
+)
     io = IOBuffer()
     cur = _copyfont(base)
     paras = _xfind(x, "text:p")
@@ -930,10 +1379,15 @@ function _odf_section_codes(xf::ODSFile, doc::AbstractString, x::AbstractString,
         while pos <= ncodeunits(inner)
             lt = findnext('<', inner, pos)
             if lt === nothing || lt > pos
-                t = XML.unescape(SubString(inner, pos, lt === nothing ? lastindex(inner) : prevind(inner, lt)))
+                t = XML.unescape(
+                    SubString(
+                        inner, pos, lt === nothing ? lastindex(inner) : prevind(inner, lt)
+                    ),
+                )
                 if !isempty(t)
                     f = fonts[end]
-                    print(io, _font_codes(cur, f)); cur = _copyfont(f)
+                    print(io, _font_codes(cur, f))
+                    cur = _copyfont(f)
                     print(io, replace(t, "&" => "&&"))
                 end
                 lt === nothing && break
@@ -953,24 +1407,48 @@ function _odf_section_codes(xf::ODSFile, doc::AbstractString, x::AbstractString,
                 pos = gt + 1
             elseif name == "text:s"
                 n = _space_count(_start_tag_attr(tag, "text:c"))
-                f = fonts[end]; print(io, _font_codes(cur, f)); cur = _copyfont(f)
+                f = fonts[end]
+                print(io, _font_codes(cur, f))
+                cur = _copyfont(f)
                 print(io, " "^n)
                 pos = gt + 1
             elseif name in ("text:tab", "text:line-break")
-                print(io, name == "text:tab" ? "\t" : "\n"); pos = gt + 1
+                print(io, name == "text:tab" ? "\t" : "\n")
+                pos = gt + 1
             else
                 # a field: its code, its displayed text skipped
-                close = endswith(tag, "/>") ? gt : last(something(findnext("</" * name * ">", inner, gt), gt:gt))
+                close = if endswith(tag, "/>")
+                    gt
+                else
+                    last(something(findnext("</" * name * ">", inner, gt), gt:gt))
+                end
                 code = get(_ODF_FIELD_CODES, name, nothing)
                 if name == "text:file-name"
                     d = something(_start_tag_attr(tag, "text:display"), "full")
-                    code = d == "path" ? "&Z" : d == "full" ? "&Z&F" : "&F"
+                    code = if d == "path"
+                        "&Z"
+                    elseif d == "full"
+                        "&Z&F"
+                    else
+                        "&F"
+                    end
                 end
                 if code !== nothing
-                    f = fonts[end]; print(io, _font_codes(cur, f)); cur = _copyfont(f)
+                    f = fonts[end]
+                    print(io, _font_codes(cur, f))
+                    cur = _copyfont(f)
                     print(io, code)
                 else
-                    t = XML.unescape(replace(SubString(inner, gt + 1, max(gt, prevind(inner, close - ncodeunits(name) - 2))), r"<[^>]*>" => ""))
+                    t = XML.unescape(
+                        replace(
+                            SubString(
+                                inner,
+                                gt + 1,
+                                max(gt, prevind(inner, close - ncodeunits(name) - 2)),
+                            ),
+                            r"<[^>]*>" => "",
+                        ),
+                    )
                     print(io, replace(t, "&" => "&&"))
                 end
                 pos = close + 1
@@ -989,25 +1467,32 @@ function _base_font(xf::ODSFile, doc::AbstractString, regions)
     for (_, x) in regions
         els = _xelements(x)
         for e in els
-            e.tag == "text:span" && (n = _xattr(e, "text:style-name")) !== nothing && (counts[n] = get(counts, n, 0) + 1)
+            e.tag == "text:span" &&
+                (n = _xattr(e, "text:style-name")) !== nothing &&
+                (counts[n] = get(counts, n, 0) + 1)
         end
         for p in els
             (p.tag == "text:p" && p.inner !== nothing) || continue
             # text outside its spans: a character, or an element other than a span or text:s
             inner = x[p.inner]
-            pos = 1; plaintext = false
+            pos = 1
+            plaintext = false
             for e in _xelements(inner)
                 e.depth == 1 || continue
-                first(e.span) > pos && occursin(r"\S", SubString(inner, pos, prevind(inner, first(e.span)))) && (plaintext = true)
+                first(e.span) > pos &&
+                    occursin(r"\S", SubString(inner, pos, prevind(inner, first(e.span)))) &&
+                    (plaintext = true)
                 e.tag in ("text:span", "text:s") || (plaintext = true)
                 pos = nextind(inner, last(e.span))
             end
-            pos <= ncodeunits(inner) && occursin(r"\S", SubString(inner, pos)) && (plaintext = true)
+            pos <= ncodeunits(inner) &&
+                occursin(r"\S", SubString(inner, pos)) &&
+                (plaintext = true)
             plaintext && (plain += 1)
         end
     end
     isempty(counts) && return _HFFont()
-    best = first(sort!(collect(counts); by = p -> (-p.second, p.first)))
+    best = first(sort!(collect(counts); by=p -> (-p.second, p.first)))
     best.second > plain || return _HFFont()         # unstyled text is the commonest (or ties): plain
     return _text_style_font(xf, doc, best.first)
 end
@@ -1030,7 +1515,11 @@ only their defaults (`true`) are accepted.
 """
 function setHeaderFooter(ws::Worksheet; kw...)
     _require_writable(ws, "set headers and footers")
-    isempty(kw) && throw(ODSError("Give the headers, footers or options to set as keywords, such as `header=\"Report\"`. To remove them all, use `deleteHeaderFooter`."))
+    isempty(kw) && throw(
+        ODSError(
+            "Give the headers, footers or options to set as keywords, such as `header=\"Report\"`. To remove them all, use `deleteHeaderFooter`.",
+        ),
+    )
     texts = Dict{String,String}()
     flags = Dict{Symbol,Bool}()
     for (k, v) in kw
@@ -1038,16 +1527,28 @@ function setHeaderFooter(ws::Worksheet; kw...)
             v === nothing && continue
             texts[_HEADER_FOOTER_PARTS[k]] = _header_footer_text(v, k)
         elseif haskey(_HEADER_FOOTER_FLAGS, k)
-            v isa Bool || throw(ODSError("`$k` must be `true` or `false`. Found `$(repr(v))`."))
-            k in (:scaleWithDoc, :alignWithMargins) && !v &&
-                throw(ODSError("LibreOffice has no `$k=false`: its headers and footers always scale and align so."))
+            v isa Bool ||
+                throw(ODSError("`$k` must be `true` or `false`. Found `$(repr(v))`."))
+            k in (:scaleWithDoc, :alignWithMargins) &&
+                !v &&
+                throw(
+                    ODSError(
+                        "LibreOffice has no `$k=false`: its headers and footers always scale and align so.",
+                    ),
+                )
             flags[k] = v
         else
-            throw(ODSError("Unknown keyword `$k`. Must be one of $(join((keys(_HEADER_FOOTER_PARTS)..., keys(_HEADER_FOOTER_FLAGS)...), ", "))."))
+            throw(
+                ODSError(
+                    "Unknown keyword `$k`. Must be one of $(join((keys(_HEADER_FOOTER_PARTS)..., keys(_HEADER_FOOTER_FLAGS)...), ", ")).",
+                ),
+            )
         end
     end
-    any(t -> haskey(texts, t), ("style:header-first", "style:footer-first")) && get!(flags, :differentFirst, true)
-    any(t -> haskey(texts, t), ("style:header-left", "style:footer-left")) && get!(flags, :differentOddEven, true)
+    any(t -> haskey(texts, t), ("style:header-first", "style:footer-first")) &&
+        get!(flags, :differentFirst, true)
+    any(t -> haskey(texts, t), ("style:header-left", "style:footer-left")) &&
+        get!(flags, :differentOddEven, true)
     xf = get_odsfile(ws)
     p = _print_state(ws)
     before = (_shown(p.regions, "style:header"), _shown(p.regions, "style:footer"))
@@ -1055,38 +1556,60 @@ function setHeaderFooter(ws::Worksheet; kw...)
     for (tag, t) in texts
         regions[tag] = _region_xml(xf, tag, t)
     end
-    for (flag, tags) in ((:differentFirst, ("style:header-first", "style:footer-first")),
-                         (:differentOddEven, ("style:header-left", "style:footer-left")))
+    for (flag, tags) in (
+        (:differentFirst, ("style:header-first", "style:footer-first")),
+        (:differentOddEven, ("style:header-left", "style:footer-left")),
+    )
         haskey(flags, flag) || continue
         for tag in tags
             if !flags[flag]
                 regions[tag] = "<$tag style:display=\"false\"/>"
-            elseif !haskey(texts, tag) && !(haskey(regions, tag) && _shown(collect(regions), tag))
+            elseif !haskey(texts, tag) &&
+                !(haskey(regions, tag) && _shown(collect(regions), tag))
                 regions[tag] = "<$tag><text:p/></$tag>"           # on, blank where none is given
             end
         end
     end
-    p.regions = [t => get(regions, t, "<$t style:display=\"false\"/>") for t in _REGION_TAGS]
-    (_shown(p.regions, "style:header"), _shown(p.regions, "style:footer")) == before || (p.margins_changed = true)
+    p.regions = [
+        t => get(regions, t, "<$t style:display=\"false\"/>") for t in _REGION_TAGS
+    ]
+    (_shown(p.regions, "style:header"), _shown(p.regions, "style:footer")) == before ||
+        (p.margins_changed = true)
     _page_changed!(ws)
     return nothing
 end
 
-_header_footer_text(v, k::Symbol) = throw(ODSError("`$k` must be a string, or a `NamedTuple` of `left`, `center` and `right` sections. Found `$(repr(v))`."))
+function _header_footer_text(v, k::Symbol)
+    return throw(
+        ODSError(
+            "`$k` must be a string, or a `NamedTuple` of `left`, `center` and `right` sections. Found `$(repr(v))`.",
+        ),
+    )
+end
 function _header_footer_text(v::AbstractString, ::Symbol)
     _check_xml_text(v)                     # any length: LibreOffice keeps headers of any length
     return String(v)
 end
 function _header_footer_text(v::NamedTuple, k::Symbol)
     for s in keys(v)
-        haskey(_HEADER_FOOTER_SECTIONS, s) || throw(ODSError("Unknown section `$s` in `$k`. Must be one of $(join(keys(_HEADER_FOOTER_SECTIONS), ", "))."))
+        haskey(_HEADER_FOOTER_SECTIONS, s) || throw(
+            ODSError(
+                "Unknown section `$s` in `$k`. Must be one of $(join(keys(_HEADER_FOOTER_SECTIONS), ", ")).",
+            ),
+        )
     end
     io = IOBuffer()
     for (s, code) in pairs(_HEADER_FOOTER_SECTIONS)
         text = get(v, s, nothing)
         (text === nothing || text == "") && continue
-        text isa AbstractString || throw(ODSError("The `$s` section of `$k` must be a string. Found `$(repr(text))`."))
-        last(_header_footer_sections(text)) && throw(ODSError("The `$s` section of `$k` contains a section code (`&L`, `&C` or `&R`). Give each section by name instead."))
+        text isa AbstractString || throw(
+            ODSError("The `$s` section of `$k` must be a string. Found `$(repr(text))`."),
+        )
+        last(_header_footer_sections(text)) && throw(
+            ODSError(
+                "The `$s` section of `$k` contains a section code (`&L`, `&C` or `&R`). Give each section by name instead.",
+            ),
+        )
         print(io, '&', code, text)
     end
     return _header_footer_text(String(take!(io)), k)
@@ -1112,17 +1635,30 @@ function getHeaderFooter(ws::Worksheet)
         _shown(p.regions, tag) || return nothing
         x = p.regions[findfirst(q -> q.first == tag, p.regions)].second
         if any(e -> startswith(e.tag, "style:region-"), _xelements(x))
-            sec(n) = (e = _xfirst(x, "style:region-" * n);
-                      e === nothing ? nothing : _odf_section_codes(xf, doc, e.inner === nothing ? "" : x[e.inner], base))
-            return (left = sec("left"), center = sec("center"), right = sec("right"))
+            sec(n) = (
+                e=_xfirst(x, "style:region-" * n);
+                if e === nothing
+                    nothing
+                else
+                    _odf_section_codes(xf, doc, e.inner === nothing ? "" : x[e.inner], base)
+                end
+            )
+            return (left=sec("left"), center=sec("center"), right=sec("right"))
         end
-        return (left = nothing, center = _odf_section_codes(xf, doc, x, base), right = nothing)
+        return (left=nothing, center=_odf_section_codes(xf, doc, x, base), right=nothing)
     end
     parts = map(part, values(_HEADER_FOOTER_PARTS))
-    return merge(NamedTuple{keys(_HEADER_FOOTER_PARTS)}(parts),
-                 (differentOddEven = _shown(p.regions, "style:header-left") || _shown(p.regions, "style:footer-left"),
-                  differentFirst = _shown(p.regions, "style:header-first") || _shown(p.regions, "style:footer-first"),
-                  scaleWithDoc = true, alignWithMargins = true))
+    return merge(
+        NamedTuple{keys(_HEADER_FOOTER_PARTS)}(parts),
+        (
+            differentOddEven=_shown(p.regions, "style:header-left") ||
+                             _shown(p.regions, "style:footer-left"),
+            differentFirst=_shown(p.regions, "style:header-first") ||
+                           _shown(p.regions, "style:footer-first"),
+            scaleWithDoc=true,
+            alignWithMargins=true,
+        ),
+    )
 end
 
 """

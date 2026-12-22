@@ -46,7 +46,9 @@ struct DrawingFill
     preset::Union{Nothing,String}
     raw::Union{Nothing,XML.Node}
 end
-DrawingFill(kind::Symbol; fgcolor = nothing, bgcolor = nothing, preset = nothing) = DrawingFill(kind, fgcolor, bgcolor, preset, nothing)
+function DrawingFill(kind::Symbol; fgcolor=nothing, bgcolor=nothing, preset=nothing)
+    return DrawingFill(kind, fgcolor, bgcolor, preset, nothing)
+end
 
 """
     DrawingLine
@@ -68,9 +70,26 @@ struct DrawingLine
     miter_limit::Union{Nothing,Float64}
     raw::Union{Nothing,XML.Node}
 end
-DrawingLine(; fill = nothing, width = nothing, dash = nothing, cap = nothing, compound = nothing, join = nothing,
-              miter_limit = nothing) =
-    DrawingLine(fill, width, _word(dash), _word(cap), _word(compound), _word(join), miter_limit, nothing)
+function DrawingLine(;
+    fill=nothing,
+    width=nothing,
+    dash=nothing,
+    cap=nothing,
+    compound=nothing,
+    join=nothing,
+    miter_limit=nothing,
+)
+    return DrawingLine(
+        fill,
+        width,
+        _word(dash),
+        _word(cap),
+        _word(compound),
+        _word(join),
+        miter_limit,
+        nothing,
+    )
+end
 
 """
     DrawingShapeProps
@@ -114,11 +133,42 @@ struct DrawingRunProps
     cs::Union{Nothing,String}
     raw::Union{Nothing,XML.Node}
 end
-DrawingRunProps(; lang = nothing, size = nothing, bold = nothing, italic = nothing, under = nothing, strike = nothing,
-                  caps = nothing, baseline = nothing, kern = nothing, spacing = nothing, fill = nothing, line = nothing,
-                  latin = nothing, ea = nothing, cs = nothing) =
-    DrawingRunProps(lang, size, bold, italic, _word(under), _word(strike), _word(caps), baseline, kern, spacing, fill, line,
-                    latin, ea, cs, nothing)
+function DrawingRunProps(;
+    lang=nothing,
+    size=nothing,
+    bold=nothing,
+    italic=nothing,
+    under=nothing,
+    strike=nothing,
+    caps=nothing,
+    baseline=nothing,
+    kern=nothing,
+    spacing=nothing,
+    fill=nothing,
+    line=nothing,
+    latin=nothing,
+    ea=nothing,
+    cs=nothing,
+)
+    return DrawingRunProps(
+        lang,
+        size,
+        bold,
+        italic,
+        _word(under),
+        _word(strike),
+        _word(caps),
+        baseline,
+        kern,
+        spacing,
+        fill,
+        line,
+        latin,
+        ea,
+        cs,
+        nothing,
+    )
+end
 
 """
     DrawingParaProps
@@ -139,9 +189,32 @@ struct DrawingParaProps
     defprops::Union{Nothing,DrawingRunProps}
     raw::Union{Nothing,XML.Node}
 end
-DrawingParaProps(; align = nothing, level = nothing, marginleft = nothing, marginright = nothing, indent = nothing,
-                   rtl = nothing, linespacing = nothing, spacebefore = nothing, spaceafter = nothing, defprops = nothing) =
-    DrawingParaProps(_word(align), level, marginleft, marginright, indent, rtl, linespacing, spacebefore, spaceafter, defprops, nothing)
+function DrawingParaProps(;
+    align=nothing,
+    level=nothing,
+    marginleft=nothing,
+    marginright=nothing,
+    indent=nothing,
+    rtl=nothing,
+    linespacing=nothing,
+    spacebefore=nothing,
+    spaceafter=nothing,
+    defprops=nothing,
+)
+    return DrawingParaProps(
+        _word(align),
+        level,
+        marginleft,
+        marginright,
+        indent,
+        rtl,
+        linespacing,
+        spacebefore,
+        spaceafter,
+        defprops,
+        nothing,
+    )
+end
 
 """
     DrawingRun
@@ -155,7 +228,9 @@ struct DrawingRun
     props::Union{Nothing,DrawingRunProps}
     raw::Union{Nothing,XML.Node}
 end
-DrawingRun(text::AbstractString; props = nothing, kind::Symbol = :run) = DrawingRun(kind, String(text), props, nothing)
+function DrawingRun(text::AbstractString; props=nothing, kind::Symbol=:run)
+    return DrawingRun(kind, String(text), props, nothing)
+end
 
 """
     DrawingParagraph
@@ -168,8 +243,16 @@ struct DrawingParagraph
     endprops::Union{Nothing,DrawingRunProps}
     raw::Union{Nothing,XML.Node}
 end
-DrawingParagraph(runs::Union{DrawingRun,AbstractString}...; props = nothing, endprops = nothing) =
-    DrawingParagraph(props, DrawingRun[r isa DrawingRun ? r : DrawingRun(r) for r in runs], endprops, nothing)
+function DrawingParagraph(
+    runs::Union{DrawingRun,AbstractString}...; props=nothing, endprops=nothing
+)
+    return DrawingParagraph(
+        props,
+        DrawingRun[r isa DrawingRun ? r : DrawingRun(r) for r in runs],
+        endprops,
+        nothing,
+    )
+end
 
 """
     DrawingBodyProps
@@ -197,13 +280,44 @@ struct DrawingBodyProps
     linespacereduction::Union{Nothing,Float64}
     raw::Union{Nothing,XML.Node}
 end
-DrawingBodyProps(; rotation = nothing, vertical = nothing, wrap = nothing, anchor = nothing, anchorctr = nothing,
-                   upright = nothing, spcfirstlastpara = nothing, vertoverflow = nothing, horzoverflow = nothing,
-                   insetleft = nothing, insettop = nothing, insetright = nothing, insetbottom = nothing,
-                   autofit = nothing, fontscale = nothing, linespacereduction = nothing) =
-    DrawingBodyProps(rotation, _word(vertical), _word(wrap), _word(anchor), anchorctr, upright, spcfirstlastpara,
-                     _word(vertoverflow), _word(horzoverflow), insetleft, insettop, insetright, insetbottom,
-                     autofit, fontscale, linespacereduction, nothing)
+function DrawingBodyProps(;
+    rotation=nothing,
+    vertical=nothing,
+    wrap=nothing,
+    anchor=nothing,
+    anchorctr=nothing,
+    upright=nothing,
+    spcfirstlastpara=nothing,
+    vertoverflow=nothing,
+    horzoverflow=nothing,
+    insetleft=nothing,
+    insettop=nothing,
+    insetright=nothing,
+    insetbottom=nothing,
+    autofit=nothing,
+    fontscale=nothing,
+    linespacereduction=nothing,
+)
+    return DrawingBodyProps(
+        rotation,
+        _word(vertical),
+        _word(wrap),
+        _word(anchor),
+        anchorctr,
+        upright,
+        spcfirstlastpara,
+        _word(vertoverflow),
+        _word(horzoverflow),
+        insetleft,
+        insettop,
+        insetright,
+        insetbottom,
+        autofit,
+        fontscale,
+        linespacereduction,
+        nothing,
+    )
+end
 
 """
     DrawingText
@@ -217,8 +331,16 @@ struct DrawingText
     paragraphs::Vector{DrawingParagraph}
     raw::Union{Nothing,XML.Node}
 end
-DrawingText(paras::Union{DrawingParagraph,AbstractString}...; body = nothing, liststyle = nothing) =
-    DrawingText(body, liststyle, DrawingParagraph[p isa DrawingParagraph ? p : DrawingParagraph(p) for p in paras], nothing)
+function DrawingText(
+    paras::Union{DrawingParagraph,AbstractString}...; body=nothing, liststyle=nothing
+)
+    return DrawingText(
+        body,
+        liststyle,
+        DrawingParagraph[p isa DrawingParagraph ? p : DrawingParagraph(p) for p in paras],
+        nothing,
+    )
+end
 
 """
     FormatSite

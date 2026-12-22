@@ -15,7 +15,6 @@ mutable struct IndexMap
 end
 IndexMap(max::Integer) = IndexMap(Int(max), [(1, Int(max), 1)])
 
-
 """
     insert_lines!(m, at, n)
 
@@ -92,7 +91,8 @@ function line_pieces(m::IndexMap, o0::Int, o1::Int)
     for (so, len, c) in m.segs
         se = so + len - 1
         (se < o0 || so > o1) && continue
-        a = max(so, o0); b = min(se, o1)
+        a = max(so, o0)
+        b = min(se, o1)
         push!(out, (a, b - a + 1, c + (a - so)))
     end
     return out

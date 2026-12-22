@@ -7,19 +7,45 @@
 
 @testset "ranges" begin
     @testset "Range intersect" begin
-        @test SheetCore.intersects(SheetCore.CellRange(SheetCore.CellRef("A3"), SheetCore.CellRef("E4")), SheetCore.CellRange(SheetCore.CellRef("C1"), SheetCore.CellRef("D6")))
-        @test SheetCore.intersects(SheetCore.CellRange(SheetCore.CellRef("C1"), SheetCore.CellRef("D6")), SheetCore.CellRange(SheetCore.CellRef("A3"), SheetCore.CellRef("E4")))
-        @test SheetCore.intersects(SheetCore.CellRange(SheetCore.CellRef("A3"), SheetCore.CellRef("D4")), SheetCore.CellRange(SheetCore.CellRef("C1"), SheetCore.CellRef("E6")))
-        @test SheetCore.intersects(SheetCore.CellRange(SheetCore.CellRef("C1"), SheetCore.CellRef("E6")), SheetCore.CellRange(SheetCore.CellRef("A3"), SheetCore.CellRef("D4")))
-        @test SheetCore.intersects(SheetCore.CellRange(SheetCore.CellRef("C3"), SheetCore.CellRef("E4")), SheetCore.CellRange(SheetCore.CellRef("C1"), SheetCore.CellRef("G6")))
-        @test SheetCore.intersects(SheetCore.CellRange(SheetCore.CellRef("C1"), SheetCore.CellRef("G6")), SheetCore.CellRange(SheetCore.CellRef("C3"), SheetCore.CellRef("E4")))
-        @test SheetCore.intersects(SheetCore.CellRange(SheetCore.CellRef("A1"), SheetCore.CellRef("E4")), SheetCore.CellRange(SheetCore.CellRef("C3"), SheetCore.CellRef("G6")))
-        @test SheetCore.intersects(SheetCore.CellRange(SheetCore.CellRef("C3"), SheetCore.CellRef("G6")), SheetCore.CellRange(SheetCore.CellRef("A1"), SheetCore.CellRef("E4")))
-        @test SheetCore.intersects(SheetCore.CellRange(SheetCore.CellRef("C3"), SheetCore.CellRef("D4")), SheetCore.CellRange(SheetCore.CellRef("A1"), SheetCore.CellRef("E6")))
+        @test SheetCore.intersects(
+            SheetCore.CellRange(SheetCore.CellRef("A3"), SheetCore.CellRef("E4")),
+            SheetCore.CellRange(SheetCore.CellRef("C1"), SheetCore.CellRef("D6")),
+        )
+        @test SheetCore.intersects(
+            SheetCore.CellRange(SheetCore.CellRef("C1"), SheetCore.CellRef("D6")),
+            SheetCore.CellRange(SheetCore.CellRef("A3"), SheetCore.CellRef("E4")),
+        )
+        @test SheetCore.intersects(
+            SheetCore.CellRange(SheetCore.CellRef("A3"), SheetCore.CellRef("D4")),
+            SheetCore.CellRange(SheetCore.CellRef("C1"), SheetCore.CellRef("E6")),
+        )
+        @test SheetCore.intersects(
+            SheetCore.CellRange(SheetCore.CellRef("C1"), SheetCore.CellRef("E6")),
+            SheetCore.CellRange(SheetCore.CellRef("A3"), SheetCore.CellRef("D4")),
+        )
+        @test SheetCore.intersects(
+            SheetCore.CellRange(SheetCore.CellRef("C3"), SheetCore.CellRef("E4")),
+            SheetCore.CellRange(SheetCore.CellRef("C1"), SheetCore.CellRef("G6")),
+        )
+        @test SheetCore.intersects(
+            SheetCore.CellRange(SheetCore.CellRef("C1"), SheetCore.CellRef("G6")),
+            SheetCore.CellRange(SheetCore.CellRef("C3"), SheetCore.CellRef("E4")),
+        )
+        @test SheetCore.intersects(
+            SheetCore.CellRange(SheetCore.CellRef("A1"), SheetCore.CellRef("E4")),
+            SheetCore.CellRange(SheetCore.CellRef("C3"), SheetCore.CellRef("G6")),
+        )
+        @test SheetCore.intersects(
+            SheetCore.CellRange(SheetCore.CellRef("C3"), SheetCore.CellRef("G6")),
+            SheetCore.CellRange(SheetCore.CellRef("A1"), SheetCore.CellRef("E4")),
+        )
+        @test SheetCore.intersects(
+            SheetCore.CellRange(SheetCore.CellRef("C3"), SheetCore.CellRef("D4")),
+            SheetCore.CellRange(SheetCore.CellRef("A1"), SheetCore.CellRef("E6")),
+        )
     end
 
     @testset "Column Range" begin
-
         @testset "Single Column" begin
             c = SheetCore.ColumnRange("C")
             @test c.start == 3
@@ -59,12 +85,22 @@
             @test SheetCore.ColumnRange("B:D") == SheetCore.ColumnRange("B:D")
             @test hash(SheetCore.ColumnRange("B:D")) == hash(SheetCore.ColumnRange("B:D"))
 
-            @test SheetCore.SheetColumnRange{SheetCore.ExcelStyle}("Sheet1!\$A:\$C") == SheetCore.SheetColumnRange{SheetCore.ExcelStyle}("Sheet1!A:C")
-            @test string(SheetCore.SheetColumnRange{SheetCore.ExcelStyle}("'My Sheet'!\$A:\$C")) == "'My Sheet'!A:C"
-            @test string(SheetCore.SheetCellRange{SheetCore.ExcelStyle}("'My Sheet'!\$A\$1:\$B\$2")) == "'My Sheet'!A1:B2"
-            @test SheetCore.SheetCellRange{SheetCore.ExcelStyle}("'My Sheet'!\$A\$1:\$B\$2").sheet == "My Sheet"
-            @test_throws SheetCore.SpreadsheetError SheetCore.SheetColumnRange{SheetCore.ExcelStyle}("Sheet1!\$A:C")   # mixed anchoring
-
+            @test SheetCore.SheetColumnRange{SheetCore.ExcelStyle}("Sheet1!\$A:\$C") ==
+                SheetCore.SheetColumnRange{SheetCore.ExcelStyle}("Sheet1!A:C")
+            @test string(
+                SheetCore.SheetColumnRange{SheetCore.ExcelStyle}("'My Sheet'!\$A:\$C")
+            ) == "'My Sheet'!A:C"
+            @test string(
+                SheetCore.SheetCellRange{SheetCore.ExcelStyle}("'My Sheet'!\$A\$1:\$B\$2")
+            ) == "'My Sheet'!A1:B2"
+            @test SheetCore.SheetCellRange{SheetCore.ExcelStyle}(
+                "'My Sheet'!\$A\$1:\$B\$2"
+            ).sheet == "My Sheet"
+            @test_throws SheetCore.SpreadsheetError SheetCore.SheetColumnRange{
+                SheetCore.ExcelStyle
+            }(
+                "Sheet1!\$A:C"
+            )   # mixed anchoring
         end
     end
     @testset "Row Range" begin # Issue #150
@@ -87,8 +123,8 @@
         @test SheetCore.RowRange("2:5") == SheetCore.RowRange("2:5")
         @test hash(SheetCore.RowRange("2:5")) == hash(SheetCore.RowRange("2:5"))
 
-        @test SheetCore.SheetRowRange{SheetCore.ExcelStyle}("Sheet1!\$1:\$5") == SheetCore.SheetRowRange{SheetCore.ExcelStyle}("Sheet1!1:5")
-
+        @test SheetCore.SheetRowRange{SheetCore.ExcelStyle}("Sheet1!\$1:\$5") ==
+            SheetCore.SheetRowRange{SheetCore.ExcelStyle}("Sheet1!1:5")
     end
 
     @testset "Non-contiguous Range" begin
@@ -97,35 +133,73 @@
         @test cr.sheet == "Sheet1"
         @test cr.rng == [SheetCore.CellRange("D1:D3"), SheetCore.CellRange("B1:B3")]
         @test length(cr) == 6
-        @test length(SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!B1:B1,Sheet1!B1")) == 1
-        @test collect(cr.rng) == [SheetCore.CellRange("D1:D3"), SheetCore.CellRange("B1:B3")]
-        @test SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!D1:D3,Sheet1!B1:B3") == SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!D1:D3,Sheet1!B1:B3")
-        @test hash(SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!D1:D3,Sheet1!B1:B3")) == hash(SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!D1:D3,Sheet1!B1:B3"))
+        @test length(
+            SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!B1:B1,Sheet1!B1")
+        ) == 1
+        @test collect(cr.rng) ==
+            [SheetCore.CellRange("D1:D3"), SheetCore.CellRange("B1:B3")]
+        @test SheetCore.NonContiguousRange{SheetCore.ExcelStyle}(
+            "Sheet1!D1:D3,Sheet1!B1:B3"
+        ) == SheetCore.NonContiguousRange{SheetCore.ExcelStyle}(
+            "Sheet1!D1:D3,Sheet1!B1:B3"
+        )
+        @test hash(
+            SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!D1:D3,Sheet1!B1:B3")
+        ) == hash(
+            SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!D1:D3,Sheet1!B1:B3")
+        )
 
-
-        @test_throws SheetCore.SpreadsheetError SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!D1:D3,B1:B3")
-        @test_throws SheetCore.SpreadsheetError SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("Sheet1!D1:D3,Sheet2!B1:B3")
-        @test_throws SheetCore.SpreadsheetError SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("B1:D3")
-        @test_throws SheetCore.SpreadsheetError SheetCore.NonContiguousRange{SheetCore.ExcelStyle}("2:5")
-
+        @test_throws SheetCore.SpreadsheetError SheetCore.NonContiguousRange{
+            SheetCore.ExcelStyle
+        }(
+            "Sheet1!D1:D3,B1:B3"
+        )
+        @test_throws SheetCore.SpreadsheetError SheetCore.NonContiguousRange{
+            SheetCore.ExcelStyle
+        }(
+            "Sheet1!D1:D3,Sheet2!B1:B3"
+        )
+        @test_throws SheetCore.SpreadsheetError SheetCore.NonContiguousRange{
+            SheetCore.ExcelStyle
+        }(
+            "B1:D3"
+        )
+        @test_throws SheetCore.SpreadsheetError SheetCore.NonContiguousRange{
+            SheetCore.ExcelStyle
+        }(
+            "2:5"
+        )
     end
 
     @testset "CellRange iterator" begin
         rng = SheetCore.CellRange("A2:C4")
-        @test collect(rng) == [SheetCore.CellRef("A2"), SheetCore.CellRef("B2"), SheetCore.CellRef("C2"), SheetCore.CellRef("A3"), SheetCore.CellRef("B3"), SheetCore.CellRef("C3"), SheetCore.CellRef("A4"), SheetCore.CellRef("B4"), SheetCore.CellRef("C4")]
+        @test collect(rng) == [
+            SheetCore.CellRef("A2"),
+            SheetCore.CellRef("B2"),
+            SheetCore.CellRef("C2"),
+            SheetCore.CellRef("A3"),
+            SheetCore.CellRef("B3"),
+            SheetCore.CellRef("C3"),
+            SheetCore.CellRef("A4"),
+            SheetCore.CellRef("B4"),
+            SheetCore.CellRef("C4"),
+        ]
     end
 
     @testset "Base methods on references and ranges" begin
 
         # cell ranges and Base methods on references
         # by position, row by row, as a range iterates (XLSX.jl compared the strings: A2 < B1, B10 < B2)
-        @test isless(SheetCore.CellRef("B1"), SheetCore.CellRef("A2")) && isless(SheetCore.CellRef("B2"), SheetCore.CellRef("B10"))
-        @test isless(SheetCore.CellRange("B1:C2"), SheetCore.CellRange("A2:B3")) && isless(SheetCore.CellRange("A2:A3"), SheetCore.CellRange("A2:B3"))
+        @test isless(SheetCore.CellRef("B1"), SheetCore.CellRef("A2")) &&
+            isless(SheetCore.CellRef("B2"), SheetCore.CellRef("B10"))
+        @test isless(SheetCore.CellRange("B1:C2"), SheetCore.CellRange("A2:B3")) &&
+            isless(SheetCore.CellRange("A2:A3"), SheetCore.CellRange("A2:B3"))
         rng = SheetCore.CellRange("A1:C3")
         @test sort(reverse(collect(rng))) == collect(rng)          # sorted is the iteration order
         @test 2 in SheetCore.ColumnRange("A:C") && 2 in SheetCore.RowRange("1:3")
         @test convert(SheetCore.RowRange, "2:4") == SheetCore.RowRange("2:4")
-        @test convert(SheetCore.RowRange, SheetCore.RowRange("2:4")) == SheetCore.RowRange("2:4")
+        @test convert(SheetCore.RowRange, SheetCore.RowRange("2:4")) ==
+            SheetCore.RowRange("2:4")
         srr = SheetCore.SheetRowRange{SheetCore.ExcelStyle}("Sheet1!2:4")
         @test string(srr) == "Sheet1!2:4"
         @test hash(srr) == hash(SheetCore.SheetRowRange{SheetCore.ExcelStyle}("Sheet1!2:4"))

@@ -18,7 +18,9 @@ struct SheetEntry{S<:AbstractString}
     node::XML.LazyNode{S}
 end
 
-Base.show(io::IO, s::SheetEntry) = print(io, "SheetEntry(", repr(s.name), ", ", s.index, ")")
+function Base.show(io::IO, s::SheetEntry)
+    return print(io, "SheetEntry(", repr(s.name), ", ", s.index, ")")
+end
 
 # The element path from the root to the sheets. The root is office:document-content
 # (content.xml) or office:document (flat).
@@ -66,7 +68,7 @@ function index_body(xml::String)
             calc = node
         end
     end
-    BodyIndex(sheets, names, calc)
+    return BodyIndex(sheets, names, calc)
 end
 
 """
@@ -143,5 +145,5 @@ function _descend_to!(c::XML.Cursor, name::AbstractString)
         XML.tag(c) == name && return true
         XML.skip_element!(c)
     end
-    false
+    return false
 end

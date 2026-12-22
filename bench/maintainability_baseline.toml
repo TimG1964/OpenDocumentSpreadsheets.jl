@@ -2,8 +2,8 @@
 asserts = 0
 bare_catch = 3
 commented_out_code = 1
-duplicated_lines = 0
-functions_over_100 = 3
+duplicated_lines = 521
+functions_over_100 = 28
 inline_guards = 0
-largest_file_lines = 1437
+largest_file_lines = 2444
 something_wrong = 0

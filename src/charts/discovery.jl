@@ -22,14 +22,17 @@ function _attr(x::AbstractString, name::AbstractString)
     tag = SubString(x, 1, _start_tag_end(x))
     i = 1
     while (r = findnext(name, tag, i)) !== nothing
-        p = prevind(tag, first(r)); q = nextind(tag, last(r))
+        p = prevind(tag, first(r))
+        q = nextind(tag, last(r))
         if p >= 1 && isspace(tag[p]) && q <= ncodeunits(tag) && tag[q] == '='
             a = nextind(tag, q)
             qc = tag[a]
             if qc == '"' || qc == '\''
                 z = findnext(qc, tag, nextind(tag, a))
                 z === nothing && return nothing
-                return XML.unescape(String(SubString(tag, nextind(tag, a), prevind(tag, z))))
+                return XML.unescape(
+                    String(SubString(tag, nextind(tag, a), prevind(tag, z)))
+                )
             end
         end
         i = nextind(tag, last(r))
@@ -38,59 +41,115 @@ function _attr(x::AbstractString, name::AbstractString)
 end
 
 const _OBJ_HREF = r"<draw:object\b[^>]*?\bxlink:href=\"\./([^\"/]+)\""
-_href_object(x::AbstractString) = (m = match(_OBJ_HREF, x); m === nothing ? nothing : XML.unescape(String(m.captures[1])))
-_is_chart_frame(x::AbstractString) = startswith(x, "<draw:frame") && occursin("<draw:object", x)
+function _href_object(x::AbstractString)
+    return (
+        m=match(_OBJ_HREF, x); m === nothing ? nothing : XML.unescape(String(m.captures[1]))
+    )
+end
+function _is_chart_frame(x::AbstractString)
+    return startswith(x, "<draw:frame") && occursin("<draw:object", x)
+end
 
 # The workbook's chart frames, sheet by sheet in order, each sheet's in the file's order (the page's
 # first), then those moved to cells. A flat file's objects have no names: they are named as a zipped
 # file would name them, `Object 1`, `Object 2`… in this order.
-function _chart_frames(xf::ODSFile; positions::Bool = true)
+function _chart_frames(xf::ODSFile; positions::Bool=true)
     out = _ChartFrame[]
     flat = xf.container !== nothing && xf.container.zip === nothing
     ops = xf.ops
     k = 0
     for ws in _sheets(xf)
-        now(x) = ws.opstart >= length(ops) ? x : _rewritten(x, ops[ws.opstart+1:end])
+        now(x) = ws.opstart >= length(ops) ? x : _rewritten(x, ops[(ws.opstart + 1):end])
         found = Tuple{Int,Int,_ChartFrame}[]
         for ff in (ws.entry === nothing ? FileFrame[] : _file_frames(ws))
             _is_chart_frame(ff.xml) || continue
-            if ff.row == 0 && !positions && !(ws.pagegone !== nothing && something(_href_object(ff.xml), "") in ws.pagegone)
+            if ff.row == 0 &&
+                !positions &&
+                !(
+                    ws.pagegone !== nothing &&
+                    something(_href_object(ff.xml), "") in ws.pagegone
+                )
                 r = c = er = ec = 1
-            elseif ff.row == 0 && ws.pagegone !== nothing && something(_href_object(ff.xml), "") in ws.pagegone
+            elseif ff.row == 0 &&
+                ws.pagegone !== nothing &&
+                something(_href_object(ff.xml), "") in ws.pagegone
                 continue                                 # deleted, or moved to cells
             elseif ff.row == 0                           # the page: from where its position takes it
-                x = something(_attr_cm(ff.xml, "svg:x"), 0.0); y = something(_attr_cm(ff.xml, "svg:y"), 0.0)
-                r = _line_at(ws, 2, 1, y); c = _line_at(ws, 1, 1, x)
-                er, ec = _frame_end(ws, replace(ff.xml, r"\bsvg:[xy]=\"[^\"]*\"" => ""), r, c, false)
+                x = something(_attr_cm(ff.xml, "svg:x"), 0.0)
+                y = something(_attr_cm(ff.xml, "svg:y"), 0.0)
+                r = _line_at(ws, 2, 1, y)
+                c = _line_at(ws, 1, 1, x)
+                er, ec = _frame_end(
+                    ws, replace(ff.xml, r"\bsvg:[xy]=\"[^\"]*\"" => ""), r, c, false
+                )
             else
-                r = _current_line(ws.rowmap, ff.row); c = _current_line(ws.colmap, ff.col)
+                r = _current_line(ws.rowmap, ff.row)
+                c = _current_line(ws.colmap, ff.col)
                 (r == 0 || c == 0 || _sort_cleared(ws, r, c)) && continue
                 er, ec = _frame_end(ws, ff.xml, r, c, true)
                 # a chart deleted
                 fe = ws.frames === nothing ? nothing : get(ws.frames, (r, c), nothing)
-                fe !== nothing && something(_href_object(ff.xml), "") in fe.objremoved && continue
+                fe !== nothing &&
+                    something(_href_object(ff.xml), "") in fe.objremoved &&
+                    continue
             end
             x = flat ? now(ff.xml) : ff.xml
-            push!(found, (0, 0, _ChartFrame(ws, flat ? "" : something(_href_object(ff.xml), ""), _cellname(r, c),
-                                            _cellname(er, ec), x, something(_attr(ff.xml, "draw:name"), ""))))
+            push!(
+                found,
+                (
+                    0,
+                    0,
+                    _ChartFrame(
+                        ws,
+                        flat ? "" : something(_href_object(ff.xml), ""),
+                        _cellname(r, c),
+                        _cellname(er, ec),
+                        x,
+                        something(_attr(ff.xml, "draw:name"), ""),
+                    ),
+                ),
+            )
         end
         if ws.frames !== nothing
-            for ((r, c), fe) in sort!(collect(ws.frames); by = first)
+            for ((r, c), fe) in sort!(collect(ws.frames); by=first)
                 for mv in fe.moved
                     _is_chart_frame(mv.first) || continue
                     x = _moved_now(ws, mv)
                     er, ec = _frame_end(ws, x, r, c, false)
-                    push!(found, (r, c, _ChartFrame(ws, flat ? "" : something(_href_object(x), ""), _cellname(r, c),
-                                                    _cellname(er, ec), flat ? x : mv.first, something(_attr(x, "draw:name"), ""))))
+                    push!(
+                        found,
+                        (
+                            r,
+                            c,
+                            _ChartFrame(
+                                ws,
+                                flat ? "" : something(_href_object(x), ""),
+                                _cellname(r, c),
+                                _cellname(er, ec),
+                                flat ? x : mv.first,
+                                something(_attr(x, "draw:name"), ""),
+                            ),
+                        ),
+                    )
                 end
             end
         end
         # charts added here: their frames are the cells', their objects named
         added = _ChartFrame[]
         if ws.frames !== nothing
-            for ((r, c), fe) in sort!(collect(ws.frames); by = first), img in fe.added
+            for ((r, c), fe) in sort!(collect(ws.frames); by=first), img in fe.added
                 isempty(img.object) && continue
-                push!(added, _ChartFrame(ws, img.object, _cellname(r, c), _cellname(img.torow, img.tocol), "", ""))
+                push!(
+                    added,
+                    _ChartFrame(
+                        ws,
+                        img.object,
+                        _cellname(r, c),
+                        _cellname(img.torow, img.tocol),
+                        "",
+                        "",
+                    ),
+                )
             end
         end
         # a chart sheet's chart: on the page, from A1 to the cell its size reaches
@@ -103,8 +162,16 @@ function _chart_frames(xf::ODSFile; positions::Bool = true)
         for (_, _, f) in found
             k += 1
             # a flat file's own chart deleted: skipped, the others keep their names
-            flat && (o = get(xf.chartobjs, "Object $k", nothing); o !== nothing && !isempty(o.flatorig) && isempty(o.text)) && continue
-            push!(out, flat ? _ChartFrame(f.ws, "Object $k", f.from, f.to, f.xml, f.framename) : f)
+            flat &&
+                (
+                    o=get(xf.chartobjs, "Object $k", nothing);
+                    o !== nothing && !isempty(o.flatorig) && isempty(o.text)
+                ) &&
+                continue
+            push!(
+                out,
+                flat ? _ChartFrame(f.ws, "Object $k", f.from, f.to, f.xml, f.framename) : f,
+            )
         end
         append!(out, added)
     end
@@ -115,11 +182,13 @@ end
 function _page_end_cell(ws, w, h)
     c, x = 1, _col_cm(ws, 1)
     while x < w
-        c += 1; x += _col_cm(ws, c)
+        c += 1
+        x += _col_cm(ws, c)
     end
     r, y = 1, _row_cm(ws, 1)
     while y < h
-        r += 1; y += _row_cm(ws, r)
+        r += 1
+        y += _row_cm(ws, r)
     end
     return r, c
 end
@@ -131,11 +200,15 @@ function _object_text(f::_ChartFrame)
     haskey(xf.chartobjs, f.name) && return _chart_text_now(xf, f.name)
     if xf.container.zip === nothing
         m = match(r"<office:document\b.*</office:document>"s, f.xml)
-        m === nothing && throw(ODSError("The chart `$(f.name)` on sheet `$(f.ws.name)` holds no object."))
+        m === nothing && throw(
+            ODSError("The chart `$(f.name)` on sheet `$(f.ws.name)` holds no object.")
+        )
         return String(m.match)
     end
     part = _object_source(xf, f.name) * "/content.xml"
-    part in partnames(xf.container) || throw(ODSError("The chart `$(f.name)` on sheet `$(f.ws.name)` has no part `$part`."))
+    part in partnames(xf.container) || throw(
+        ODSError("The chart `$(f.name)` on sheet `$(f.ws.name)` has no part `$part`.")
+    )
     t = read_part_text(xf.container, part)
     return isempty(xf.ops) ? t : _rewritten(t, xf.ops)
 end
@@ -158,7 +231,9 @@ function _first(n, tag::AbstractString)
     return nothing
 end
 _children(n, tag::AbstractString) = [c for c in _elements(n) if XML.tag(c) == tag]
-_get(n, name::AbstractString) = (a = XML.attributes(n); a === nothing ? nothing : get(a, name, nothing))
+function _get(n, name::AbstractString)
+    return (a=XML.attributes(n); a === nothing ? nothing : get(a, name, nothing))
+end
 
 function _chart_doc(text::AbstractString)
     doc = parse(XML.Node, String(text))
@@ -189,7 +264,12 @@ function _chart_doc(text::AbstractString)
     return _ChartDoc(chart, styles, String(text))
 end
 
-_style(doc::_ChartDoc, n) = (s = _get(n, "chart:style-name"); s === nothing ? Dict{String,String}() : get(doc.styles, s, Dict{String,String}()))
+function _style(doc::_ChartDoc, n)
+    return (
+        s=_get(n, "chart:style-name");
+        s === nothing ? Dict{String,String}() : get(doc.styles, s, Dict{String,String}())
+    )
+end
 
 # The document of a frame's chart as its getters read it, parsed once for each version of its object
 # and each count of structural operations (each getter parsed it again, and read a file's part
@@ -197,7 +277,11 @@ _style(doc::_ChartDoc, n) = (s = _get(n, "chart:style-name"); s === nothing ? Di
 function _cached_doc(f::_ChartFrame)
     xf = get_odsfile(f.ws)
     o = get(xf.chartobjs, f.name, nothing)
-    key = (o === nothing ? UInt(0) : objectid(o), o === nothing ? -1 : o.version, length(xf.ops))
+    key = (
+        o === nothing ? UInt(0) : objectid(o),
+        o === nothing ? -1 : o.version,
+        length(xf.ops),
+    )
     hit = get(xf.chartdocs, f.name, nothing)
     hit !== nothing && hit[1] == key && return hit[2]::_ChartDoc
     doc = _chart_doc(_object_text(f))
@@ -206,16 +290,25 @@ function _cached_doc(f::_ChartFrame)
 end
 
 # The handle of a chart frame: a ChartEx for a histogram, else a Chart.
-function _handle(f::_ChartFrame, doc::Union{Nothing,_ChartDoc} = nothing)
+function _handle(f::_ChartFrame, doc::Union{Nothing,_ChartDoc}=nothing)
     xf = get_odsfile(f.ws)
-    doc === nothing && (doc = try _cached_doc(f) catch e; _content_error(e) || rethrow(); nothing end)
-    T = doc !== nothing && _get(doc.chart, "loext:class") == "loext:histogram" ? ChartEx : Chart
+    doc === nothing && (doc = try
+        _cached_doc(f)
+    catch e
+        _content_error(e) || rethrow()
+        nothing
+    end)
+    T = if doc !== nothing && _get(doc.chart, "loext:class") == "loext:histogram"
+        ChartEx
+    else
+        Chart
+    end
     return T(xf, f.name * "/content.xml", f.name, nothing, f.ws.name, f.from, f.to)
 end
 
 # A handle's frame, found again (a handle never goes stale: its object's name is its key), or `nothing`
 # when its chart has been deleted.
-function _find_frame(c::AbstractChart; positions::Bool = false)
+function _find_frame(c::AbstractChart; positions::Bool=false)
     for f in _chart_frames(c.package; positions)
         f.name == c.name && return f
     end
@@ -237,7 +330,9 @@ those it made when it opened a file in another format, and those added here. A h
 [`Chart`](@ref)s. A chart anchored to the page reports the cells its position falls in.
 """
 getCharts(xf::ODSFile) = AbstractChart[_handle(f) for f in _chart_frames(xf)]
-getCharts(ws::Worksheet) = AbstractChart[_handle(f) for f in _chart_frames(get_odsfile(ws)) if f.ws === ws]
+function getCharts(ws::Worksheet)
+    return AbstractChart[_handle(f) for f in _chart_frames(get_odsfile(ws)) if f.ws === ws]
+end
 
 """
     getChart(ws::Worksheet, name) -> AbstractChart
@@ -246,15 +341,34 @@ getCharts(ws::Worksheet) = AbstractChart[_handle(f) for f in _chart_frames(get_o
 The chart named `name`: its object's name (`"Object 1"`), its path (`"Object 1/content.xml"`), or its
 frame's name (the name LibreOffice's Navigator shows). An error lists the names there are.
 """
-getChart(xf::ODSFile, name::AbstractString) = _get_chart(_chart_frames(xf), name, "the workbook")
-getChart(ws::Worksheet, name::AbstractString) =
-    _get_chart(filter(f -> f.ws === ws, _chart_frames(get_odsfile(ws))), name, "sheet `$(ws.name)`")
+function getChart(xf::ODSFile, name::AbstractString)
+    return _get_chart(_chart_frames(xf), name, "the workbook")
+end
+function getChart(ws::Worksheet, name::AbstractString)
+    return _get_chart(
+        filter(f -> f.ws === ws, _chart_frames(get_odsfile(ws))), name, "sheet `$(ws.name)`"
+    )
+end
 function _get_chart(frames, name::AbstractString, where::String)
     for f in frames
-        (f.name == name || f.name * "/content.xml" == name || (!isempty(f.framename) && f.framename == name)) && return _handle(f)
+        (
+            f.name == name ||
+            f.name * "/content.xml" == name ||
+            (!isempty(f.framename) && f.framename == name)
+        ) && return _handle(f)
     end
     names = [f.name for f in frames]
-    throw(ODSError("No chart `$name` in $where." * (isempty(names) ? " It has no charts." : " Its charts are " * join(repr.(names), ", ") * ".")))
+    return throw(
+        ODSError(
+            "No chart `$name` in $where." * (
+                if isempty(names)
+                    " It has no charts."
+                else
+                    " Its charts are " * join(repr.(names), ", ") * "."
+                end
+            ),
+        ),
+    )
 end
 
 """

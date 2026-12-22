@@ -4,23 +4,45 @@
 # The types follow XLSX.jl 0.13.4 (src/types.jl, src/sst.jl), MIT License, Copyright (c) 2018-2026 Felipe
 # Noronha Tavares and other contributors: names, fields, attributes, checks and messages.
 
-const ValidRichTextAttributes = [:bold, :italic, :under, :underColor, :strike, :vertAlign, :color, :size, :name]
+const ValidRichTextAttributes = [
+    :bold, :italic, :under, :underColor, :strike, :vertAlign, :color, :size, :name
+]
 
 # LibreOffice's underlines, by the names a chart's text properties give them (DrawingML's), as
 # their `style:text-underline-style`, `-type` and `-width`. `:single` and `:double` are `setFont`'s words.
-const _UNDERLINES = Dict(:sng => ("solid", "single", "auto"), :dbl => ("solid", "double", "auto"), :heavy => ("solid", "single", "bold"),
-    :dotted => ("dotted", "single", "auto"), :dottedHeavy => ("dotted", "single", "bold"), :dash => ("dash", "single", "auto"),
-    :dashHeavy => ("dash", "single", "bold"), :dashLong => ("long-dash", "single", "auto"), :dashLongHeavy => ("long-dash", "single", "bold"),
-    :dotDash => ("dot-dash", "single", "auto"), :dotDashHeavy => ("dot-dash", "single", "bold"), :dotDotDash => ("dot-dot-dash", "single", "auto"),
-    :dotDotDashHeavy => ("dot-dot-dash", "single", "bold"), :wavy => ("wave", "single", "auto"), :wavyHeavy => ("wave", "single", "bold"),
-    :wavyDbl => ("wave", "double", "auto"), :single => ("solid", "single", "auto"), :double => ("solid", "double", "auto"))
+const _UNDERLINES = Dict(
+    :sng => ("solid", "single", "auto"),
+    :dbl => ("solid", "double", "auto"),
+    :heavy => ("solid", "single", "bold"),
+    :dotted => ("dotted", "single", "auto"),
+    :dottedHeavy => ("dotted", "single", "bold"),
+    :dash => ("dash", "single", "auto"),
+    :dashHeavy => ("dash", "single", "bold"),
+    :dashLong => ("long-dash", "single", "auto"),
+    :dashLongHeavy => ("long-dash", "single", "bold"),
+    :dotDash => ("dot-dash", "single", "auto"),
+    :dotDashHeavy => ("dot-dash", "single", "bold"),
+    :dotDotDash => ("dot-dot-dash", "single", "auto"),
+    :dotDotDashHeavy => ("dot-dot-dash", "single", "bold"),
+    :wavy => ("wave", "single", "auto"),
+    :wavyHeavy => ("wave", "single", "bold"),
+    :wavyDbl => ("wave", "double", "auto"),
+    :single => ("solid", "single", "auto"),
+    :double => ("solid", "double", "auto"),
+)
 const _UNDERLINE_NAMES = Dict(v => k for (k, v) in _UNDERLINES if k ∉ (:single, :double))
 
 # A run's `:under` as an underline's name (`:sng`, `:dbl`, `:wavy`, …), `nothing` for none, or `missing`
 # for a value that isn't one.
 function _underline(v)
     v isa Bool && return v ? :sng : nothing
-    v isa Integer && return v == 1 ? :sng : v == 0 ? nothing : missing
+    v isa Integer && return if v == 1
+        :sng
+    elseif v == 0
+        nothing
+    else
+        missing
+    end
     v isa Union{AbstractString,Symbol} || return missing
     u = Symbol(v)
     u === :none && return nothing
@@ -46,8 +68,12 @@ function _under_props(a::AbstractDict)
     (u === nothing || u === missing) && return Pair{String,String}[]
     s, t, w = _UNDERLINES[u]
     c = get(a, :underColor, nothing)
-    p = ["style:text-underline-style" => s, "style:text-underline-width" => w,
-         "style:text-underline-color" => c === nothing ? "font-color" : SheetCore.odf_color(c)]
+    p = [
+        "style:text-underline-style" => s,
+        "style:text-underline-width" => w,
+        "style:text-underline-color" =>
+            c === nothing ? "font-color" : SheetCore.odf_color(c),
+    ]
     t == "double" && push!(p, "style:text-underline-type" => "double")
     return p
 end
@@ -85,27 +111,52 @@ sh["A1"] = rt
 struct RichTextRun
     text::String
     atts::Union{Nothing,Dict{Symbol,Any}}
-    function RichTextRun(text::AbstractString, pairs::Union{Nothing,Vector{<:Pair{Symbol}}} = nothing)
+    function RichTextRun(
+        text::AbstractString, pairs::Union{Nothing,Vector{<:Pair{Symbol}}}=nothing
+    )
         isempty(text) && throw(ODSError("Cannot create a RichTextRun with no text."))
         pairs === nothing && return new(String(text), nothing)
         atts = Dict{Symbol,Any}(pairs)
         for x in keys(atts)
-            x in ValidRichTextAttributes ||
-                throw(ODSError("Unknown Rich Text Attribute: ':$x'. Valid attributes are :bold, :italic, :under, :underColor, :strike, :vertAlign, :color, :size, :name."))
+            x in ValidRichTextAttributes || throw(
+                ODSError(
+                    "Unknown Rich Text Attribute: ':$x'. Valid attributes are :bold, :italic, :under, :underColor, :strike, :vertAlign, :color, :size, :name.",
+                ),
+            )
         end
         haskey(atts, :color) && SheetCore.odf_color(atts[:color])             # an invalid colour is an error here
         u = _underline(get(atts, :under, false))
-        u === missing && throw(ODSError("Invalid under value: $(repr(atts[:under])). Use true, \"single\", \"double\" or one of LibreOffice's underlines: " *
-                                        join(sort!([repr(String(k)) for k in keys(_UNDERLINES) if k ∉ (:sng, :dbl, :single, :double)]), ", ") * "."))
+        u === missing && throw(
+            ODSError(
+                "Invalid under value: $(repr(atts[:under])). Use true, \"single\", \"double\" or one of LibreOffice's underlines: " *
+                join(
+                    sort!([
+                        repr(String(k)) for
+                        k in keys(_UNDERLINES) if k ∉ (:sng, :dbl, :single, :double)
+                    ]),
+                    ", ",
+                ) *
+                ".",
+            ),
+        )
         if haskey(atts, :underColor)
-            u === nothing && throw(ODSError("`:underColor` is an underline's colour: give `:under` too."))
+            u === nothing && throw(
+                ODSError("`:underColor` is an underline's colour: give `:under` too.")
+            )
             SheetCore.odf_color(atts[:underColor])
         end
         v = get(atts, :vertAlign, nothing)
-        v === nothing || v in ("superscript", "subscript", "baseline") ||
-            throw(ODSError("Invalid vertAlign: \"$v\". Must be \"superscript\", \"subscript\" or \"baseline\"."))
+        v === nothing ||
+            v in ("superscript", "subscript", "baseline") ||
+            throw(
+                ODSError(
+                    "Invalid vertAlign: \"$v\". Must be \"superscript\", \"subscript\" or \"baseline\".",
+                ),
+            )
         s = get(atts, :size, nothing)
-        s === nothing || (s isa Real && 1 <= s <= 10000) || throw(ODSError("Invalid size value: $s. Must be between 1 and 10000."))   # LibreOffice's range
+        s === nothing ||
+            (s isa Real && 1 <= s <= 10000) ||
+            throw(ODSError("Invalid size value: $s. Must be between 1 and 10000."))   # LibreOffice's range
         return new(String(text), atts)
     end
 end
@@ -125,7 +176,8 @@ struct RichTextString <: AbstractString
     text::String
     runs::Vector{RichTextRun}
     function RichTextString(text::String, runs::Vector{RichTextRun})
-        (isempty(text) || isempty(runs)) && throw(ODSError("Cannot create an empty RichTextString"))
+        (isempty(text) || isempty(runs)) &&
+            throw(ODSError("Cannot create an empty RichTextString"))
         return new(text, runs)
     end
 end
@@ -141,7 +193,7 @@ Base.ncodeunits(s::RichTextString) = ncodeunits(s.text)
 Base.codeunit(s::RichTextString) = codeunit(s.text)
 Base.codeunit(s::RichTextString, i::Integer) = codeunit(s.text, i)
 Base.isvalid(s::RichTextString, i::Integer) = isvalid(s.text, i)
-Base.iterate(s::RichTextString, i::Integer = 1) = iterate(s.text, i)
+Base.iterate(s::RichTextString, i::Integer=1) = iterate(s.text, i)
 
 # Attributes compared as they are written: colours as RGB, sizes as numbers, flags as true, an
 # underline by its name (a single one as true).
@@ -167,8 +219,12 @@ function _norm_atts(a::Union{Nothing,Dict{Symbol,Any}})
     end
     return d
 end
-Base.:(==)(a::RichTextRun, b::RichTextRun) = a.text == b.text && _norm_atts(a.atts) == _norm_atts(b.atts)
-Base.hash(r::RichTextRun, h::UInt) = hash(_norm_atts(r.atts), hash(r.text, hash(:RichTextRun, h)))
+function Base.:(==)(a::RichTextRun, b::RichTextRun)
+    return a.text == b.text && _norm_atts(a.atts) == _norm_atts(b.atts)
+end
+function Base.hash(r::RichTextRun, h::UInt)
+    return hash(_norm_atts(r.atts), hash(r.text, hash(:RichTextRun, h)))
+end
 Base.:(==)(a::RichTextString, b::RichTextString) = a.runs == b.runs
 # As an AbstractString it equals its plain text (`rts == "ab"`), so it hashes as that text: values
 # that are `isequal` must hash alike (a Set held it and "ab" twice). Two with the same text and
@@ -177,8 +233,8 @@ Base.hash(s::RichTextString, h::UInt) = hash(s.text, h)
 
 function Base.show(io::IO, r::RichTextRun)
     print(io, "RichTextRun (", repr(r.text), "  [")
-    a = r.atts === nothing ? Pair{Symbol,Any}[] : sort!(collect(r.atts); by = first)
-    print(io, isempty(a) ? " " : join((repr(p) for p in a), ", "), "])")
+    a = r.atts === nothing ? Pair{Symbol,Any}[] : sort!(collect(r.atts); by=first)
+    return print(io, isempty(a) ? " " : join((repr(p) for p in a), ", "), "])")
 end
 function Base.show(io::IO, ::MIME"text/plain", s::RichTextString)
     println(io, "RichTextString: ", repr(s.text), " ")
@@ -186,7 +242,7 @@ function Base.show(io::IO, ::MIME"text/plain", s::RichTextString)
     println(io, " Run text                 Run attributes")
     print(io, " ", repeat('-', 91))
     for r in s.runs
-        a = r.atts === nothing ? Pair{Symbol,Any}[] : sort!(collect(r.atts); by = first)
+        a = r.atts === nothing ? Pair{Symbol,Any}[] : sort!(collect(r.atts); by=first)
         attxt = "[" * (isempty(a) ? " " : join((repr(p) for p in a), ", ")) * "]"
         print(io, "\n ", rpad(repr(r.text), 24), " ", attxt)
     end

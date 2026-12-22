@@ -8,8 +8,10 @@
 # 2018-2026 Felipe Noronha Tavares and other contributors.
 
 # Whether a cell holds nothing: no value (or ""), and no formula (one not yet calculated has no value).
-_is_blank_cell(ws::Worksheet, r::Int, c::Int) =
-    getFormula(ws, r, c) === nothing && (v = getdata(ws, r, c); v === missing || v == "")
+function _is_blank_cell(ws::Worksheet, r::Int, c::Int)
+    return getFormula(ws, r, c) === nothing &&
+           (v=getdata(ws, r, c); v === missing || v == "")
+end
 
 """
     renamecolumn!(t::Table, old => new) -> Table
@@ -30,12 +32,16 @@ renamecolumn!(sh, "Sales", 1 => "Area")
 ```
 """
 renamecolumn!(t::Table, change::Pair) = _renamecolumn!(_resolve(t), change)
-renamecolumn!(ws::Worksheet, name::Union{AbstractString,Integer}, change::Pair) = _renamecolumn!(table(ws, name), change)
+function renamecolumn!(ws::Worksheet, name::Union{AbstractString,Integer}, change::Pair)
+    return _renamecolumn!(table(ws, name), change)
+end
 function _renamecolumn!(t::Table, (old, new)::Pair)
     _require_writable(t.sheet, "rename a table column")
-    old isa Union{AbstractString,Symbol,Integer} ||
-        throw(ODSError("A table column is given by its name or position, not `$(repr(old))`."))
-    new isa AbstractString || throw(ODSError("A table column's new name must be a string, not `$(repr(new))`."))
+    old isa Union{AbstractString,Symbol,Integer} || throw(
+        ODSError("A table column is given by its name or position, not `$(repr(old))`.")
+    )
+    new isa AbstractString ||
+        throw(ODSError("A table column's new name must be a string, not `$(repr(new))`."))
     i = _table_column(t, old)
     _check_column_name(t, new, i)
     _set_cell!(t.sheet, row_number(t.ref.start), _col0(t) + i - 1, String(new))
@@ -43,13 +49,15 @@ function _renamecolumn!(t::Table, (old, new)::Pair)
 end
 
 # Whether `new` can be the name of a column of `t`: its column `i`, or a new one.
-function _check_column_name(t::Table, new::AbstractString, i::Int = 0)
-    t.has_header_row || throw(ODSError("Table `$(t.name)` has no header row, so its columns can't be named."))
+function _check_column_name(t::Table, new::AbstractString, i::Int=0)
+    t.has_header_row || throw(
+        ODSError("Table `$(t.name)` has no header row, so its columns can't be named.")
+    )
     isempty(new) && throw(ODSError("A table column's name can't be empty."))
     _check_xml_text(new)
     any(j -> j != i && uppercase(t.columns[j]) == uppercase(new), eachindex(t.columns)) &&
         throw(ODSError("Table `$(t.name)` already has a column `$new`."))
-    return
+    return nothing
 end
 
 """
@@ -82,12 +90,17 @@ t = resizetable!(t, "E1:H20")
 
 To add rows or a column with their data, see [`appendtable!`](@ref) and [`addtablecolumn!`](@ref).
 """
-resizetable!(t::Table, ref::Union{AbstractString,CellRange}) = _resizetable!(_resolve(t), _table_range(ref))
-resizetable!(ws::Worksheet, name::Union{AbstractString,Integer}, ref::Union{AbstractString,CellRange}) =
-    _resizetable!(table(ws, name), _table_range(ref))
+function resizetable!(t::Table, ref::Union{AbstractString,CellRange})
+    return _resizetable!(_resolve(t), _table_range(ref))
+end
+function resizetable!(
+    ws::Worksheet, name::Union{AbstractString,Integer}, ref::Union{AbstractString,CellRange}
+)
+    return _resizetable!(table(ws, name), _table_range(ref))
+end
 
 # `name`: the name of a column added, or `nothing` to take new columns' names from their header cells.
-function _resizetable!(t::Table, ref::CellRange; name::Union{Nothing,String} = nothing)
+function _resizetable!(t::Table, ref::CellRange; name::Union{Nothing,String}=nothing)
     ws = t.sheet
     xf = get_odsfile(ws)
     _require_writable(ws, "resize a table")
@@ -96,11 +109,13 @@ function _resizetable!(t::Table, ref::CellRange; name::Union{Nothing,String} = n
     left, right = column_number(ref.start), column_number(ref.stop)
     c0, c9, old = _col0(t), column_number(t.ref.stop), row_number(t.ref.stop)
     what = "Can't resize table `$(t.name)` (`$(t.ref)`) to `$(_db_cell(top, left)):$(_db_cell(bottom, right))`"
-    top == row_number(t.ref.start) || throw(ODSError("$what: its first row must stay row $(row_number(t.ref.start))."))
+    top == row_number(t.ref.start) ||
+        throw(ODSError("$what: its first row must stay row $(row_number(t.ref.start))."))
     left <= c9 && c0 <= right || throw(ODSError("$what: the two must overlap."))
     # a range that ends above the totals row ends with the last data row
     if t.has_totals_row
-        bottom >= _first_data_row(t) || throw(ODSError("$what: a table with a totals row must have a data row."))
+        bottom >= _first_data_row(t) ||
+            throw(ODSError("$what: a table with a totals row must have a data row."))
         bottom < old && (bottom += 1)
     end
     (bottom, left, right) == (old, c0, c9) && return t
@@ -108,23 +123,35 @@ function _resizetable!(t::Table, ref::CellRange; name::Union{Nothing,String} = n
     # the cells the totals row moves over, or takes in, must be empty
     moved = t.has_totals_row && bottom != old
     if t.has_totals_row
-        for r in (bottom > old ? (old+1:bottom) : (bottom:bottom)), c in left:right
+        for r in (bottom > old ? ((old + 1):bottom) : (bottom:bottom)), c in left:right
             bottom == old && c0 <= c <= c9 && continue
-            _is_blank_cell(ws, r, c) ||
-                throw(ODSError("$what: its totals row would take the place of cell $(_db_cell(r, c)), which isn't empty. Clear it, or remove the totals row with `deletetotals!` first."))
+            _is_blank_cell(ws, r, c) || throw(
+                ODSError(
+                    "$what: its totals row would take the place of cell $(_db_cell(r, c)), which isn't empty. Clear it, or remove the totals row with `deletetotals!` first.",
+                ),
+            )
         end
     end
     totals = moved ? _read_totals(t) : nothing
     a, b = _first_data_row(t), _last_data_row(t)
 
     if t.has_header_row
-        taken = Set(uppercase(t.columns[c-c0+1]) for c in max(left, c0):min(right, c9))
+        taken = Set(uppercase(t.columns[c - c0 + 1]) for c in max(left, c0):min(right, c9))
         for c in left:right
             c0 <= c <= c9 && continue
             v = getdata(ws, top, c)
             # a formula not yet calculated names its column once it is
-            name === nothing && (v === missing || v == "") && !_is_blank_cell(ws, top, c) && continue
-            given = name !== nothing ? name : v === missing ? "" : string(v)
+            name === nothing &&
+                (v === missing || v == "") &&
+                !_is_blank_cell(ws, top, c) &&
+                continue
+            given = if name !== nothing
+                name
+            elseif v === missing
+                ""
+            else
+                string(v)
+            end
             n = _new_column_name(given, taken)
             push!(taken, uppercase(n))
             (name === nothing && n == given) || _set_cell!(ws, top, c, n)
@@ -158,18 +185,28 @@ end
 function _move_db_fields(xml::String, f)
     occursin("field-number=", xml) || return xml
     for tag in ("filter-condition", "sort-by", "subtotal-field", "subtotal-rule")
-        xml = replace(xml, Regex("<table:$tag\\b[^>]*?(?:/>|>.*?</table:$tag>)", "s") => function (x)
-            e = findfirst('>', x)
-            m = match(r"\btable:(?:group-by-)?field-number=\"(\d+)\"", SubString(x, 1, e))
-            m === nothing && return x
-            i = f(parse(Int, m[1]))
-            i === nothing && return ""
-            d = m.offsets[1]
-            return string(SubString(x, 1, d - 1), i, SubString(x, d + ncodeunits(m[1])))
-        end)
+        xml = replace(
+            xml,
+            Regex("<table:$tag\\b[^>]*?(?:/>|>.*?</table:$tag>)", "s") => function (x)
+                e = findfirst('>', x)
+                m = match(
+                    r"\btable:(?:group-by-)?field-number=\"(\d+)\"", SubString(x, 1, e)
+                )
+                m === nothing && return x
+                i = f(parse(Int, m[1]))
+                i === nothing && return ""
+                d = m.offsets[1]
+                return string(
+                    SubString(x, 1, d - 1), i, SubString(x, d + ncodeunits(m[1]))
+                )
+            end,
+        )
     end
     while true
-        new = replace(xml, r"<table:(filter-and|filter-or|filter|sort|subtotal-rules)(?:\s[^>]*)?>\s*</table:\1>" => "")
+        new = replace(
+            xml,
+            r"<table:(filter-and|filter-or|filter|sort|subtotal-rules)(?:\s[^>]*)?>\s*</table:\1>" => "",
+        )
         new == xml && return new
         xml = new
     end
@@ -200,43 +237,80 @@ t = addtablecolumn!(t, "Checked"; values = [true, false])
 
 See also [`resizetable!`](@ref), [`settotals!`](@ref).
 """
-addtablecolumn!(t::Table, column::AbstractString; kw...) = _addtablecolumn!(_resolve(t), String(column); kw...)
-addtablecolumn!(ws::Worksheet, name::Union{AbstractString,Integer}, column::AbstractString; kw...) =
-    _addtablecolumn!(table(ws, name), String(column); kw...)
-function _addtablecolumn!(t::Table, column::String; values = nothing, formula::Union{Nothing,AbstractString} = nothing)
+function addtablecolumn!(t::Table, column::AbstractString; kw...)
+    return _addtablecolumn!(_resolve(t), String(column); kw...)
+end
+function addtablecolumn!(
+    ws::Worksheet, name::Union{AbstractString,Integer}, column::AbstractString; kw...
+)
+    return _addtablecolumn!(table(ws, name), String(column); kw...)
+end
+function _addtablecolumn!(
+    t::Table, column::String; values=nothing, formula::Union{Nothing,AbstractString}=nothing
+)
     ws = t.sheet
     _require_writable(ws, "add a table column")
-    values === nothing || formula === nothing || throw(ODSError("Give a new table column `values` or a `formula`, not both."))
+    values === nothing ||
+        formula === nothing ||
+        throw(ODSError("Give a new table column `values` or a `formula`, not both."))
     _check_column_name(t, column)
     a, b = _first_data_row(t), _last_data_row(t)
     n = max(0, b - a + 1)
     if values !== nothing
-        values isa Union{AbstractVector,Tuple} ||
-            throw(ODSError("A new table column's `values` must be a vector, not `$(typeof(values))`."))
-        length(values) == n || throw(ODSError("Table `$(t.name)` has $n data rows, but `values` has $(length(values))."))
+        values isa Union{AbstractVector,Tuple} || throw(
+            ODSError(
+                "A new table column's `values` must be a vector, not `$(typeof(values))`.",
+            ),
+        )
+        length(values) == n || throw(
+            ODSError(
+                "Table `$(t.name)` has $n data rows, but `values` has $(length(values)).",
+            ),
+        )
         pool = TextPool()                        # each value can be written: checked before any is
-        foreach(v -> encode_value(v isa RichTextString ? v.text : v, Int32(0), pool), values)
+        foreach(
+            v -> encode_value(v isa RichTextString ? v.text : v, Int32(0), pool), values
+        )
     end
     col = column_number(t.ref.stop) + 1
-    col > SheetCore.MAX_COLS && throw(ODSError("Can't add a column to table `$(t.name)`: it already reaches the sheet's last column."))
+    col > SheetCore.MAX_COLS && throw(
+        ODSError(
+            "Can't add a column to table `$(t.name)`: it already reaches the sheet's last column.",
+        ),
+    )
     for r in row_number(t.ref.start):row_number(t.ref.stop)
-        _is_blank_cell(ws, r, col) ||
-            throw(ODSError("Can't add a column to table `$(t.name)`: cell $(_db_cell(r, col)) isn't empty. Clear it, use `resizetable!` to take in the cells there, or `insertColumns` to make room."))
+        _is_blank_cell(ws, r, col) || throw(
+            ODSError(
+                "Can't add a column to table `$(t.name)`: cell $(_db_cell(r, col)) isn't empty. Clear it, use `resizetable!` to take in the cells there, or `insertColumns` to make room.",
+            ),
+        )
     end
     ref = CellRange(t.ref.start, CellRef(row_number(t.ref.stop), col))
     if formula !== nothing
-        isempty(strip(chopprefix(strip(formula), "="))) && throw(ODSError("A new table column's `formula` can't be empty."))
+        isempty(strip(chopprefix(strip(formula), "="))) &&
+            throw(ODSError("A new table column's `formula` can't be empty."))
         n == 0 && throw(ODSError("Table `$(t.name)` has no data rows for a `formula`."))
         # the references are to the table with its new column
-        new = Table(t.id, t.name, t.display_name, ref, [t.columns; column], t.has_header_row, t.has_totals_row, nothing, ws, t.filterButtons)
+        new = Table(
+            t.id,
+            t.name,
+            t.display_name,
+            ref,
+            [t.columns; column],
+            t.has_header_row,
+            t.has_totals_row,
+            nothing,
+            ws,
+            t.filterButtons,
+        )
         tabs = Table[x.id == t.id ? new : x for x in _all_tables(get_odsfile(ws))]
         startswith(strip(formula), '=') || (formula = "=" * formula)
         formula = _structured_refs(formula, ws, CellRange(a, col, b, col); tabs)
-        setFormula(ws, CellRange(a, col, b, col); val = formula)      # checked before it writes
+        setFormula(ws, CellRange(a, col, b, col); val=formula)      # checked before it writes
     elseif values !== nothing
         for (r, v) in zip(a:b, values)
             _set_cell!(ws, r, col, v)
         end
     end
-    return _resizetable!(t, ref; name = column)
+    return _resizetable!(t, ref; name=column)
 end

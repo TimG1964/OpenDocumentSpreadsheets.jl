@@ -16,10 +16,12 @@
     return true
 end
 const _TEXT_SPECIAL = (UInt8('&'), UInt8('<'), UInt8('>'))
-const _ATTR_SPECIAL = (UInt8('&'), UInt8('<'), UInt8('>'), UInt8('"'), UInt8('\n'), UInt8('\r'), UInt8('\t'))
+const _ATTR_SPECIAL = (
+    UInt8('&'), UInt8('<'), UInt8('>'), UInt8('"'), UInt8('\n'), UInt8('\r'), UInt8('\t')
+)
 
 function _escape_text(io::IO, s::AbstractString)
-    _none_of(s, _TEXT_SPECIAL) && (write(io, s); return)
+    _none_of(s, _TEXT_SPECIAL) && (write(io, s); return nothing)
     for c in s
         if c == '&'
             print(io, "&amp;")
@@ -34,7 +36,7 @@ function _escape_text(io::IO, s::AbstractString)
 end
 
 function _escape_attr(io::IO, s::AbstractString)
-    _none_of(s, _ATTR_SPECIAL) && (write(io, s); return)
+    _none_of(s, _ATTR_SPECIAL) && (write(io, s); return nothing)
     for c in s
         if c == '&'
             print(io, "&amp;")
@@ -64,22 +66,27 @@ _xattr(s::AbstractString) = sprint(_escape_attr, s)
 # Rounded to `digits` places when given, else the shortest text that reads back the same.
 # Trailing zeros are dropped; a whole number is written as Int64 digits (an `Int` overflows
 # past 2^31 on a 32-bit build).
-function _decimal_text(x::Real; digits::Union{Nothing,Int} = nothing)
+function _decimal_text(x::Real; digits::Union{Nothing,Int}=nothing)
     y = digits === nothing || abs(x) >= 1e15 ? Float64(x) : round(Float64(x); digits)   # past 1e15 a Float64 has no decimals
     isfinite(y) || throw(ArgumentError("$x is not a finite number"))
     y == 0 && return "0"
     isinteger(y) && abs(y) < 2.0^53 && return string(Int64(y))
     s = string(y)
     i = findfirst('e', s)
-    i === nothing && return endswith(s, ".0") ? s[1:end-2] : s
-    m, e = s[1:i-1], parse(Int, s[i+1:end])
+    i === nothing && return endswith(s, ".0") ? s[1:(end - 2)] : s
+    m, e = s[1:(i - 1)], parse(Int, s[(i + 1):end])
     neg = startswith(m, '-')
     neg && (m = m[2:end])
     p = something(findfirst('.', m), length(m) + 1)
     ds = replace(m, "." => "")
     point = p - 1 + e                       # the digits before the point
-    t = point <= 0 ? "0." * "0"^(-point) * ds :
-        point >= length(ds) ? ds * "0"^(point - length(ds)) : ds[1:point] * "." * ds[point+1:end]
+    t = if point <= 0
+        "0." * "0"^(-point) * ds
+    elseif point >= length(ds)
+        ds * "0"^(point - length(ds))
+    else
+        ds[1:point] * "." * ds[(point + 1):end]
+    end
     occursin('.', t) && (t = rstrip(rstrip(t, '0'), '.'))
     return neg ? "-" * t : String(t)
 end

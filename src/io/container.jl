@@ -39,8 +39,9 @@ struct ODFContainer
     manifest::Vector{ManifestEntry}
 end
 
-Base.show(io::IO, c::ODFContainer) =
-    print(io, "ODFContainer(:", c.format, ", ", length(partnames(c)), " parts)")
+function Base.show(io::IO, c::ODFContainer)
+    return print(io, "ODFContainer(:", c.format, ", ", length(partnames(c)), " parts)")
+end
 
 const ZIP_MAGIC = (0x50, 0x4b, 0x03, 0x04)   # "PK\x03\x04"
 
@@ -53,7 +54,7 @@ function _is_flat_xml(b::AbstractVector{UInt8})
     while i <= length(b) && b[i] in (0x20, 0x09, 0x0a, 0x0d)
         i += 1
     end
-    i <= length(b) && b[i] == UInt8('<')
+    return i <= length(b) && b[i] == UInt8('<')
 end
 
 """
@@ -76,7 +77,11 @@ function open_container(bytes::Vector{UInt8})
     elseif _is_flat_xml(bytes)
         return _open_flat(String(bytes))
     else
-        throw(ArgumentError("not an OpenDocument package: neither a zip archive nor an XML document"))
+        throw(
+            ArgumentError(
+                "not an OpenDocument package: neither a zip archive nor an XML document"
+            ),
+        )
     end
 end
 open_container(bytes::AbstractVector{UInt8}) = open_container(Vector{UInt8}(bytes))
@@ -84,31 +89,46 @@ open_container(bytes::AbstractVector{UInt8}) = open_container(Vector{UInt8}(byte
 function _open_zip(bytes::Vector{UInt8})
     zr = ZipArchives.ZipReader(bytes)
     names = ZipArchives.zip_names(zr)
-    mxml = "META-INF/manifest.xml" in names ? _ns_canonical(readentry_string(zr, "META-INF/manifest.xml")) : nothing
+    mxml = if "META-INF/manifest.xml" in names
+        _ns_canonical(readentry_string(zr, "META-INF/manifest.xml"))
+    else
+        nothing
+    end
     manifest = mxml === nothing ? ManifestEntry[] : parse_manifest(mxml)
     mt = if "mimetype" in names
         strip(String(ZipArchives.zip_readentry(zr, "mimetype")))
     else
         root = findfirst(e -> e.path == "/", manifest)
-        root === nothing && throw(ArgumentError(
-            "cannot tell the document type: the package has neither a `mimetype` entry nor a manifest root entry"))
+        root === nothing && throw(
+            ArgumentError(
+                "cannot tell the document type: the package has neither a `mimetype` entry nor a manifest root entry",
+            ),
+        )
         manifest[root].mediatype
     end
-    mt in SPREADSHEET_MEDIATYPES || throw(ArgumentError(
-        "not an OpenDocument spreadsheet: the media type is $(repr(mt))"))
-    _is_encrypted(names, mxml) && throw(ArgumentError(
-        "it is encrypted with a password, and OpenDocumentSpreadsheets does not read password-encrypted files. " *
-        "Consider using ODSDecrypt.jl to decrypt it first."))
+    mt in SPREADSHEET_MEDIATYPES || throw(
+        ArgumentError("not an OpenDocument spreadsheet: the media type is $(repr(mt))")
+    )
+    _is_encrypted(names, mxml) && throw(
+        ArgumentError(
+            "it is encrypted with a password, and OpenDocumentSpreadsheets does not read password-encrypted files. " *
+            "Consider using ODSDecrypt.jl to decrypt it first.",
+        ),
+    )
     "content.xml" in names || throw(ArgumentError("the package has no content.xml"))
-    ODFContainer(mt == MEDIATYPE_OTS ? :ots : :ods, String(mt), zr, nothing, manifest)
+    return ODFContainer(
+        mt == MEDIATYPE_OTS ? :ots : :ods, String(mt), zr, nothing, manifest
+    )
 end
 
 # Whether a zipped package is encrypted with a password. The `mimetype` entry and the manifest
 # never are. LibreOffice 24.2 and later encrypt the whole package as one entry,
 # `encrypted-package`; ODF 1.2 encryption encrypts each part, and gives each one
 # `manifest:encryption-data` in the manifest (`mxml`, with the usual prefixes, or `nothing`).
-_is_encrypted(names, mxml::Union{Nothing,AbstractString}) =
-    "encrypted-package" in names || (mxml !== nothing && occursin("<manifest:encryption-data", mxml))
+function _is_encrypted(names, mxml::Union{Nothing,AbstractString})
+    return "encrypted-package" in names ||
+           (mxml !== nothing && occursin("<manifest:encryption-data", mxml))
+end
 
 # The root element of `xml`, its name and its `office:mimetype` attribute as written.
 function _flat_root(xml::String)
@@ -121,7 +141,7 @@ function _flat_root(xml::String)
         end
         return XML.tag(c), mt
     end
-    throw(ArgumentError("empty XML document"))
+    return throw(ArgumentError("empty XML document"))
 end
 
 # A flat document's prefixes are made the usual ones. The media type is the root's
@@ -131,10 +151,14 @@ function _open_flat(xml::String)
     _, mt = _flat_root(xml)
     xml = _ns_canonical(xml)
     tag, _ = _flat_root(xml)
-    tag == "office:document" || throw(ArgumentError(
-        "not a flat OpenDocument file: the root element is <$tag>, not <office:document>"))
-    mt in SPREADSHEET_MEDIATYPES || throw(ArgumentError(
-        "not an OpenDocument spreadsheet: office:mimetype is $(repr(mt))"))
+    tag == "office:document" || throw(
+        ArgumentError(
+            "not a flat OpenDocument file: the root element is <$tag>, not <office:document>",
+        ),
+    )
+    mt in SPREADSHEET_MEDIATYPES || throw(
+        ArgumentError("not an OpenDocument spreadsheet: office:mimetype is $(repr(mt))")
+    )
     return ODFContainer(:fods, mt, nothing, xml, ManifestEntry[])
 end
 
@@ -148,7 +172,9 @@ function parse_manifest(xml::AbstractString)
     c = XML.Cursor(xml)
     while XML.next!(c) !== nothing
         XML.nodetype(c) === XML.Element && XML.tag(c) == "manifest:file-entry" || continue
-        path = ""; mt = ""; ver = nothing
+        path = ""
+        mt = ""
+        ver = nothing
         for (k, v) in XML.eachattribute!(c)
             if k == "manifest:full-path"
                 path = String(v)
@@ -160,7 +186,7 @@ function parse_manifest(xml::AbstractString)
         end
         push!(entries, ManifestEntry(path, mt, ver))
     end
-    entries
+    return entries
 end
 
 """
@@ -168,7 +194,9 @@ end
 
 The names of the package's parts. A flat document has a single logical part, `"content.xml"`.
 """
-partnames(c::ODFContainer) = c.zip === nothing ? ["content.xml"] : ZipArchives.zip_names(c.zip)
+function partnames(c::ODFContainer)
+    return c.zip === nothing ? ["content.xml"] : ZipArchives.zip_names(c.zip)
+end
 
 """
     haspart(c::ODFContainer, name) -> Bool
@@ -188,13 +216,23 @@ or `office:styles`) inside it.
 The text has the usual namespace prefixes ([`_ns_canonical`](@ref)).
 """
 function read_xml(c::ODFContainer, part::Symbol)
-    name = part === :content  ? "content.xml"  :
-           part === :styles   ? "styles.xml"   :
-           part === :meta     ? "meta.xml"     :
-           part === :settings ? "settings.xml" :
-           throw(ArgumentError("unknown part $(repr(part)); expected :content, :styles, :meta or :settings"))
+    name = if part === :content
+        "content.xml"
+    elseif part === :styles
+        "styles.xml"
+    elseif part === :meta
+        "meta.xml"
+    elseif part === :settings
+        "settings.xml"
+    else
+        throw(
+            ArgumentError(
+                "unknown part $(repr(part)); expected :content, :styles, :meta or :settings",
+            ),
+        )
+    end
     c.flat !== nothing && return c.flat
-    haspart(c, name) ? read_part_text(c, name) : nothing
+    return haspart(c, name) ? read_part_text(c, name) : nothing
 end
 
 """
@@ -202,7 +240,9 @@ end
 
 A zipped XML part's text, with the usual namespace prefixes.
 """
-read_part_text(c::ODFContainer, name::AbstractString) = _ns_canonical(readentry_string(c.zip, name))
+function read_part_text(c::ODFContainer, name::AbstractString)
+    return _ns_canonical(readentry_string(c.zip, name))
+end
 
 """
     read_bytes(c::ODFContainer, name) -> Vector{UInt8}
@@ -211,7 +251,7 @@ The raw bytes of a zipped part, such as an image. Not available for flat documen
 """
 function read_bytes(c::ODFContainer, name::AbstractString)
     c.zip === nothing && throw(ArgumentError("a flat document has no separate parts"))
-    ZipArchives.zip_readentry(c.zip, name)
+    return ZipArchives.zip_readentry(c.zip, name)
 end
 
 """
@@ -229,5 +269,5 @@ function odf_version(xml::AbstractString)
         end
         return nothing
     end
-    nothing
+    return nothing
 end

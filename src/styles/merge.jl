@@ -10,7 +10,9 @@
 
 # Sets the data of each cell of a block that the store holds no value for, through
 # `g(old::Union{Nothing,CellData}) -> Union{Nothing,CellData}` (formatted empty cells).
-function _map_empty_cells!(g::Function, ws::Worksheet, rows::UnitRange{Int}, cols::UnitRange{Int})
+function _map_empty_cells!(
+    g::Function, ws::Worksheet, rows::UnitRange{Int}, cols::UnitRange{Int}
+)
     s = _cached_store(ws)
     f = sheet_formats(ws)
     for r in rows
@@ -24,8 +26,9 @@ function _map_empty_cells!(g::Function, ws::Worksheet, rows::UnitRange{Int}, col
     end
 end
 
-_with_merge(d::CellData, flags::UInt8, cs::Integer, rs::Integer) =
-    CellData(d.kind, flags, d.style, d.bits, d.text, d.formula, Int32(cs), Int32(rs))
+function _with_merge(d::CellData, flags::UInt8, cs::Integer, rs::Integer)
+    return CellData(d.kind, flags, d.style, d.bits, d.text, d.formula, Int32(cs), Int32(rs))
+end
 
 # Sets a cell's spans and covered state, whether it holds a value or not.
 function _set_merge_state!(ws::Worksheet, r::Int, c::Int, covered::Bool, cs::Int, rs::Int)
@@ -36,10 +39,23 @@ function _set_merge_state!(ws::Worksheet, r::Int, c::Int, covered::Bool, cs::Int
         store_set!(s, r, c, _with_merge(d, flags(d), cs, rs))
     else
         _map_empty_cells!(ws, r:r, c:c) do old
-            base = old === nothing ? CellData(CK_EMPTY, 0x00, Int32(-1), UInt64(0), NO_TEXT, NO_TEXT, Int32(1), Int32(1)) : old
+            base = if old === nothing
+                CellData(
+                    CK_EMPTY,
+                    0x00,
+                    Int32(-1),
+                    UInt64(0),
+                    NO_TEXT,
+                    NO_TEXT,
+                    Int32(1),
+                    Int32(1),
+                )
+            else
+                old
+            end
             new = _with_merge(base, flags(base), cs, rs)
             # an empty cell with no style, covering nothing and not covered, is no format at all
-            (new.style < 0 && !covered && cs == 1 && rs == 1) ? nothing : new
+            return (new.style < 0 && !covered && cs == 1 && rs == 1) ? nothing : new
         end
     end
 end
@@ -54,8 +70,13 @@ function _merge_blocks(x, ref)
                 push!(out, (ws, b.rows, b.cols))
             else
                 dim = get_dimension(ws)
-                rows = b.kind === :rows ? b.rows : row_number(dim.start):row_number(dim.stop)
-                cols = b.kind === :cols ? b.cols : column_number(dim.start):column_number(dim.stop)
+                rows =
+                    b.kind === :rows ? b.rows : row_number(dim.start):row_number(dim.stop)
+                cols = if b.kind === :cols
+                    b.cols
+                else
+                    column_number(dim.start):column_number(dim.stop)
+                end
                 push!(out, (ws, rows, cols))
             end
         end
@@ -63,10 +84,14 @@ function _merge_blocks(x, ref)
     return out
 end
 
-_merge_range(rows, cols) = CellRange(CellRef(first(rows), first(cols)), CellRef(last(rows), last(cols)))
+function _merge_range(rows, cols)
+    return CellRange(CellRef(first(rows), first(cols)), CellRef(last(rows), last(cols)))
+end
 _cols_of(r::CellRange) = column_number(r.start):column_number(r.stop)
-_overlaps(a::CellRange, b::CellRange) =
-    !isempty(intersect(_rows_of(a), _rows_of(b))) && !isempty(intersect(_cols_of(a), _cols_of(b)))
+function _overlaps(a::CellRange, b::CellRange)
+    return !isempty(intersect(_rows_of(a), _rows_of(b))) &&
+           !isempty(intersect(_cols_of(a), _cols_of(b)))
+end
 
 """
     mergeCells(sheet, ref) -> 0
@@ -87,15 +112,21 @@ function mergeCells(x::Union{Worksheet,ODSFile}, ref...)
     for (ws, rows, cols) in _merge_blocks(x, ref)
         _require_writable(ws, "merge cells")
         rng = _merge_range(rows, cols)
-        length(rows) == 1 && length(cols) == 1 && throw(ODSError("Cannot merge a single cell: `$rng`."))
+        length(rows) == 1 &&
+            length(cols) == 1 &&
+            throw(ODSError("Cannot merge a single cell: `$rng`."))
         s = _cached_store(ws)
         for m in s.merges
-            _overlaps(rng, m) && throw(ODSError("Merged range `$rng` cannot overlap the merged range `$m`."))
+            _overlaps(rng, m) &&
+                throw(ODSError("Merged range `$rng` cannot overlap the merged range `$m`."))
         end
         for a in s.arrays                                 # LibreOffice merges an array formula only whole
-            (_overlaps(rng, a) && !_covers(rows, cols, a)) &&
-                throw(ODSError("Cannot merge `$rng`: it holds part of the array formula in `$a`, and LibreOffice merges " *
-                               "an array formula's cells only all together."))
+            (_overlaps(rng, a) && !_covers(rows, cols, a)) && throw(
+                ODSError(
+                    "Cannot merge `$rng`: it holds part of the array formula in `$a`, and LibreOffice merges " *
+                    "an array formula's cells only all together.",
+                ),
+            )
         end
         r1, c1 = first(rows), first(cols)
         for r in rows, c in cols                          # the other cells are emptied (XLSX.jl)
@@ -112,12 +143,25 @@ function mergeCells(x::Union{Worksheet,ODSFile}, ref...)
         f = sheet_formats(ws)
         _map_empty_cells!(ws, rows, cols) do old
             old !== nothing && old.colspan > 1 && return old             # the anchor
-            base = old === nothing ? CellData(CK_EMPTY, 0x00, Int32(-1), UInt64(0), NO_TEXT, NO_TEXT, Int32(1), Int32(1)) : old
+            base = if old === nothing
+                CellData(
+                    CK_EMPTY,
+                    0x00,
+                    Int32(-1),
+                    UInt64(0),
+                    NO_TEXT,
+                    NO_TEXT,
+                    Int32(1),
+                    Int32(1),
+                )
+            else
+                old
+            end
             return _with_merge(base, base.flags | F_COVERED, 1, 1)
         end
         _anchor_fix!(ws, r1, c1, rows, cols)
         push!(s.merges, rng)
-        sort!(s.merges; by = m -> (row_number(m.start), column_number(m.start)))
+        sort!(s.merges; by=m -> (row_number(m.start), column_number(m.start)))
         ws.entry === nothing || push!(f.rects, (rows, cols))
     end
     return 0
@@ -126,7 +170,7 @@ end
 # A one-row merge's anchor is set before the covered cells are; make sure the anchor itself
 # is not marked covered (a merge of one column has no colspan > 1 to recognise it by).
 function _anchor_fix!(ws::Worksheet, r1::Int, c1::Int, rows, cols)
-    _set_merge_state!(ws, r1, c1, false, length(cols), length(rows))
+    return _set_merge_state!(ws, r1, c1, false, length(cols), length(rows))
 end
 
 """
@@ -164,7 +208,7 @@ function _unmerge!(ws::Worksheet, m::CellRange)
     end
     filter!(!=(m), s.merges)
     ws.entry === nothing || push!(f.rects, (rows, cols))
-    return
+    return nothing
 end
 
 """
@@ -175,7 +219,11 @@ read-only files.
 """
 function getMergedCells(ws::Worksheet)
     m = _store_for(ws).merges
-    return isempty(m) ? nothing : sort(unique(m); by = x -> (row_number(x.start), column_number(x.start)))
+    return if isempty(m)
+        nothing
+    else
+        sort(unique(m); by=x -> (row_number(x.start), column_number(x.start)))
+    end
 end
 
 const _MergeList = Union{Vector{CellRange},Nothing,Missing}
@@ -186,7 +234,7 @@ const _MergeList = Union{Vector{CellRange},Nothing,Missing}
 Whether a cell is part of a merged range. `mergedCells` (from [`getMergedCells`](@ref))
 spares finding the merges again.
 """
-function isMergedCell(x::Union{Worksheet,ODSFile}, ref...; mergedCells::_MergeList = missing)
+function isMergedCell(x::Union{Worksheet,ODSFile}, ref...; mergedCells::_MergeList=missing)
     ws, r, c = format_cell(x, ref...)
     mc = mergedCells === missing ? getMergedCells(ws) : mergedCells
     mc === nothing && return false
@@ -199,12 +247,15 @@ end
 The base (top-left) cell of the merged range holding `ref`, and its value:
 `(baseCell = CellRef, baseValue = value)`, or `nothing` if the cell is not merged.
 """
-function getMergedBaseCell(x::Union{Worksheet,ODSFile}, ref...; mergedCells::_MergeList = missing)
+function getMergedBaseCell(
+    x::Union{Worksheet,ODSFile}, ref...; mergedCells::_MergeList=missing
+)
     ws, r, c = format_cell(x, ref...)
     mc = mergedCells === missing ? getMergedCells(ws) : mergedCells
     mc === nothing && return nothing
     for m in mc
-        (r in _rows_of(m) && c in _cols_of(m)) && return (; baseCell = m.start, baseValue = ws[m.start])
+        (r in _rows_of(m) && c in _cols_of(m)) &&
+            return (; baseCell=m.start, baseValue=ws[m.start])
     end
     return nothing
 end

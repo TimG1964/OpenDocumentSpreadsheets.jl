@@ -20,7 +20,7 @@ function _protection_key(password::AbstractString)
     u = transcode(UInt16, String(password))
     bytes = Vector{UInt8}(undef, 2 * length(u))
     for (i, w) in enumerate(u)
-        bytes[2i-1] = UInt8(w & 0xff)
+        bytes[2i - 1] = UInt8(w & 0xff)
         bytes[2i] = UInt8(w >> 8)
     end
     return base64encode(sha1(bytes))
@@ -29,30 +29,51 @@ end
 # XLSX.jl's permissions and LibreOffice's attributes for them; `nothing`: LibreOffice has no
 # such permission (its xlsx import drops them).
 const _SHEET_PERMISSIONS = (
-    selectLockedCells = (true, "loext:select-protected-cells"),
-    selectUnlockedCells = (true, "loext:select-unprotected-cells"),
-    formatCells = (false, nothing), formatColumns = (false, nothing), formatRows = (false, nothing),
-    insertColumns = (false, "loext:insert-columns"), insertRows = (false, "loext:insert-rows"),
-    insertHyperlinks = (false, nothing),
-    deleteColumns = (false, "loext:delete-columns"), deleteRows = (false, "loext:delete-rows"),
-    sort = (false, nothing), autoFilter = (false, "loext:use-autofilter"), pivotTables = (false, "loext:use-pivot"),
-    objects = (false, nothing), scenarios = (false, nothing),
+    selectLockedCells=(true, "loext:select-protected-cells"),
+    selectUnlockedCells=(true, "loext:select-unprotected-cells"),
+    formatCells=(false, nothing),
+    formatColumns=(false, nothing),
+    formatRows=(false, nothing),
+    insertColumns=(false, "loext:insert-columns"),
+    insertRows=(false, "loext:insert-rows"),
+    insertHyperlinks=(false, nothing),
+    deleteColumns=(false, "loext:delete-columns"),
+    deleteRows=(false, "loext:delete-rows"),
+    sort=(false, nothing),
+    autoFilter=(false, "loext:use-autofilter"),
+    pivotTables=(false, "loext:use-pivot"),
+    objects=(false, nothing),
+    scenarios=(false, nothing),
 )
 
 #
 # Sheets
 #
 
-const _PROT_ATTRS = ("table:protected", "table:protection-key", "table:protection-key-digest-algorithm",
-                     "loext:protection-key-digest-algorithm-2")
+const _PROT_ATTRS = (
+    "table:protected",
+    "table:protection-key",
+    "table:protection-key-digest-algorithm",
+    "loext:protection-key-digest-algorithm-2",
+)
 
 # A table's column and row elements (and their containers): the protection options come before them.
-const _TABLE_LINES = ("table:table-column", "table:table-columns", "table:table-column-group", "table:table-header-columns",
-                      "table:table-row", "table:table-rows", "table:table-row-group", "table:table-header-rows")
+const _TABLE_LINES = (
+    "table:table-column",
+    "table:table-columns",
+    "table:table-column-group",
+    "table:table-header-columns",
+    "table:table-row",
+    "table:table-rows",
+    "table:table-row-group",
+    "table:table-header-rows",
+)
 
 function _sheet_protection(ws::Worksheet)
     ws.protection === nothing || return ws.protection
-    attrs = Dict{String,String}(); options = nothing; child = 0:-1
+    attrs = Dict{String,String}()
+    options = nothing
+    child = 0:-1
     if ws.entry !== nothing
         for k in _PROT_ATTRS                       # the start tag only (not the whole table's text)
             v = get(ws.entry.node, k, nothing)
@@ -102,14 +123,24 @@ any other.
 
 See also [`unprotectSheet`](@ref), [`isSheetProtected`](@ref), [`getSheetProtection`](@ref).
 """
-function protectSheet(ws::Worksheet; password::Union{Nothing,AbstractString} = nothing, allow...)
+function protectSheet(
+    ws::Worksheet; password::Union{Nothing,AbstractString}=nothing, allow...
+)
     _require_writable(ws, "protect a sheet")
     for (k, v) in allow
-        haskey(_SHEET_PERMISSIONS, k) ||
-            throw(ODSError("Unknown keyword `$k`. Must be `password` or one of $(join(keys(_SHEET_PERMISSIONS), ", "))."))
+        haskey(_SHEET_PERMISSIONS, k) || throw(
+            ODSError(
+                "Unknown keyword `$k`. Must be `password` or one of $(join(keys(_SHEET_PERMISSIONS), ", ")).",
+            ),
+        )
         v isa Bool || throw(ODSError("`$k` must be `true` or `false`. Found `$(repr(v))`."))
-        v && _SHEET_PERMISSIONS[k][2] === nothing &&
-            throw(ODSError("LibreOffice has no `$k` permission on a protected sheet: it can only be `false`."))
+        v &&
+            _SHEET_PERMISSIONS[k][2] === nothing &&
+            throw(
+                ODSError(
+                    "LibreOffice has no `$k` permission on a protected sheet: it can only be `false`.",
+                ),
+            )
     end
     p = _sheet_protection(ws)
     attrs = Dict{String,String}("table:protected" => "true")
@@ -122,7 +153,9 @@ function protectSheet(ws::Worksheet; password::Union{Nothing,AbstractString} = n
         attr === nothing && continue
         get(allow, k, default) && (options[attr] = "true")
     end
-    p.attrs = attrs; p.options = options; p.changed = true
+    p.attrs = attrs
+    p.options = options
+    p.changed = true
     return nothing
 end
 
@@ -135,7 +168,9 @@ function unprotectSheet(ws::Worksheet)
     _require_writable(ws, "unprotect a sheet")
     isSheetProtected(ws) || return false
     p = _sheet_protection(ws)
-    p.attrs = Dict{String,String}(); p.options = nothing; p.changed = true
+    p.attrs = Dict{String,String}()
+    p.options = nothing
+    p.changed = true
     return true
 end
 
@@ -144,7 +179,9 @@ end
 
 Whether a sheet is protected. Works on read-only files.
 """
-isSheetProtected(ws::Worksheet) = get(_sheet_protection(ws).attrs, "table:protected", "false") == "true"
+function isSheetProtected(ws::Worksheet)
+    return get(_sheet_protection(ws).attrs, "table:protected", "false") == "true"
+end
 
 """
     getSheetProtection(sheet) -> Union{Nothing, NamedTuple}
@@ -158,14 +195,26 @@ function getSheetProtection(ws::Worksheet)
     opts = something(p.options, Dict{String,String}())
     allows = map(keys(_SHEET_PERMISSIONS)) do k
         default, attr = _SHEET_PERMISSIONS[k]
-        attr === nothing ? false : p.options === nothing ? default : get(opts, attr, "false") == "true"
+        if attr === nothing
+            false
+        elseif p.options === nothing
+            default
+        else
+            get(opts, attr, "false") == "true"
+        end
     end
-    return merge((password = haskey(p.attrs, "table:protection-key"),), NamedTuple{keys(_SHEET_PERMISSIONS)}(allows))
+    return merge(
+        (password=haskey(p.attrs, "table:protection-key"),),
+        NamedTuple{keys(_SHEET_PERMISSIONS)}(allows),
+    )
 end
 
 # The start tag's protection attribute changes, for a sheet whose protection changed.
-_protection_changes(p::SheetProtection) =
-    Pair{String,Union{Nothing,String}}[k => (haskey(p.attrs, k) ? _escape_attr(p.attrs[k]) : nothing) for k in _PROT_ATTRS]
+function _protection_changes(p::SheetProtection)
+    return Pair{String,Union{Nothing,String}}[
+        k => (haskey(p.attrs, k) ? _escape_attr(p.attrs[k]) : nothing) for k in _PROT_ATTRS
+    ]
+end
 
 function _protection_xml(p::SheetProtection)
     p.options === nothing && return ""
@@ -173,20 +222,28 @@ function _protection_xml(p::SheetProtection)
     print(io, "<loext:table-protection")
     for (_, attr) in _SHEET_PERMISSIONS                 # in LibreOffice's order
         (attr === nothing || !haskey(p.options, attr)) && continue
-        print(io, ' ', attr, "=\""); _escape_attr(io, p.options[attr]); print(io, '"')
+        print(io, ' ', attr, "=\"")
+        _escape_attr(io, p.options[attr])
+        print(io, '"')
     end
     print(io, "/>")
     return String(take!(io))
 end
 
-_needs_protection_loext(xf::ODSFile) = any(ws -> _prot_changed(ws) && ws.protection.options !== nothing, xf.sheets)
+function _needs_protection_loext(xf::ODSFile)
+    return any(ws -> _prot_changed(ws) && ws.protection.options !== nothing, xf.sheets)
+end
 
 #
 # The file's structure
 #
 
-const _WB_PROT_ATTRS = ("table:structure-protected", "table:protection-key", "table:protection-key-digest-algorithm",
-                        "loext:protection-key-digest-algorithm-2")
+const _WB_PROT_ATTRS = (
+    "table:structure-protected",
+    "table:protection-key",
+    "table:protection-key-digest-algorithm",
+    "loext:protection-key-digest-algorithm-2",
+)
 
 # The span of office:spreadsheet's start tag in the document, or nothing.
 function _spreadsheet_tag_span(xf::ODSFile)
@@ -222,18 +279,28 @@ an error, and `structure` must be `true`.
 
 See also [`unprotectWorkbook`](@ref), [`isWorkbookProtected`](@ref), [`getWorkbookProtection`](@ref).
 """
-function protectWorkbook(xf::ODSFile; password::Union{Nothing,AbstractString} = nothing, structure::Bool = true,
-                         windows::Bool = false)
+function protectWorkbook(
+    xf::ODSFile;
+    password::Union{Nothing,AbstractString}=nothing,
+    structure::Bool=true,
+    windows::Bool=false,
+)
     _require_writable(xf, "protect the workbook")
-    windows && throw(ODSError("LibreOffice has no window protection: give `windows=false`."))
-    structure || throw(ODSError("Nothing to protect: give `structure=true`. To remove protection, use `unprotectWorkbook`."))
+    windows &&
+        throw(ODSError("LibreOffice has no window protection: give `windows=false`."))
+    structure || throw(
+        ODSError(
+            "Nothing to protect: give `structure=true`. To remove protection, use `unprotectWorkbook`.",
+        ),
+    )
     p = _wb_protection(xf)
     attrs = Dict{String,String}("table:structure-protected" => "true")
     if password !== nothing && !isempty(password)
         attrs["table:protection-key"] = _protection_key(password)
         attrs["table:protection-key-digest-algorithm"] = _SHA1_URI
     end
-    p.attrs = attrs; p.changed = true
+    p.attrs = attrs
+    p.changed = true
     return nothing
 end
 
@@ -247,7 +314,8 @@ function unprotectWorkbook(xf::ODSFile)
     _require_writable(xf, "unprotect the workbook")
     isWorkbookProtected(xf) || return false
     p = _wb_protection(xf)
-    p.attrs = Dict{String,String}(); p.changed = true
+    p.attrs = Dict{String,String}()
+    p.changed = true
     return true
 end
 
@@ -256,7 +324,9 @@ end
 
 Whether the file's structure is protected. Works on read-only files.
 """
-isWorkbookProtected(xf::ODSFile) = get(_wb_protection(xf).attrs, "table:structure-protected", "false") == "true"
+function isWorkbookProtected(xf::ODSFile)
+    return get(_wb_protection(xf).attrs, "table:structure-protected", "false") == "true"
+end
 
 """
     getWorkbookProtection(ods) -> Union{Nothing, NamedTuple}
@@ -266,12 +336,23 @@ How the file is protected, or `nothing`: `(password, structure, windows)`, `wind
 """
 function getWorkbookProtection(xf::ODSFile)
     isWorkbookProtected(xf) || return nothing
-    return (password = haskey(_wb_protection(xf).attrs, "table:protection-key"), structure = true, windows = false)
+    return (
+        password=haskey(_wb_protection(xf).attrs, "table:protection-key"),
+        structure=true,
+        windows=false,
+    )
 end
 
-_wb_protection_attrs_xml(xf::ODSFile) =
-    xf.wbprotection === nothing ? "" : join(" $k=\"" * _escape_attr(xf.wbprotection.attrs[k]) * "\"" for k in _WB_PROT_ATTRS
-                                            if haskey(xf.wbprotection.attrs, k))
+function _wb_protection_attrs_xml(xf::ODSFile)
+    return if xf.wbprotection === nothing
+        ""
+    else
+        join(
+            " $k=\"" * _escape_attr(xf.wbprotection.attrs[k]) * "\"" for
+            k in _WB_PROT_ATTRS if haskey(xf.wbprotection.attrs, k)
+        )
+    end
+end
 
 #
 # Cells
@@ -279,19 +360,42 @@ _wb_protection_attrs_xml(xf::ODSFile) =
 
 # style:cell-protect: `none`, `protected`, `formula-hidden`, `protected formula-hidden`,
 # and `hidden-and-protected` (LibreOffice's "hide all"). Without it a cell is protected.
-_cell_protect_flags(v::Union{Nothing,AbstractString}) =
-    v === nothing ? (true, false) :
-    v == "hidden-and-protected" ? (true, true) :
-    (occursin("protected", v) && !occursin("none", v), occursin("formula-hidden", v))
+function _cell_protect_flags(v::Union{Nothing,AbstractString})
+    if v === nothing
+        (true, false)
+    elseif v == "hidden-and-protected"
+        (true, true)
+    else
+        (occursin("protected", v) && !occursin("none", v), occursin("formula-hidden", v))
+    end
+end
 
 _cell_protect_value(locked::Bool, hidden::Bool) =
-    locked && hidden ? "protected formula-hidden" : locked ? "protected" : hidden ? "formula-hidden" : "none"
+    if locked && hidden
+        "protected formula-hidden"
+    elseif locked
+        "protected"
+    elseif hidden
+        "formula-hidden"
+    else
+        "none"
+    end
 
-function _protection_transform(st::StyleIndex, caller::Symbol; locked::Union{Nothing,Bool} = nothing,
-                               hidden::Union{Nothing,Bool} = nothing, hideAll::Union{Nothing,Bool} = nothing,
-                               hidePrint::Union{Nothing,Bool} = nothing, kw...)
+function _protection_transform(
+    st::StyleIndex,
+    caller::Symbol;
+    locked::Union{Nothing,Bool}=nothing,
+    hidden::Union{Nothing,Bool}=nothing,
+    hideAll::Union{Nothing,Bool}=nothing,
+    hidePrint::Union{Nothing,Bool}=nothing,
+    kw...,
+)
     _check_keywords(caller, kw)
-    locked === nothing && hidden === nothing && hideAll === nothing && hidePrint === nothing && return identity
+    locked === nothing &&
+        hidden === nothing &&
+        hideAll === nothing &&
+        hidePrint === nothing &&
+        return identity
     return function (cs)
         changes = Pair{String,String}[]
         if locked !== nothing || hidden !== nothing || hideAll !== nothing
@@ -299,10 +403,18 @@ function _protection_transform(st::StyleIndex, caller::Symbol; locked::Union{Not
             l, h = _cell_protect_flags(cur)
             all = something(hideAll, cur == "hidden-and-protected")
             # LibreOffice's "hide all" stands for the cell's whole protection
-            push!(changes, "style:cell-protect" => all ? "hidden-and-protected" : _cell_protect_value(something(locked, l), something(hidden, h)))
+            push!(
+                changes,
+                "style:cell-protect" => if all
+                    "hidden-and-protected"
+                else
+                    _cell_protect_value(something(locked, l), something(hidden, h))
+                end,
+            )
         end
-        hidePrint === nothing || push!(changes, "style:print-content" => hidePrint ? "false" : "true")
-        with_cell(cs, setprops(cs.cell, changes...))
+        hidePrint === nothing ||
+            push!(changes, "style:print-content" => hidePrint ? "false" : "true")
+        return with_cell(cs, setprops(cs.cell, changes...))
     end
 end
 
@@ -335,9 +447,15 @@ LibreOffice's *Hide when printing*. Works on read-only files.
 """
 function getCellProtection(x::Union{Worksheet,ODSFile}, ref...)
     ws, r, c = format_cell(x, ref...)
-    cell, _, _ = resolved_props(get_odsfile(ws).styles, effective_style(ws, r, c); defaults = false)
+    cell, _, _ = resolved_props(
+        get_odsfile(ws).styles, effective_style(ws, r, c); defaults=false
+    )
     v = get(cell, "style:cell-protect", nothing)
     l, h = _cell_protect_flags(v)
-    return (locked = l, hidden = h, hideAll = v == "hidden-and-protected",
-            hidePrint = get(cell, "style:print-content", "true") == "false")
+    return (
+        locked=l,
+        hidden=h,
+        hideAll=v == "hidden-and-protected",
+        hidePrint=get(cell, "style:print-content", "true") == "false",
+    )
 end

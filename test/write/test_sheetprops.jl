@@ -3,8 +3,17 @@
 # and through LibreOffice. XLSX.jl's hide-group.jl and settings.jl visibility cases are ported where
 # they apply. Uses SHIFT from formula/test_refs.jl.
 
-using OpenDocumentSpreadsheets: isRowHidden, isColumnHidden, getSheetVisibility, getTabColor, ODSError,
-    renamesheet!, copysheet!, deletesheet!, insertRows, deleteColumns
+using OpenDocumentSpreadsheets:
+    isRowHidden,
+    isColumnHidden,
+    getSheetVisibility,
+    getTabColor,
+    ODSError,
+    renamesheet!,
+    copysheet!,
+    deletesheet!,
+    insertRows,
+    deleteColumns
 
 const VIS = joinpath(DATA, "visibility")
 
@@ -18,10 +27,16 @@ const VIS = joinpath(DATA, "visibility")
     # LibreOffice's import of an xlsx XLSX.jl wrote: very hidden is hidden; theme colours resolved
     im = readods(joinpath(VIS, "lo-xlsx-import.fods"))
     @test [getSheetVisibility(im[n]) for n in ("Vis", "Hid", "VeryHid", "HidTab")] == [:visible, :hidden, :hidden, :hidden]
-    @test [getTabColor(im[n]) for n in ("TabRGB", "TabARGB", "TabName", "TabAccent2", "TabTx1", "HidTab")] ==
-          ["FFFF0000", "FF00FF00", "FFFFA500", "FFED7D31", "FF000000", "FF0000FF"]
-    @test isRowHidden(im["Vis"], "3") && isRowHidden(xf, "S1.4") && !isRowHidden(im["Vis"], 5)
-    @test isColumnHidden(im["Vis"], "C") && isColumnHidden(xf, "S1!D") && isColumnHidden(s1, "D7")
+    @test [
+        getTabColor(im[n]) for
+        n in ("TabRGB", "TabARGB", "TabName", "TabAccent2", "TabTx1", "HidTab")
+    ] == ["FFFF0000", "FF00FF00", "FFFFA500", "FFED7D31", "FF000000", "FF0000FF"]
+    @test isRowHidden(im["Vis"], "3") &&
+        isRowHidden(xf, "S1.4") &&
+        !isRowHidden(im["Vis"], 5)
+    @test isColumnHidden(im["Vis"], "C") &&
+        isColumnHidden(xf, "S1!D") &&
+        isColumnHidden(s1, "D7")
     @test_throws ODSError isRowHidden(s1, "3:4")
     @test_throws ODSError isColumnHidden(s1, 0)
 end
@@ -32,16 +47,20 @@ end
     s["A1:F10"] = 1
     setRowHidden(s, 2:4)
     @test [isRowHidden(s, r) for r in 1:5] == [false, true, true, true, false]
-    setRowHidden(s, "3"; hidden = false)
+    setRowHidden(s, "3"; hidden=false)
     @test !isRowHidden(s, 3) && isRowHidden(s, 2) && isRowHidden(s, 4)
     setRowHidden(s, [7, 9])
     setRowHidden(xf, "Sheet1.20:21")
     setRowHidden(xf, "Sheet1!30")
-    @test isRowHidden(s, 7) && !isRowHidden(s, 8) && isRowHidden(s, 9) && isRowHidden(s, 21) && isRowHidden(s, 30)
+    @test isRowHidden(s, 7) &&
+        !isRowHidden(s, 8) &&
+        isRowHidden(s, 9) &&
+        isRowHidden(s, 21) &&
+        isRowHidden(s, 30)
     setColumnHidden(s, "B:C,F")
     setColumnHidden(s, 8)
     @test [isColumnHidden(s, c) for c in 1:8] == [false, true, true, false, false, true, false, true]
-    setColumnHidden(s, "A2:B2"; hidden = false)
+    setColumnHidden(s, "A2:B2"; hidden=false)
     @test !isColumnHidden(s, 2) && isColumnHidden(s, 3)
     addDefinedName(s, "hideme", "D1:E3")
     setColumnHidden(s, "hideme")
@@ -63,9 +82,11 @@ end
 
 @testset "sheet visibility and tab colours" begin
     xf = newods("A")
-    addsheet!(xf, "B"); addsheet!(xf, "C")
+    addsheet!(xf, "B")
+    addsheet!(xf, "C")
     setSheetVisibility(xf["B"], :hidden)
-    @test getSheetVisibility(xf["B"]) === :hidden && !OpenDocumentSpreadsheets.isvisible(xf["B"])
+    @test getSheetVisibility(xf["B"]) === :hidden &&
+        !OpenDocumentSpreadsheets.isvisible(xf["B"])
     setSheetVisibility(xf["C"], :veryHidden)                       # ODF has none: hidden
     @test getSheetVisibility(xf["C"]) === :hidden
     @test_throws ODSError setSheetVisibility(xf["A"], :hidden)     # the last visible sheet
@@ -73,21 +94,38 @@ end
     setSheetVisibility(xf["C"], :visible)
     setSheetVisibility(xf["A"], :hidden)                           # C is visible now
     @test getSheetVisibility(xf["A"]) === :hidden
-    setTabColor(xf["A"], "#FF0000"); setTabColor(xf["B"], "80FF0000"); setTabColor(xf["C"], :orange)
-    @test getTabColor(xf["A"]) == "FFFF0000" && getTabColor(xf["B"]) == "FFFF0000" && getTabColor(xf["C"]) == "FFFFA500"
+    setTabColor(xf["A"], "#FF0000")
+    setTabColor(xf["B"], "80FF0000")
+    setTabColor(xf["C"], :orange)
+    @test getTabColor(xf["A"]) == "FFFF0000" &&
+        getTabColor(xf["B"]) == "FFFF0000" &&
+        getTabColor(xf["C"]) == "FFFFA500"
     @test_throws ODSError setTabColor(xf["A"], :accent2)          # theme colours: Excel's
-    @test deleteTabColor(xf["B"]) && !deleteTabColor(xf["B"]) && getTabColor(xf["B"]) === nothing
+    @test deleteTabColor(xf["B"]) &&
+        !deleteTabColor(xf["B"]) &&
+        getTabColor(xf["B"]) === nothing
     for ext in ("ods", "fods")                                       # (a new flat file once wrote no table styles)
         r = readods(writeods(joinpath(mktempdir(), "v.$ext"), xf))
         @test [getSheetVisibility(r[i]) for i in 1:3] == [:hidden, :hidden, :visible]
         @test [getTabColor(r[i]) for i in 1:3] == ["FFFF0000", nothing, "FFFFA500"]
     end
-    @test_throws ODSError setSheetVisibility(readods(joinpath(VIS, "lo-vis.fods"))[1], :hidden)
+    @test_throws ODSError setSheetVisibility(
+        readods(joinpath(VIS, "lo-vis.fods"))[1], :hidden
+    )
     # the same properties share one derived style
-    xf = newods("A"); addsheet!(xf, "B"); addsheet!(xf, "C")
-    setTabColor(xf["A"], "00FF00"); setTabColor(xf["B"], "00FF00")
+    xf = newods("A")
+    addsheet!(xf, "B")
+    addsheet!(xf, "C")
+    setTabColor(xf["A"], "00FF00")
+    setTabColor(xf["B"], "00FF00")
     @test xf["A"].props.style == xf["B"].props.style
-    @test length(collect(eachmatch(r"style:family=\"table\"", OpenDocumentSpreadsheets._table_styles_xml(xf)))) == 1
+    @test length(
+        collect(
+            eachmatch(
+                r"style:family=\"table\"", OpenDocumentSpreadsheets._table_styles_xml(xf)
+            ),
+        ),
+    ) == 1
 end
 
 @testset "a patched save changes only the sheet edited" begin
@@ -96,57 +134,77 @@ end
     dir = mktempdir()
     ta4 = match(r"<style:style style:name=\"ta4\".*?</style:style>"s, orig).match
     # S1 (ta1) hidden with S5's colour: the derived style is LibreOffice's ta4, renamed
-    xf = openods(src; mode = "rw")
+    xf = openods(src; mode="rw")
     setSheetVisibility(xf["S1"], :hidden)
     setTabColor(xf["S1"], "008000")
     derived = only(x for (n, x) in xf.tstyles.added if n == xf["S1"].props.style)
-    @test replace(derived, "style:name=\"$(xf["S1"].props.style)\"" => "style:name=\"ta4\"", r">\s+<" => "><") ==
-          replace(ta4, r">\s+<" => "><")
+    @test replace(
+        derived,
+        "style:name=\"$(xf["S1"].props.style)\"" => "style:name=\"ta4\"",
+        r">\s+<" => "><",
+    ) == replace(ta4, r">\s+<" => "><")
     out = read(writeods(joinpath(dir, "a.fods"), xf), String)
     n = xf["S1"].props.style
     k = findfirst("</office:automatic-styles>", orig)
     want = orig[1:prevind(orig, first(k))] * derived * orig[first(k):end]
-    want = replace(want, "<table:table table:name=\"S1\" table:style-name=\"ta1\">" => "<table:table table:name=\"S1\" table:style-name=\"$n\">")
+    want = replace(
+        want,
+        "<table:table table:name=\"S1\" table:style-name=\"ta1\">" => "<table:table table:name=\"S1\" table:style-name=\"$n\">",
+    )
     @test out == want
     # changed and changed back: the file as it was
-    xf = openods(src; mode = "rw")
-    setTabColor(xf["S4"], "0000FF"); deleteTabColor(xf["S4"])
-    setSheetVisibility(xf["S2"], :visible); setSheetVisibility(xf["S2"], :hidden)
+    xf = openods(src; mode="rw")
+    setTabColor(xf["S4"], "0000FF")
+    deleteTabColor(xf["S4"])
+    setSheetVisibility(xf["S2"], :visible)
+    setSheetVisibility(xf["S2"], :hidden)
     @test read(writeods(joinpath(dir, "b.fods"), xf), String) == orig
     # S3's colour removed: a style without it
-    xf = openods(src; mode = "rw")
+    xf = openods(src; mode="rw")
     deleteTabColor(xf["S3"])
     r = readods(writeods(joinpath(dir, "c.fods"), xf))
-    @test getTabColor(r["S3"]) === nothing && getSheetVisibility(r["S3"]) === :visible && getTabColor(r["S5"]) == "FF008000"
+    @test getTabColor(r["S3"]) === nothing &&
+        getSheetVisibility(r["S3"]) === :visible &&
+        getTabColor(r["S5"]) == "FF008000"
     # rows shown again, a column hidden
-    xf = openods(src; mode = "rw")
-    setRowHidden(xf["S1"], 3:4; hidden = false)
+    xf = openods(src; mode="rw")
+    setRowHidden(xf["S1"], 3:4; hidden=false)
     setColumnHidden(xf["S2"], "A")
     r = readods(writeods(joinpath(dir, "d.fods"), xf))
-    @test !isRowHidden(r["S1"], 3) && !isRowHidden(r["S1"], 4) && isColumnHidden(r["S1"], 3) && isColumnHidden(r["S2"], 1)
+    @test !isRowHidden(r["S1"], 3) &&
+        !isRowHidden(r["S1"], 4) &&
+        isColumnHidden(r["S1"], 3) &&
+        isColumnHidden(r["S2"], 1)
     @test r["S1"]["F8"] == 86 && r["S2"]["A1"] == 11
 end
 
 @testset "with sheet operations and the active sheet" begin
     src = joinpath(VIS, "lo-vis.fods")
-    xf = openods(src; mode = "rw")
+    xf = openods(src; mode="rw")
     setTabColor(xf["S1"], "123456")
     renamesheet!(xf["S1"], "First")
     c = copysheet!(xf["First"], "Copy")
-    insertRows(xf["First"], 1; count = 2)                          # hidden rows move down
+    insertRows(xf["First"], 1; count=2)                          # hidden rows move down
     deletesheet!(xf, "S6")
-    @test getTabColor(c) == "FF123456" && isRowHidden(xf["First"], 5) && !isRowHidden(xf["First"], 3)
+    @test getTabColor(c) == "FF123456" &&
+        isRowHidden(xf["First"], 5) &&
+        !isRowHidden(xf["First"], 3)
     r = readods(writeods(joinpath(mktempdir(), "o.fods"), xf))
     @test getTabColor(r["First"]) == "FF123456" && getTabColor(r["Copy"]) == "FF123456"
-    @test isRowHidden(r["First"], 5) && isRowHidden(r["First"], 6) && !isRowHidden(r["First"], 3) && isRowHidden(r["Copy"], 3)
+    @test isRowHidden(r["First"], 5) &&
+        isRowHidden(r["First"], 6) &&
+        !isRowHidden(r["First"], 3) &&
+        isRowHidden(r["Copy"], 3)
     @test getSheetVisibility(r["S2"]) === :hidden
     # a new sheet's copy keeps its properties
-    n = newods("A"); addsheet!(n, "B")
-    setTabColor(n["B"], "FF00FF"); setSheetVisibility(n["B"], :hidden)
+    n = newods("A")
+    addsheet!(n, "B")
+    setTabColor(n["B"], "FF00FF")
+    setSheetVisibility(n["B"], :hidden)
     cc = copysheet!(n["B"])
     @test getTabColor(cc) == "FFFF00FF" && getSheetVisibility(cc) === :hidden
     # the active sheet, hidden, moves to the visible sheet before it, else after it
-    xf = openods(src; mode = "rw")                                # S2, S5 and S6 hidden
+    xf = openods(src; mode="rw")                                # S2, S5 and S6 hidden
     st(a) = "<config:config-item config:name=\"ActiveTable\" config:type=\"string\">$a</config:config-item>"
     @test !OpenDocumentSpreadsheets._settings_edited(xf)
     setSheetVisibility(xf["S4"], :hidden)
@@ -158,20 +216,27 @@ end
 end
 
 @testset "LibreOffice reads the hidden lines, sheets and tab colours" begin
-    if lo_ok(; what = "the visibility oracle")
+    if lo_ok(; what="the visibility oracle")
         dir = mktempdir()
         profile = lo_profile_url(joinpath(dir, "lo-profile"))
         xf = newods("A")
-        addsheet!(xf, "B"); addsheet!(xf, "C")
+        addsheet!(xf, "B")
+        addsheet!(xf, "C")
         xf["A"]["A1:E6"] = 1
-        setRowHidden(xf["A"], 2:3); setColumnHidden(xf["A"], "B,D")
-        setSheetVisibility(xf["B"], :hidden); setTabColor(xf["B"], "112233"); setTabColor(xf["C"], "FF8000")
+        setRowHidden(xf["A"], 2:3)
+        setColumnHidden(xf["A"], "B,D")
+        setSheetVisibility(xf["B"], :hidden)
+        setTabColor(xf["B"], "112233")
+        setTabColor(xf["C"], "FF8000")
         files = [writeods(joinpath(dir, "new.ods"), xf)]
-        pf = openods(joinpath(VIS, "lo-vis.fods"); mode = "rw")
-        setSheetVisibility(pf["S2"], :visible); setTabColor(pf["S2"], "00FFFF"); setSheetVisibility(pf["S3"], :hidden)
-        setRowHidden(pf["S1"], 6); setColumnHidden(pf["S1"], "C"; hidden = false)
+        pf = openods(joinpath(VIS, "lo-vis.fods"); mode="rw")
+        setSheetVisibility(pf["S2"], :visible)
+        setTabColor(pf["S2"], "00FFFF")
+        setSheetVisibility(pf["S3"], :hidden)
+        setRowHidden(pf["S1"], 6)
+        setColumnHidden(pf["S1"], "C"; hidden=false)
         push!(files, writeods(joinpath(dir, "patched.fods"), pf))
-        lo_convert(files, "fods"; outdir = joinpath(dir, "lo"), profile = profile)
+        lo_convert(files, "fods"; outdir=joinpath(dir, "lo"), profile=profile)
         lo = readods(joinpath(dir, "lo", "new.fods"))
         @test [getSheetVisibility(lo[i]) for i in 1:3] == [:visible, :hidden, :visible]
         @test [getTabColor(lo[i]) for i in 1:3] == [nothing, "FF112233", "FFFF8000"]
@@ -180,6 +245,8 @@ end
         lp = readods(joinpath(dir, "lo", "patched.fods"))
         @test [getSheetVisibility(lp[i]) for i in 1:6] == [:visible, :visible, :hidden, :visible, :hidden, :hidden]
         @test getTabColor(lp["S2"]) == "FF00FFFF" && getTabColor(lp["S3"]) == "FFFF0000"
-        @test isRowHidden(lp["S1"], 6) && !isColumnHidden(lp["S1"], 3) && isColumnHidden(lp["S1"], 4)
+        @test isRowHidden(lp["S1"], 6) &&
+            !isColumnHidden(lp["S1"], 3) &&
+            isColumnHidden(lp["S1"], 4)
     end
 end

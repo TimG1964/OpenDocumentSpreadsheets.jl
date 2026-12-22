@@ -29,13 +29,14 @@ end
 Write `n` in decimal (zero-padded to `mindigits`), using `buf` (64 bytes or more) for the
 digits.
 """
-function write_integer(io::IO, buf::Vector{UInt8}, n::Integer; mindigits::Int = 1)
+function write_integer(io::IO, buf::Vector{UInt8}, n::Integer; mindigits::Int=1)
     neg = n < 0
     i = _format_digits!(buf, neg ? unsigned(-(Int128(n))) : unsigned(n))
     while length(buf) - i < mindigits
-        buf[i] = UInt8('0'); i -= 1
+        buf[i] = UInt8('0')
+        i -= 1
     end
-    neg && (buf[i] = UInt8('-'); i -= 1)
+    neg && (buf[i]=UInt8('-'); i -= 1)
     GC.@preserve buf unsafe_write(io, pointer(buf, i + 1), length(buf) - i)
     return nothing
 end
@@ -48,7 +49,9 @@ const _EXACT_POW10 = ntuple(i -> 10.0^(i - 1), 23)   # 1e0 to 1e22, each exact i
 Write `x` as `print` does (its shortest decimal that reads back as `x`), without making a
 string when that decimal has at most 15 digits; otherwise through `print`.
 """
-write_float(io::IO, buf::Vector{UInt8}, x::Float64) = (_write_short_float(io, buf, x) || print(io, x); nothing)
+function write_float(io::IO, buf::Vector{UInt8}, x::Float64)
+    return (_write_short_float(io, buf, x) || print(io, x); nothing)
+end
 
 # Write `x` if its shortest decimal has at most 15 digits, and return whether it did.
 #

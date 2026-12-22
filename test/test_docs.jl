@@ -8,7 +8,9 @@ include("docs_env.jl")
     nblocks = 0
     for p in docs_pages()
         for (k, ok, err) in run_docs_page(p, dir)
-            ok || @error "a docs example fails" page = relpath(p, DOCS) example = k exception = err
+            ok ||
+                @error "a docs example fails" page = relpath(p, DOCS) example = k exception =
+                    err
             @test (relpath(p, DOCS), k, ok) == (relpath(p, DOCS), k, true)
             nblocks += 1
         end
@@ -27,7 +29,10 @@ function _docstring_examples(m::Module, n::Symbol)
         haskey(meta, b) || continue
         for (_, d) in meta[b].docs
             text = join(string.(d.text))
-            append!(out, String(x.captures[1]) for x in eachmatch(r"```julia\r?\n(.*?)```"s, text))
+            append!(
+                out,
+                String(x.captures[1]) for x in eachmatch(r"```julia\r?\n(.*?)```"s, text)
+            )
         end
     end
     return out
@@ -39,7 +44,7 @@ end
     for m in (OpenDocumentSpreadsheets, OpenDocumentSpreadsheets.Charts), n in names(m)
         for (k, b) in enumerate(_docstring_examples(m, n))
             for f in readdir(dir)
-                f in _DOCS_FIXED || rm(joinpath(dir, f); recursive = true)
+                f in _DOCS_FIXED || rm(joinpath(dir, f); recursive=true)
             end
             cd(_docs_budget, dir)
             mod = Module(Symbol("example_of_", n))     # not `n`: a module's name is bound inside it
@@ -47,7 +52,11 @@ end
             try
                 redirect_stdout(devnull) do
                     cd(dir) do
-                        Core.eval(mod, :(using OpenDocumentSpreadsheets, OpenDocumentSpreadsheets.Charts))
+                        Core.eval(
+                            mod,
+                            :(using OpenDocumentSpreadsheets,
+                                OpenDocumentSpreadsheets.Charts),
+                        )
                         Base.include_string(mod, _DOCS_PRELUDE, "prelude")
                         Base.include_string(mod, b, "$n example $k")
                     end
@@ -55,7 +64,8 @@ end
             catch e
                 err = (e, catch_backtrace())
             end
-            err === nothing || @error "a docstring example fails" name = n example = k exception = err
+            err === nothing ||
+                @error "a docstring example fails" name = n example = k exception = err
             @test (n, k, err === nothing) == (n, k, true)
             nblocks += 1
         end
@@ -87,8 +97,14 @@ const _RECORD_IDS = r"\b[DFQ]-\d{3}\b|\b[Pp]hase \d"
     for m in (OpenDocumentSpreadsheets, OpenDocumentSpreadsheets.Charts), n in names(m)   # the public names
         isdefined(m, n) || continue
         s = string(Core.eval(@__MODULE__, :(@doc $m.$n)))
-        @test (m, n, occursin("XLSX", s), occursin(_RECORD_IDS, s), occursin(_core_words, s),
-               occursin("LibreOffice's own", s)) == (m, n, false, false, false, false)
+        @test (
+            m,
+            n,
+            occursin("XLSX", s),
+            occursin(_RECORD_IDS, s),
+            occursin(_core_words, s),
+            occursin("LibreOffice's own", s),
+        ) == (m, n, false, false, false, false)
     end
 end
 
@@ -113,8 +129,9 @@ end
         for m in eachmatch(fenced, text)
             @test (rel, basename(m.captures[2])) == (rel, m.captures[1] * ".png")
         end
-        @test (rel, count("<!-- shot:", text)) == (rel, length(collect(eachmatch(fenced, text))))
+        @test (rel, count("<!-- shot:", text)) ==
+            (rel, length(collect(eachmatch(fenced, text))))
     end
     @test setdiff(pngs, used) == Set{String}()            # no picture left unused
-    @test sum(f -> filesize(joinpath(imgdir, f)), pngs; init = 0) <= 3 * 2^20
+    @test sum(f -> filesize(joinpath(imgdir, f)), pngs; init=0) <= 3 * 2^20
 end

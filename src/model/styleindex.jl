@@ -23,10 +23,14 @@
 end
 
 const _DATA_STYLE_KINDS = Dict(
-    "number:number-style" => DK_NUMBER, "number:percentage-style" => DK_PERCENT,
-    "number:currency-style" => DK_CURRENCY, "number:date-style" => DK_DATE,
-    "number:time-style" => DK_TIME, "number:boolean-style" => DK_BOOLEAN,
-    "number:text-style" => DK_TEXT)
+    "number:number-style" => DK_NUMBER,
+    "number:percentage-style" => DK_PERCENT,
+    "number:currency-style" => DK_CURRENCY,
+    "number:date-style" => DK_DATE,
+    "number:time-style" => DK_TIME,
+    "number:boolean-style" => DK_BOOLEAN,
+    "number:text-style" => DK_TEXT,
+)
 
 """
     DataStyleInfo(kind, decimals, hastime)
@@ -62,7 +66,11 @@ struct LineStyles
     dedup::Dict{PropSet,String}
     added::Vector{String}
 end
-LineStyles(family::AbstractString) = LineStyles(String(family), Dict{String,PropSet}(), Dict{PropSet,String}(), String[])
+function LineStyles(family::AbstractString)
+    return LineStyles(
+        String(family), Dict{String,PropSet}(), Dict{PropSet,String}(), String[]
+    )
+end
 
 """
     StyleSheet
@@ -104,7 +112,9 @@ Base.@kwdef mutable struct StyleSheet
     needs_loext::Bool = false                 # added data styles use LibreOffice's `loext:` attributes
     display::Dict{String,String}      # named cell styles: display name (else name) → style name
     added_named::Vector{Int32} = Int32[]        # named cell styles OpenDocumentSpreadsheets added, in order (styles.xml's office:styles)
-    resolved::Dict{Tuple{Int32,Bool},NTuple{3,Dict{String,String}}} = Dict{Tuple{Int32,Bool},NTuple{3,Dict{String,String}}}()   # `resolved_props` by (id, defaults); read-only
+    resolved::Dict{Tuple{Int32,Bool},NTuple{3,Dict{String,String}}} = Dict{
+        Tuple{Int32,Bool},NTuple{3,Dict{String,String}}
+    }()   # `resolved_props` by (id, defaults); read-only
 end
 
 """
@@ -133,10 +143,24 @@ struct StyleIndex
     filetexts::Vector{Union{Nothing,Dict{String,Dict{String,String}}}}   # [the file's text styles], once read
 end
 
-StyleIndex(xmls::Vector{String} = String[]) =
-    StyleIndex(Dict{String,Int32}(), ["Default"], [NO_DATA_STYLE], Set{String}(), Dict{Symbol,Int32}(),
-               Dict{Tuple{Int32,UInt8,Bool},String}(), zeros(UInt8, 64), xmls, Union{Nothing,StyleSheet}[nothing], String[], Tuple{String,String}[], [false],
-               String[], Union{Nothing,Dict{String,Dict{String,String}}}[nothing])
+function StyleIndex(xmls::Vector{String}=String[])
+    return StyleIndex(
+        Dict{String,Int32}(),
+        ["Default"],
+        [NO_DATA_STYLE],
+        Set{String}(),
+        Dict{Symbol,Int32}(),
+        Dict{Tuple{Int32,UInt8,Bool},String}(),
+        zeros(UInt8, 64),
+        xmls,
+        Union{Nothing,StyleSheet}[nothing],
+        String[],
+        Tuple{String,String}[],
+        [false],
+        String[],
+        Union{Nothing,Dict{String,Dict{String,String}}}[nothing],
+    )
+end
 
 # Checked: an id of -1 (no style) read past the vectors under `@inbounds`
 @inline style_info(s::StyleIndex, id::Integer) = s.info[id + 1]
@@ -153,7 +177,8 @@ The id of the cell style `name`, or 0 (Default) for a name the document does not
 # Float64. "Standard" (no data style) and formats with no decimal places read whole
 # numbers as Int64, as XLSX.jl does for "General".
 @inline shows_decimals(d::DataStyleInfo) =
-    (d.kind === DK_NUMBER || d.kind === DK_PERCENT || d.kind === DK_CURRENCY) && d.decimals > 0
+    (d.kind === DK_NUMBER || d.kind === DK_PERCENT || d.kind === DK_CURRENCY) &&
+    d.decimals > 0
 
 """
     build_style_index(xmls...) -> StyleIndex
@@ -173,7 +198,7 @@ function build_style_index(xmls::Union{Nothing,AbstractString}...)
     end
     resolved = Dict{String,DataStyleInfo}()
     data_info(name) = get!(resolved, name) do
-        _resolve_data_style(datas, name, 0)
+        return _resolve_data_style(datas, name, 0)
     end
     names = sort!(collect(keys(cells)))
     filter!(!=("Default"), names)
@@ -229,7 +254,7 @@ function _scan_styles!(datas, cells, default_data, hidden, xml::AbstractString)
     while XML.next!(c) !== nothing
         XML.nodetype(c) === XML.Element && break
     end
-    XML.nodetype(c) === XML.Element || return
+    XML.nodetype(c) === XML.Element || return nothing
     rootdepth = XML.depth(c)
     # the root's children up to office:body: the styles always come before the body, so
     # the body (all the sheets) is never scanned here
@@ -239,16 +264,18 @@ function _scan_styles!(datas, cells, default_data, hidden, xml::AbstractString)
         t = XML.tag(c)
         t == "office:body" && break
         if t == "office:styles" || t == "office:automatic-styles"
-            XML.for_each_child!(sty -> _scan_style!(datas, cells, default_data, hidden, sty), c)
+            XML.for_each_child!(
+                sty -> _scan_style!(datas, cells, default_data, hidden, sty), c
+            )
         else
             XML.skip_element!(c)
         end
     end
-    return
+    return nothing
 end
 
 function _scan_style!(datas, cells, default_data, hidden, c::XML.Cursor)
-    XML.nodetype(c) === XML.Element || return
+    XML.nodetype(c) === XML.Element || return nothing
     t = XML.tag(c)
     kind = get(_DATA_STYLE_KINDS, t, nothing)
     if kind !== nothing
@@ -256,37 +283,55 @@ function _scan_style!(datas, cells, default_data, hidden, c::XML.Cursor)
         for (k, v) in XML.eachattribute!(c)
             k == "style:name" && (name = String(v))
         end
-        decimals = Int16(-1); has_number = false; hastime = false
+        decimals = Int16(-1)
+        has_number = false
+        hastime = false
         maps = String[]
         XML.for_each_child!(c) do el
-            XML.nodetype(el) === XML.Element || return
+            XML.nodetype(el) === XML.Element || return nothing
             et = XML.tag(el)
-            if et == "number:number" || et == "number:scientific-number" || et == "number:fraction"
+            if et == "number:number" ||
+                et == "number:scientific-number" ||
+                et == "number:fraction"
                 has_number = true
                 d = Int16(0)
                 for (k, v) in XML.eachattribute!(el)
-                    k == "number:decimal-places" && (d = something(tryparse(Int16, v), Int16(0)))
+                    k == "number:decimal-places" &&
+                        (d = something(tryparse(Int16, v), Int16(0)))
                 end
                 et == "number:fraction" && (d = Int16(1))   # a fraction is not a whole number
                 decimals = max(decimals, d)
-            elseif et == "number:hours" || et == "number:minutes" || et == "number:seconds" || et == "number:am-pm"
+            elseif et == "number:hours" ||
+                et == "number:minutes" ||
+                et == "number:seconds" ||
+                et == "number:am-pm"
                 hastime = true
-            elseif et == "number:boolean" || et == "number:text-content" || et == "number:day" ||
-                   et == "number:month" || et == "number:year"
+            elseif et == "number:boolean" ||
+                et == "number:text-content" ||
+                et == "number:day" ||
+                et == "number:month" ||
+                et == "number:year"
                 has_number = true
             elseif et == "style:map"
                 for (k, v) in XML.eachattribute!(el)
                     k == "style:apply-style-name" && push!(maps, String(v))
                 end
             end
-            XML.skip_element!(el)
+            return XML.skip_element!(el)
         end
         # date, time, boolean and text styles are complete without a number element
         kind in (DK_DATE, DK_TIME, DK_BOOLEAN, DK_TEXT) && (has_number = true)
-        isempty(name) || (datas[name] = _RawDataStyle(DataStyleInfo(kind, decimals, hastime), has_number, maps))
-        return
+        isempty(name) || (
+            datas[name] = _RawDataStyle(
+                DataStyleInfo(kind, decimals, hastime), has_number, maps
+            )
+        )
+        return nothing
     elseif t == "style:style"
-        name = ""; family = ""; parent = nothing; ds = nothing
+        name = ""
+        family = ""
+        parent = nothing
+        ds = nothing
         for (k, v) in XML.eachattribute!(c)
             if k == "style:name"
                 name = String(v)
@@ -303,20 +348,21 @@ function _scan_style!(datas, cells, default_data, hidden, c::XML.Cursor)
             XML.skip_element!(c)
         elseif family == "table"
             XML.for_each_child!(c) do el
-                XML.nodetype(el) === XML.Element || return
+                XML.nodetype(el) === XML.Element || return nothing
                 if XML.tag(el) == "style:table-properties"
                     for (k, v) in XML.eachattribute!(el)
                         k == "table:display" && v == "false" && push!(hidden, name)
                     end
                 end
-                XML.skip_element!(el)
+                return XML.skip_element!(el)
             end
         else
             XML.skip_element!(c)
         end
-        return
+        return nothing
     elseif t == "style:default-style"
-        family = ""; ds = nothing
+        family = ""
+        ds = nothing
         for (k, v) in XML.eachattribute!(c)
             k == "style:family" && (family = String(v))
             k == "style:data-style-name" && (ds = String(v))
@@ -324,5 +370,5 @@ function _scan_style!(datas, cells, default_data, hidden, c::XML.Cursor)
         family == "table-cell" && ds !== nothing && (default_data[] = ds)
     end
     XML.skip_element!(c)
-    return
+    return nothing
 end

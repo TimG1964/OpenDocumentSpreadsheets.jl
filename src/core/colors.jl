@@ -35,9 +35,12 @@ function get_color(str::AbstractString)::String
     occursin(r"^[0-9A-F]{6}$"i, h) && return "FF" * uppercase(h)   # RRGGBB, opaque
     s = replace(lowercase(str), "grey" => "gray")
     c = get_colorant(s)
-    isnothing(c) && throw(SpreadsheetError(
-        "Invalid color specified: $str. Give a color name from Colors.jl, a hex " *
-        "color as RRGGBB or AARRGGBB (with or without a leading #), or a Colors.jl `Colorant`."))
+    isnothing(c) && throw(
+        SpreadsheetError(
+            "Invalid color specified: $str. Give a color name from Colors.jl, a hex " *
+            "color as RRGGBB or AARRGGBB (with or without a leading #), or a Colors.jl `Colorant`.",
+        ),
+    )
     return c
 end
 get_color(c::Colors.Colorant)::String = uppercase(Colors.hex(c, :AARRGGBB))
@@ -69,8 +72,13 @@ dev's `_band_colors` (src/conditional-format-helpers.jl) interpolates its colour
 """
 function color_ramp(c1::AbstractString, c2::AbstractString, n::Int)
     a, b = (convert(Colors.LCHab, parse(Colors.Colorant, "#" * c[3:end])) for c in (c1, c2))
-    return [begin
-                r = convert(Colors.RGB{Float64}, c)
-                "FF" * Colors.hex(Colors.RGB{Float64}(clamp(r.r, 0, 1), clamp(r.g, 0, 1), clamp(r.b, 0, 1)), :RRGGBB)
-            end for c in range(a, b; length = n)]
+    return [
+        begin
+            r = convert(Colors.RGB{Float64}, c)
+            "FF" * Colors.hex(
+                Colors.RGB{Float64}(clamp(r.r, 0, 1), clamp(r.g, 0, 1), clamp(r.b, 0, 1)),
+                :RRGGBB,
+            )
+        end for c in range(a, b; length=n)
+    ]
 end

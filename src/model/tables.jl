@@ -43,10 +43,14 @@ range such as `"B6:E21"`; without it, the columns are the first run of consecuti
 
 $TABLE_READ_KEYWORDS_DOC
 """
-eachtablerow(ws::Worksheet, cols::Union{ColumnRange,CellRange,AbstractString}; kw...) =
-    SheetCore.eachtablerow(eachrow(ws), cols; sheetname = ws.name, kw...)
-eachtablerow(ws::Worksheet; kw...) =
-    SheetCore.eachtablerow(eachrow(ws); sheetname = ws.name, kw...)
+function eachtablerow(
+    ws::Worksheet, cols::Union{ColumnRange,CellRange,AbstractString}; kw...
+)
+    return SheetCore.eachtablerow(eachrow(ws), cols; sheetname=ws.name, kw...)
+end
+function eachtablerow(ws::Worksheet; kw...)
+    return SheetCore.eachtablerow(eachrow(ws); sheetname=ws.name, kw...)
+end
 
 """
     gettable(sheet, [columns]; [first_row], [column_labels], [header], [infer_eltypes],
@@ -59,10 +63,15 @@ table's columns are found as in [`eachtablerow`](@ref).
 
 $TABLE_READ_KEYWORDS_DOC
 """
-function gettable(ws::Worksheet, cols::Union{ColumnRange,CellRange,AbstractString}; infer_eltypes::Bool = true, kw...)
+function gettable(
+    ws::Worksheet,
+    cols::Union{ColumnRange,CellRange,AbstractString};
+    infer_eltypes::Bool=true,
+    kw...,
+)
     return SheetCore.gettable(eachtablerow(ws, cols; kw...); infer_eltypes)
 end
-function gettable(ws::Worksheet; infer_eltypes::Bool = true, kw...)
+function gettable(ws::Worksheet; infer_eltypes::Bool=true, kw...)
     return SheetCore.gettable(eachtablerow(ws; kw...); infer_eltypes)
 end
 
@@ -95,28 +104,53 @@ given, from the whole file. The range's cells are its own, so `columns`, `first_
 
 An `enable_cache` keyword is accepted, and has no effect.
 """
-function readtable(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer},
-                   cols::Union{ColumnRange,CellRange,AbstractString}; enable_cache::Bool = false,
-                   table_name::Union{Nothing,AbstractString} = nothing, kw...)
-    table_name === nothing || throw(ODSError("Give `columns` or `table_name`, not both: a table's range is its own."))
+function readtable(
+    source::Union{AbstractString,IO},
+    sheet::Union{AbstractString,Integer},
+    cols::Union{ColumnRange,CellRange,AbstractString};
+    enable_cache::Bool=false,
+    table_name::Union{Nothing,AbstractString}=nothing,
+    kw...,
+)
+    table_name === nothing || throw(
+        ODSError("Give `columns` or `table_name`, not both: a table's range is its own."),
+    )
     xf = _open_through(source, sheet)
     return gettable(getsheet(xf, sheet), cols; kw...)
 end
-function readtable(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer};
-                   enable_cache::Bool = false, table_name::Union{Nothing,AbstractString} = nothing, kw...)
+function readtable(
+    source::Union{AbstractString,IO},
+    sheet::Union{AbstractString,Integer};
+    enable_cache::Bool=false,
+    table_name::Union{Nothing,AbstractString}=nothing,
+    kw...,
+)
     table_name === nothing || return _read_named_table(source, sheet, table_name; kw...)
     xf = _open_through(source, sheet)
     return gettable(getsheet(xf, sheet); kw...)
 end
-function readtable(source::Union{AbstractString,IO}; table_name::Union{Nothing,AbstractString} = nothing, kw...)
+function readtable(
+    source::Union{AbstractString,IO};
+    table_name::Union{Nothing,AbstractString}=nothing,
+    kw...,
+)
     table_name === nothing || return _read_named_table(source, nothing, table_name; kw...)
     return readtable(source, 1; kw...)
 end
 
 # A table's data rows from a file: the whole content is read, as the tables follow the sheets.
-function _read_named_table(source, sheet, name::AbstractString; infer_eltypes::Bool = true, normalizenames::Bool = false,
-                           missing_strings = nothing, kw...)
-    source isa AbstractString && !isfile(source) && throw(ODSError("File $source not found."))
+function _read_named_table(
+    source,
+    sheet,
+    name::AbstractString;
+    infer_eltypes::Bool=true,
+    normalizenames::Bool=false,
+    missing_strings=nothing,
+    kw...,
+)
+    source isa AbstractString &&
+        !isfile(source) &&
+        throw(ODSError("File $source not found."))
     xf = _open_bytes(read(source), source isa AbstractString ? String(source) : "IO", false)
     t = sheet === nothing ? table(xf, name) : table(getsheet(xf, sheet), name)
     return gettable(t; infer_eltypes, normalizenames, missing_strings)
@@ -128,12 +162,23 @@ end
 Read a table with [`readtable`](@ref) and pass it to the Tables.jl `sink`, such as
 `DataFrame`: `readto("budget.ods", "Income", DataFrame)`.
 """
-readto(source::Union{AbstractString,IO}, sink; kw...) = sink(Tables.CopiedColumns(readtable(source; kw...)))
-readto(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer}, sink; kw...) =
-    sink(Tables.CopiedColumns(readtable(source, sheet; kw...)))
-readto(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer},
-       cols::Union{ColumnRange,CellRange,AbstractString}, sink; kw...) =
-    sink(Tables.CopiedColumns(readtable(source, sheet, cols; kw...)))
+function readto(source::Union{AbstractString,IO}, sink; kw...)
+    return sink(Tables.CopiedColumns(readtable(source; kw...)))
+end
+function readto(
+    source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer}, sink; kw...
+)
+    return sink(Tables.CopiedColumns(readtable(source, sheet; kw...)))
+end
+function readto(
+    source::Union{AbstractString,IO},
+    sheet::Union{AbstractString,Integer},
+    cols::Union{ColumnRange,CellRange,AbstractString},
+    sink;
+    kw...,
+)
+    return sink(Tables.CopiedColumns(readtable(source, sheet, cols; kw...)))
+end
 
 #
 # Transposed tables: XLSX.jl's `gettransposedtable` and `readtransposedtable`
@@ -171,8 +216,14 @@ $TRANSPOSED_KEYWORDS_DOC
 
 See also [`readtransposedtable`](@ref), [`gettable`](@ref).
 """
-function gettransposedtable(ws::Worksheet, rows::Union{Nothing,AbstractString} = nothing; first_column = nothing,
-                            column_labels = nothing, header::Bool = true, normalizenames::Bool = false)
+function gettransposedtable(
+    ws::Worksheet,
+    rows::Union{Nothing,AbstractString}=nothing;
+    first_column=nothing,
+    column_labels=nothing,
+    header::Bool=true,
+    normalizenames::Bool=false,
+)
     dim = get_dimension(ws)
     top, bottom = row_number(dim.start), row_number(dim.stop)
     left, right = column_number(dim.start), column_number(dim.stop)
@@ -183,9 +234,19 @@ function gettransposedtable(ws::Worksheet, rows::Union{Nothing,AbstractString} =
         top, bottom = rng.start, rng.stop
     end
     if first_column !== nothing
-        c = first_column isa AbstractString ? SheetCore.decode_column_number(first_column) : first_column
-        c isa Integer || throw(ODSError("`first_column` is a column's letters or number, such as `E` or 5, not $(repr(first_column))."))
-        left <= c <= right || throw(ODSError("Column $first_column is outside the sheet's cells in use, $dim."))
+        c = if first_column isa AbstractString
+            SheetCore.decode_column_number(first_column)
+        else
+            first_column
+        end
+        c isa Integer || throw(
+            ODSError(
+                "`first_column` is a column's letters or number, such as `E` or 5, not $(repr(first_column)).",
+            ),
+        )
+        left <= c <= right || throw(
+            ODSError("Column $first_column is outside the sheet's cells in use, $dim.")
+        )
         left = Int(c)
     end
     m = Matrix{Any}(getdata(ws, CellRange(top, left, bottom, right)))
@@ -193,11 +254,22 @@ function gettransposedtable(ws::Worksheet, rows::Union{Nothing,AbstractString} =
     c = findall(col -> !all(ismissing, col), eachcol(m))
     isempty(r) && throw(ODSError("The rows hold no data."))
     m = m[first(r):last(r), first(c):last(c)]
-    labels = column_labels !== nothing ? column_labels : header ? m[:, 1] : ["Col_$i" for i in axes(m, 1)]
-    length(labels) == size(m, 1) ||
-        throw(ODSError("There are $(length(labels)) column labels for $(size(m, 1)) rows of data."))
+    labels = if column_labels !== nothing
+        column_labels
+    elseif header
+        m[:, 1]
+    else
+        ["Col_$i" for i in axes(m, 1)]
+    end
+    length(labels) == size(m, 1) || throw(
+        ODSError(
+            "There are $(length(labels)) column labels for $(size(m, 1)) rows of data."
+        ),
+    )
     data = Any[SheetCore.typed_column(m[i, (header ? 2 : 1):end]) for i in axes(m, 1)]
-    return DataTable(data, normalizenames ? SheetCore.normalizename.(string.(labels)) : Symbol.(labels))
+    return DataTable(
+        data, normalizenames ? SheetCore.normalizename.(string.(labels)) : Symbol.(labels)
+    )
 end
 
 """
@@ -217,7 +289,11 @@ df = DataFrame(readtransposedtable("summary.ods", "Summary", "2:3"; first_column
 
 $TRANSPOSED_KEYWORDS_DOC
 """
-function readtransposedtable(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer} = 1,
-                             rows::Union{Nothing,AbstractString} = nothing; kw...)
+function readtransposedtable(
+    source::Union{AbstractString,IO},
+    sheet::Union{AbstractString,Integer}=1,
+    rows::Union{Nothing,AbstractString}=nothing;
+    kw...,
+)
     return gettransposedtable(getsheet(_open_through(source, sheet), sheet), rows; kw...)
 end

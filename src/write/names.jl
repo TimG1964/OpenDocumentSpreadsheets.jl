@@ -37,20 +37,34 @@ struct DefinedName
     hidden::Bool
 end
 
-Base.:(==)(a::DefinedName, b::DefinedName) =
-    a.name == b.name && a.scope == b.scope && isequal(a.value, b.value) && a.absolute == b.absolute
-Base.hash(dn::DefinedName, h::UInt) = hash(dn.absolute, hash(dn.value, hash(dn.scope, hash(dn.name, h))))
+function Base.:(==)(a::DefinedName, b::DefinedName)
+    return a.name == b.name &&
+           a.scope == b.scope &&
+           isequal(a.value, b.value) &&
+           a.absolute == b.absolute
+end
+function Base.hash(dn::DefinedName, h::UInt)
+    return hash(dn.absolute, hash(dn.value, hash(dn.scope, hash(dn.name, h))))
+end
 
-_show_value(dn::DefinedName) = dn.value isa AbstractString && startswith(dn.value, '=') ? dn.value :
-    is_defined_name_value_a_reference(dn.value) ? string(dn.value) : repr(dn.value)
-_show_scope(dn::DefinedName) = dn.scope === nothing ? "Workbook" : "Worksheet: \"$(dn.scope)\""
+_show_value(dn::DefinedName) =
+    if dn.value isa AbstractString && startswith(dn.value, '=')
+        dn.value
+    elseif is_defined_name_value_a_reference(dn.value)
+        string(dn.value)
+    else
+        repr(dn.value)
+    end
+function _show_scope(dn::DefinedName)
+    return dn.scope === nothing ? "Workbook" : "Worksheet: \"$(dn.scope)\""
+end
 
 Base.show(io::IO, dn::DefinedName) = print(io, dn.name, " = ", _show_value(dn))
 
 function Base.show(io::IO, ::MIME"text/plain", dn::DefinedName)
     println(io, "DefinedName: ", dn.name)
     println(io, "  scope: ", _show_scope(dn))
-    print(io, "  value: ", _show_value(dn))
+    return print(io, "  value: ", _show_value(dn))
 end
 
 _cut(s::AbstractString, n::Int) = length(s) <= n ? s : first(s, n - 1) * "…"
@@ -58,7 +72,7 @@ _cut(s::AbstractString, n::Int) = length(s) <= n ? s : first(s, n - 1) * "…"
 function Base.show(io::IO, ::MIME"text/plain", v::AbstractVector{DefinedName})
     if isempty(v)
         print(io, "0-element Vector{DefinedName}")
-        return
+        return nothing
     end
     mixed = !allequal(dn.scope for dn in v)
     println(io, length(v), "-element Vector{DefinedName}:")
@@ -66,14 +80,24 @@ function Base.show(io::IO, ::MIME"text/plain", v::AbstractVector{DefinedName})
         @printf(io, " %-26s %-24s %-32s\n", "Name", "Value", "[Scope]")
         print(io, " ", "-"^26, " ", "-"^24, " ", "-"^32)
         for dn in v
-            @printf(io, "\n %-26s %-24s %-32s", "\"" * _cut(dn.name, 24) * "\"", _cut(_show_value(dn), 24),
-                    "[" * _cut(_show_scope(dn), 32) * "]")
+            @printf(
+                io,
+                "\n %-26s %-24s %-32s",
+                "\"" * _cut(dn.name, 24) * "\"",
+                _cut(_show_value(dn), 24),
+                "[" * _cut(_show_scope(dn), 32) * "]"
+            )
         end
     else
         @printf(io, " %-26s %-24s\n", "Name", "Value")
         print(io, " ", "-"^26, " ", "-"^24)
         for dn in v
-            @printf(io, "\n %-26s %-24s", "\"" * _cut(dn.name, 24) * "\"", _cut(_show_value(dn), 24))
+            @printf(
+                io,
+                "\n %-26s %-24s",
+                "\"" * _cut(dn.name, 24) * "\"",
+                _cut(_show_value(dn), 24)
+            )
         end
     end
 end
@@ -98,14 +122,22 @@ function _check_defined_name(name::AbstractString)
     _check_xml_text(name)
     c1 = first(name)
     ok = (isletter(c1) || c1 == '_') && all(_name_char, name)
-    ok || throw(ODSError("Invalid defined name `$name`: as in LibreOffice, a name starts with a letter or `_` and " *
-                         "holds only letters, digits, `_` and `?`."))
+    ok || throw(
+        ODSError(
+            "Invalid defined name `$name`: as in LibreOffice, a name starts with a letter or `_` and " *
+            "holds only letters, digits, `_` and `?`.",
+        ),
+    )
     u = uppercase(name)
     m = match(r"^([A-Z]{1,3})([0-9]{1,7})$", u)
-    isref = m !== nothing && SheetCore.decode_column_number(m.captures[1]) <= SheetCore.MAX_COLS &&
-            1 <= parse(Int, m.captures[2]) <= SheetCore.MAX_ROWS
+    isref =
+        m !== nothing &&
+        SheetCore.decode_column_number(m.captures[1]) <= SheetCore.MAX_COLS &&
+        1 <= parse(Int, m.captures[2]) <= SheetCore.MAX_ROWS
     isref |= occursin(r"^[RC][0-9]", u) || occursin(r"^(?:R|C|RC|RC[0-9]+)$", u)
-    isref && throw(ODSError("Invalid defined name `$name`: LibreOffice reads it as a cell reference."))
+    isref && throw(
+        ODSError("Invalid defined name `$name`: LibreOffice reads it as a cell reference."),
+    )
     return nothing
 end
 
@@ -124,12 +156,19 @@ end
 # One area, as ODF writes it: `$Sheet1.$A$1:.$C$6`. Whole columns and rows are written as cell
 # ranges over the whole sheet.
 _odf_area(sheet, x::CellRef, abs::Bool) = _odf_sheet(sheet) * "." * _odf_cell(x, abs)
-_odf_area(sheet, x::CellRange, abs::Bool) =
-    _odf_sheet(sheet) * "." * _odf_cell(x.start, abs) * ":." * _odf_cell(x.stop, abs)
-_odf_area(sheet, x::ColumnRange, abs::Bool) =
-    _odf_area(sheet, CellRange(CellRef(1, x.start), CellRef(SheetCore.MAX_ROWS, x.stop)), abs)
-_odf_area(sheet, x::RowRange, abs::Bool) =
-    _odf_area(sheet, CellRange(CellRef(x.start, 1), CellRef(x.stop, SheetCore.MAX_COLS)), abs)
+function _odf_area(sheet, x::CellRange, abs::Bool)
+    return _odf_sheet(sheet) * "." * _odf_cell(x.start, abs) * ":." * _odf_cell(x.stop, abs)
+end
+function _odf_area(sheet, x::ColumnRange, abs::Bool)
+    return _odf_area(
+        sheet, CellRange(CellRef(1, x.start), CellRef(SheetCore.MAX_ROWS, x.stop)), abs
+    )
+end
+function _odf_area(sheet, x::RowRange, abs::Bool)
+    return _odf_area(
+        sheet, CellRange(CellRef(x.start, 1), CellRef(x.stop, SheetCore.MAX_COLS)), abs
+    )
+end
 
 _area_of(v::SheetCellRef) = v.cellref
 _area_of(v::SheetCellRange) = v.rng
@@ -140,12 +179,19 @@ _area_of(v::SheetRowRange) = v.rowrng
 function _absolute_flags(value, absolute::Union{Bool,AbstractVector{Bool}})
     if value isa NonContiguousRange
         absolute isa Bool && return fill(absolute, length(value.rng))
-        length(absolute) == length(value.rng) ||
-            throw(ODSError("`absolute` has $(length(absolute)) entries, but the range has $(length(value.rng)) areas."))
+        length(absolute) == length(value.rng) || throw(
+            ODSError(
+                "`absolute` has $(length(absolute)) entries, but the range has $(length(value.rng)) areas.",
+            ),
+        )
         return collect(Bool, absolute)
     end
     absolute isa Bool && return absolute
-    length(absolute) == 1 || throw(ODSError("`absolute` must be one `Bool` for a value that is not a non-contiguous range."))
+    length(absolute) == 1 || throw(
+        ODSError(
+            "`absolute` must be one `Bool` for a value that is not a non-contiguous range.",
+        ),
+    )
     return only(absolute)
 end
 
@@ -161,11 +207,19 @@ function _name_def(xf::ODSFile, name::String, scope, value, absolute, home::Stri
     if value isa Union{SheetCellRef,SheetCellRange,SheetColumnRange,SheetRowRange}
         sheet = _check_sheet_exists(xf, value.sheet)
         abs = _absolute_flags(value, absolute)
-        return NameDef(name, scope, _odf_area(sheet, _area_of(value), abs), nothing, _odf_sheet(sheet) * ".\$A\$1")
+        return NameDef(
+            name,
+            scope,
+            _odf_area(sheet, _area_of(value), abs),
+            nothing,
+            _odf_sheet(sheet) * ".\$A\$1",
+        )
     elseif value isa NonContiguousRange
         sheet = _check_sheet_exists(xf, value.sheet)
         abs = _absolute_flags(value, absolute)
-        expr = join(("[" * _odf_area(sheet, x, a) * "]" for (x, a) in zip(value.rng, abs)), '~')
+        expr = join(
+            ("[" * _odf_area(sheet, x, a) * "]" for (x, a) in zip(value.rng, abs)), '~'
+        )
         return NameDef(name, scope, nothing, expr, _odf_sheet(sheet) * ".\$A\$1")
     end
     base = _odf_sheet(home) * ".\$A\$1"
@@ -175,7 +229,8 @@ function _name_def(xf::ODSFile, name::String, scope, value, absolute, home::Stri
         string(Int64(value))
     elseif value isa Real
         x = Float64(value)
-        isfinite(x) || throw(ODSError("A defined name's number must be finite: got $value."))
+        isfinite(x) ||
+            throw(ODSError("A defined name's number must be finite: got $value."))
         string(x)
     elseif value isa AbstractString && startswith(value, '=')
         f = ui_to_openformula(_structured_refs(value, getsheet(xf, home), nothing))
@@ -184,7 +239,11 @@ function _name_def(xf::ODSFile, name::String, scope, value, absolute, home::Stri
         _check_xml_text(value)
         "\"" * replace(value, "\"" => "\"\"") * "\""
     else
-        throw(ODSError("A defined name's value must be a reference, a number, a string or a `Bool`: got $(typeof(value))."))
+        throw(
+            ODSError(
+                "A defined name's value must be a reference, a number, a string or a `Bool`: got $(typeof(value)).",
+            ),
+        )
     end
     return NameDef(name, scope, nothing, expr, base)
 end
@@ -194,21 +253,46 @@ end
 function _parse_name_ref(ref::String, ws::Union{Nothing,Worksheet})
     p = _plain_ref(ref)
     if p !== nothing
-        x = is_valid_cellname(p) ? CellRef(p) : is_valid_cellrange(p) ? CellRange(p) :
-            is_valid_column_range(p) ? ColumnRange(p) : is_valid_row_range(p) ? RowRange(p) : nothing
+        x = if is_valid_cellname(p)
+            CellRef(p)
+        elseif is_valid_cellrange(p)
+            CellRange(p)
+        elseif is_valid_column_range(p)
+            ColumnRange(p)
+        elseif is_valid_row_range(p)
+            RowRange(p)
+        else
+            nothing
+        end
         if x === nothing && _is_list(p)
             areas = Union{CellRef,CellRange}[]
             for it in _split_unquoted(p, ('~', ','))
-                is_valid_cellname(it) ? push!(areas, CellRef(it)) :
-                is_valid_cellrange(it) ? push!(areas, CellRange(it)) : return nothing
+                if is_valid_cellname(it)
+                    push!(areas, CellRef(it))
+                elseif is_valid_cellrange(it)
+                    push!(areas, CellRange(it))
+                else
+                    return nothing
+                end
             end
             x = areas
         end
         x === nothing && return nothing
-        ws === nothing && throw(ODSError("The reference `$ref` for a workbook name needs its sheet, such as `Sheet1.A1` or `Sheet1!A1`."))
+        ws === nothing && throw(
+            ODSError(
+                "The reference `$ref` for a workbook name needs its sheet, such as `Sheet1.A1` or `Sheet1!A1`.",
+            ),
+        )
         x isa Vector && return NonContiguousRange(ws.name, x)
-        return x isa CellRef ? SheetCellRef(ws.name, x) : x isa CellRange ? SheetCellRange(ws.name, x) :
-               x isa ColumnRange ? SheetColumnRange(ws.name, x) : SheetRowRange(ws.name, x)
+        return if x isa CellRef
+            SheetCellRef(ws.name, x)
+        elseif x isa CellRange
+            SheetCellRange(ws.name, x)
+        elseif x isa ColumnRange
+            SheetColumnRange(ws.name, x)
+        else
+            SheetRowRange(ws.name, x)
+        end
     end
     r = _tryparse_sheet_ref(ref)
     r === nothing || return r
@@ -243,18 +327,31 @@ function _areas_value(areas::Vector{String}, home::Union{Nothing,String})
         s === nothing && return nothing
         all(e -> e.sheet === nothing || _same_sheet(e.sheet, s), ends) || return nothing
         sheet === nothing ? (sheet = s) : (_same_sheet(sheet, s) || return nothing)
-        e1 = ends[1]; e2 = ends[end]
+        e1 = ends[1]
+        e2 = ends[end]
         if e1.col > 0 && e1.row > 0 && e2.col > 0 && e2.row > 0
-            c1 = CellRef(e1.row, e1.col); c2 = CellRef(e2.row, e2.col)
+            c1 = CellRef(e1.row, e1.col)
+            c2 = CellRef(e2.row, e2.col)
             # whole columns and rows are stored as cell ranges over the sheet
-            push!(vals, length(ends) == 1 ? c1 :
-                        (e1.row == 1 && e2.row == SheetCore.MAX_ROWS) ? ColumnRange(e1.col, e2.col) :
-                        (e1.col == 1 && e2.col == SheetCore.MAX_COLS) ? RowRange(e1.row, e2.row) : CellRange(c1, c2))
+            push!(
+                vals,
+                if length(ends) == 1
+                    c1
+                elseif (e1.row == 1 && e2.row == SheetCore.MAX_ROWS)
+                    ColumnRange(e1.col, e2.col)
+                elseif (e1.col == 1 && e2.col == SheetCore.MAX_COLS)
+                    RowRange(e1.row, e2.row)
+                else
+                    CellRange(c1, c2)
+                end,
+            )
             push!(abss, all(e -> e.col_abs && e.row_abs, ends))
         elseif e1.row == 0 && e2.row == 0
-            push!(vals, ColumnRange(e1.col, e2.col)); push!(abss, all(e -> e.col_abs, ends))
+            push!(vals, ColumnRange(e1.col, e2.col))
+            push!(abss, all(e -> e.col_abs, ends))
         elseif e1.col == 0 && e2.col == 0
-            push!(vals, RowRange(e1.row, e2.row)); push!(abss, all(e -> e.row_abs, ends))
+            push!(vals, RowRange(e1.row, e2.row))
+            push!(abss, all(e -> e.row_abs, ends))
         else
             return nothing
         end
@@ -262,8 +359,15 @@ function _areas_value(areas::Vector{String}, home::Union{Nothing,String})
     isempty(vals) && return nothing
     if length(vals) == 1
         v = vals[1]
-        ref = v isa CellRef ? SheetCellRef(sheet, v) : v isa CellRange ? SheetCellRange(sheet, v) :
-              v isa ColumnRange ? SheetColumnRange(sheet, v) : SheetRowRange(sheet, v)
+        ref = if v isa CellRef
+            SheetCellRef(sheet, v)
+        elseif v isa CellRange
+            SheetCellRange(sheet, v)
+        elseif v isa ColumnRange
+            SheetColumnRange(sheet, v)
+        else
+            SheetRowRange(sheet, v)
+        end
         return ref, abss[1]
     end
     all(v -> v isa Union{CellRef,CellRange}, vals) || return nothing
@@ -273,21 +377,35 @@ end
 # (value, absolute, isformula) of a stored name: a reference, a constant, or a formula in UI
 # notation (`isformula`).
 function _name_value(dn::NameDef)
-    home = dn.base === nothing ? dn.scope : something(_base_sheet(dn.base), dn.scope, Some(nothing))
+    home = if dn.base === nothing
+        dn.scope
+    else
+        something(_base_sheet(dn.base), dn.scope, Some(nothing))
+    end
     if dn.range !== nothing
         rng = String(dn.range)
         areas = [String(SubString(rng, a, b)) for (a, b) in _areas(rng)]
         r = _areas_value(areas, home)
         r === nothing || return (r[1], r[2], false)
-        return ("=" * render_ui_formula(join(("[" * a * "]" for a in areas), '~')), false, true)
+        return (
+            "=" * render_ui_formula(join(("[" * a * "]" for a in areas), '~')), false, true
+        )
     end
     expr = something(dn.expression, "")
     body = strip(_strip_formula_prefix(expr))
     startswith(body, '=') && (body = strip(SubString(body, 2)))
     toks = tokenize_formula(body)
-    if !isempty(toks) && any(t -> t.kind === FT_REF, toks) &&
-       all(t -> t.kind in (FT_REF, FT_SPACE) || (t.kind in (FT_OP, FT_SEP) && t.text in ("~", ";")), toks)
-        r = _areas_value([String(_ref_inner(t.text)) for t in toks if t.kind === FT_REF], home)
+    if !isempty(toks) &&
+        any(t -> t.kind === FT_REF, toks) &&
+        all(
+            t ->
+                t.kind in (FT_REF, FT_SPACE) ||
+                (t.kind in (FT_OP, FT_SEP) && t.text in ("~", ";")),
+            toks,
+        )
+        r = _areas_value(
+            [String(_ref_inner(t.text)) for t in toks if t.kind === FT_REF], home
+        )
         r === nothing || return (r[1], r[2], false)
     end
     _is_intlike(body) && return (parse(Int64, body), false, false)
@@ -301,7 +419,9 @@ function _name_value(dn::NameDef)
     return ("=" * render_ui_formula(body), false, true)
 end
 
-DefinedName(dn::NameDef) = (v = _name_value(dn); DefinedName(dn.name, dn.scope, v[1], v[2], false))
+function DefinedName(dn::NameDef)
+    return (v=_name_value(dn); DefinedName(dn.name, dn.scope, v[1], v[2], false))
+end
 
 #
 # Adding
@@ -311,27 +431,40 @@ DefinedName(dn::NameDef) = (v = _name_value(dn); DefinedName(dn.name, dn.scope, 
 _names_of(xf::ODSFile) = _wb_names(xf)
 _names_of(ws::Worksheet) = _local_names(ws)
 
-function _add_name!(x::Union{ODSFile,Worksheet}, name::AbstractString, value; absolute = true)
+function _add_name!(x::Union{ODSFile,Worksheet}, name::AbstractString, value; absolute=true)
     _require_writable(x, "add a defined name")
     name = String(name)
     _check_defined_name(name)
     xf = x isa ODSFile ? x : get_odsfile(x)
     xf.changed = true
     names = _names_of(x)
-    _find_name(names, name) === nothing ||
-        throw(ODSError(x isa ODSFile ? "$(xf.source) already has a defined name `$name`." :
-                       "The sheet `$(x.name)` already has a defined name `$name`."))
+    _find_name(names, name) === nothing || throw(ODSError(
+        if x isa ODSFile
+            "$(xf.source) already has a defined name `$name`."
+        else
+            "The sheet `$(x.name)` already has a defined name `$name`."
+        end,
+    ))
     if value isa AbstractString
         value = String(value)
-        isempty(value) && throw(ODSError("A defined name's value can't be an empty string."))
+        isempty(value) &&
+            throw(ODSError("A defined name's value can't be an empty string."))
         if !startswith(value, '=')
             r = _parse_name_ref(value, x isa Worksheet ? x : nothing)
             r === nothing || (value = r)
         end
     elseif value isa Union{CellRef,CellRange,ColumnRange,RowRange}
-        x isa Worksheet || throw(ODSError("The reference `$value` for a workbook name needs its sheet."))
-        value = value isa CellRef ? SheetCellRef(x.name, value) : value isa CellRange ? SheetCellRange(x.name, value) :
-                value isa ColumnRange ? SheetColumnRange(x.name, value) : SheetRowRange(x.name, value)
+        x isa Worksheet ||
+            throw(ODSError("The reference `$value` for a workbook name needs its sheet."))
+        value = if value isa CellRef
+            SheetCellRef(x.name, value)
+        elseif value isa CellRange
+            SheetCellRange(x.name, value)
+        elseif value isa ColumnRange
+            SheetColumnRange(x.name, value)
+        else
+            SheetRowRange(x.name, value)
+        end
     end
     home = x isa Worksheet ? x.name : _sheets(xf)[1].name
     dn = _name_def(xf, name, x isa Worksheet ? x.name : nothing, value, absolute, home)
@@ -376,10 +509,22 @@ addDefinedName(ods, "Total", "=SUM(Data.B2:B20)")
 See also [`getDefinedNames`](@ref), [`deleteDefinedName`](@ref).
 """
 function addDefinedName end
-addDefinedName(xf::ODSFile, name::AbstractString, value; absolute::Union{Bool,AbstractVector{Bool}} = true) =
-    _add_name!(xf, name, value; absolute)
-addDefinedName(ws::Worksheet, name::AbstractString, value; absolute::Union{Bool,AbstractVector{Bool}} = true) =
-    _add_name!(ws, name, value; absolute)
+function addDefinedName(
+    xf::ODSFile,
+    name::AbstractString,
+    value;
+    absolute::Union{Bool,AbstractVector{Bool}}=true,
+)
+    return _add_name!(xf, name, value; absolute)
+end
+function addDefinedName(
+    ws::Worksheet,
+    name::AbstractString,
+    value;
+    absolute::Union{Bool,AbstractVector{Bool}}=true,
+)
+    return _add_name!(ws, name, value; absolute)
+end
 
 #
 # Deleting
@@ -396,7 +541,11 @@ function _delete_names!(x::Union{ODSFile,Worksheet}, targets::Vector{String})
         dn = _find_name(names, name)
         dn === nothing && throw(ODSError("$where_ has no defined name `$name`."))
         j = findfirst(d -> d === dn, found)
-        j === nothing || throw(ODSError("The defined name `$name` is given more than once (also as `$(targets[j])`)."))
+        j === nothing || throw(
+            ODSError(
+                "The defined name `$name` is given more than once (also as `$(targets[j])`).",
+            ),
+        )
         push!(found, dn)
     end
     ed = x.nameedits
@@ -409,8 +558,17 @@ function _delete_names!(x::Union{ODSFile,Worksheet}, targets::Vector{String})
 end
 
 function _checked_name(dn::DefinedName, scope::Union{Nothing,String}, where_::String)
-    (dn.scope === nothing ? scope === nothing : scope !== nothing && _same_sheetname(dn.scope, scope)) ||
-        throw(ODSError("The defined name `$(dn.name)` belongs to $(_show_scope(dn)), not to $where_."))
+    (
+        if dn.scope === nothing
+            scope === nothing
+        else
+            scope !== nothing && _same_sheetname(dn.scope, scope)
+        end
+    ) || throw(
+        ODSError(
+            "The defined name `$(dn.name)` belongs to $(_show_scope(dn)), not to $where_.",
+        ),
+    )
     return dn.name
 end
 
@@ -431,14 +589,32 @@ application keeps for itself.
 See also [`deleteAllDefinedNames`](@ref), [`addDefinedName`](@ref).
 """
 function deleteDefinedName end
-deleteDefinedName(xf::ODSFile, name::AbstractString; force::Bool = false) = _delete_names!(xf, [String(name)])
-deleteDefinedName(ws::Worksheet, name::AbstractString; force::Bool = false) = _delete_names!(ws, [String(name)])
-deleteDefinedName(xf::ODSFile, names::AbstractVector{<:AbstractString}; force::Bool = false) = _delete_names!(xf, String.(names))
-deleteDefinedName(ws::Worksheet, names::AbstractVector{<:AbstractString}; force::Bool = false) = _delete_names!(ws, String.(names))
-deleteDefinedName(xf::ODSFile, dns::AbstractVector{DefinedName}; force::Bool = false) =
-    _delete_names!(xf, [_checked_name(dn, nothing, "the workbook") for dn in dns])
-deleteDefinedName(ws::Worksheet, dns::AbstractVector{DefinedName}; force::Bool = false) =
-    _delete_names!(ws, [_checked_name(dn, ws.name, "the sheet \"$(ws.name)\"") for dn in dns])
+function deleteDefinedName(xf::ODSFile, name::AbstractString; force::Bool=false)
+    return _delete_names!(xf, [String(name)])
+end
+function deleteDefinedName(ws::Worksheet, name::AbstractString; force::Bool=false)
+    return _delete_names!(ws, [String(name)])
+end
+function deleteDefinedName(
+    xf::ODSFile, names::AbstractVector{<:AbstractString}; force::Bool=false
+)
+    return _delete_names!(xf, String.(names))
+end
+function deleteDefinedName(
+    ws::Worksheet, names::AbstractVector{<:AbstractString}; force::Bool=false
+)
+    return _delete_names!(ws, String.(names))
+end
+function deleteDefinedName(xf::ODSFile, dns::AbstractVector{DefinedName}; force::Bool=false)
+    return _delete_names!(xf, [_checked_name(dn, nothing, "the workbook") for dn in dns])
+end
+function deleteDefinedName(
+    ws::Worksheet, dns::AbstractVector{DefinedName}; force::Bool=false
+)
+    return _delete_names!(
+        ws, [_checked_name(dn, ws.name, "the sheet \"$(ws.name)\"") for dn in dns]
+    )
+end
 
 """
     deleteAllDefinedNames(ods::ODSFile; force=false)
@@ -446,7 +622,7 @@ deleteDefinedName(ws::Worksheet, dns::AbstractVector{DefinedName}; force::Bool =
 Delete every defined name of the file: its own and every sheet's. `force` changes nothing, as in
 [`deleteDefinedName`](@ref).
 """
-function deleteAllDefinedNames(xf::ODSFile; force::Bool = false)
+function deleteAllDefinedNames(xf::ODSFile; force::Bool=false)
     _require_writable(xf, "delete defined names")
     _delete_names!(xf, [dn.name for dn in _wb_names(xf)])
     for ws in _sheets(xf)
@@ -473,10 +649,16 @@ and filters in their own elements, not in names.
 See also [`getAllDefinedNames`](@ref), [`DefinedName`](@ref).
 """
 function getDefinedNames end
-getDefinedNames(xf::ODSFile; include_system::Bool = false) =
-    sort!(DefinedName[DefinedName(dn) for dn in _wb_names(xf)]; by = dn -> uppercase(dn.name))
-getDefinedNames(ws::Worksheet; include_system::Bool = false) =
-    sort!(DefinedName[DefinedName(dn) for dn in _local_names(ws)]; by = dn -> uppercase(dn.name))
+function getDefinedNames(xf::ODSFile; include_system::Bool=false)
+    return sort!(
+        DefinedName[DefinedName(dn) for dn in _wb_names(xf)]; by=dn -> uppercase(dn.name)
+    )
+end
+function getDefinedNames(ws::Worksheet; include_system::Bool=false)
+    return sort!(
+        DefinedName[DefinedName(dn) for dn in _local_names(ws)]; by=dn -> uppercase(dn.name)
+    )
+end
 
 """
     getAllDefinedNames(ods::ODSFile; include_system=false) -> Vector{DefinedName}
@@ -484,12 +666,12 @@ getDefinedNames(ws::Worksheet; include_system::Bool = false) =
 Every defined name of the file, the file's own and every sheet's, sorted by scope (the file's
 first, then by sheet name) and then by name.
 """
-function getAllDefinedNames(xf::ODSFile; include_system::Bool = false)
+function getAllDefinedNames(xf::ODSFile; include_system::Bool=false)
     out = DefinedName[DefinedName(dn) for dn in _wb_names(xf)]
     for ws in _sheets(xf), dn in _local_names(ws)
         push!(out, DefinedName(dn))
     end
-    return sort!(out; by = dn -> (something(dn.scope, ""), uppercase(dn.name)))
+    return sort!(out; by=dn -> (something(dn.scope, ""), uppercase(dn.name)))
 end
 
 #
@@ -499,8 +681,9 @@ end
 _names_xml(names) = join(_name_xml(dn) for dn in names)
 
 # Whether a list of names has edits to save.
-_names_edited(names::Union{Nothing,Vector{NameDef}}, ed::NameEdits) =
-    !isempty(ed.removed) || (names !== nothing && any(dn -> isempty(dn.span), names))
+function _names_edited(names::Union{Nothing,Vector{NameDef}}, ed::NameEdits)
+    return !isempty(ed.removed) || (names !== nothing && any(dn -> isempty(dn.span), names))
+end
 _names_edited(ws::Worksheet) = _names_edited(ws.localnames, ws.nameedits)
 
 # A sheet's name edits, with where new names go found if `_local_names` left it open (a sheet
@@ -510,7 +693,7 @@ function _names_at!(ws::Worksheet)
     if ed.at == 0:-1 && ws.entry !== nothing && _names_edited(ws)
         src = parent(XML.sourcetext(ws.entry.node))
         at = findprev('<', src, last(XML.sourcespan(ws.entry.node)))
-        ed.at = at:at-1
+        ed.at = at:(at - 1)
     end
     return ed
 end
@@ -523,14 +706,24 @@ The splices of `src` that save the names' edits: the deleted names' elements rem
 names written before the end of the names' element, or in a new one at `first(ed.at)`; the whole
 element removed when no name is left. Sorted.
 """
-function _name_splices(names::Union{Nothing,Vector{NameDef}}, ed::NameEdits, src::AbstractString)
+function _name_splices(
+    names::Union{Nothing,Vector{NameDef}}, ed::NameEdits, src::AbstractString
+)
     out = Tuple{Int,Int,String}[]
     _names_edited(names, ed) || return out
     names = something(names, NameDef[])
     added = [dn for dn in names if isempty(dn.span)]
     if isempty(ed.at)
-        isempty(added) || push!(out, (first(ed.at), first(ed.at) - 1,
-                                      "<table:named-expressions>" * _names_xml(added) * "</table:named-expressions>"))
+        isempty(added) || push!(
+            out,
+            (
+                first(ed.at),
+                first(ed.at) - 1,
+                "<table:named-expressions>" *
+                _names_xml(added) *
+                "</table:named-expressions>",
+            ),
+        )
         return out
     end
     if isempty(names)
@@ -539,7 +732,16 @@ function _name_splices(names::Union{Nothing,Vector{NameDef}}, ed::NameEdits, src
     end
     text = SubString(src, first(ed.at), last(ed.at))
     if endswith(text, "/>")
-        push!(out, (first(ed.at), last(ed.at), "<table:named-expressions>" * _names_xml(added) * "</table:named-expressions>"))
+        push!(
+            out,
+            (
+                first(ed.at),
+                last(ed.at),
+                "<table:named-expressions>" *
+                _names_xml(added) *
+                "</table:named-expressions>",
+            ),
+        )
         return out
     end
     foreach(r -> push!(out, (first(r), last(r), "")), ed.removed)
@@ -547,5 +749,5 @@ function _name_splices(names::Union{Nothing,Vector{NameDef}}, ed::NameEdits, src
         at = first(ed.at) - 1 + first(findlast("</", text))
         push!(out, (at, at - 1, _names_xml(added)))
     end
-    return sort!(out; by = x -> (x[1], x[2]))
+    return sort!(out; by=x -> (x[1], x[2]))
 end

@@ -18,7 +18,6 @@
 #     now the `{ExcelStyle}` constructors, and `nCR` takes the style first. There are no
 #     style-less constructors. `parse_sheet_ref` is new.
 
-
 struct CellPosition
     row::Int
     column::Int
@@ -65,8 +64,11 @@ struct CellRef
     # The one constructor, so every CellRef is a cell of the sheet. (An outer method beside the
     # default `CellRef(::Int32, ::Int32)` was bypassed by Int32 arguments, every call on 32-bit.)
     function CellRef(row::Integer, col::Integer)
-        (1 <= row <= MAX_ROWS && 1 <= col <= MAX_COLS) ||
-            throw(SpreadsheetError("Row $row, column $col is not a cell: rows are 1 to $MAX_ROWS and columns 1 to $MAX_COLS."))
+        (1 <= row <= MAX_ROWS && 1 <= col <= MAX_COLS) || throw(
+            SpreadsheetError(
+                "Row $row, column $col is not a cell: rows are 1 to $MAX_ROWS and columns 1 to $MAX_COLS.",
+            ),
+        )
         return new(Int32(row), Int32(col))
     end
 end
@@ -94,14 +96,17 @@ struct CellRange <: ContiguousCellRange
     stop::CellRef
 
     function CellRange(a::CellRef, b::CellRef)
-
         top = row_number(a)
         bottom = row_number(b)
         left = column_number(a)
         right = column_number(b)
 
         if left > right || top > bottom
-            throw(SpreadsheetError("Invalid CellRange. Start cell should be at the top left corner of the range."))
+            throw(
+                SpreadsheetError(
+                    "Invalid CellRange. Start cell should be at the top left corner of the range.",
+                ),
+            )
         end
 
         return new(a, b)
@@ -113,8 +118,12 @@ struct ColumnRange <: ContiguousCellRange
     stop::Int  # column number
 
     function ColumnRange(a::Integer, b::Integer)
-        if a > b 
-            throw(SpreadsheetError("Invalid ColumnRange. Start column must be located before end column."))
+        if a > b
+            throw(
+                SpreadsheetError(
+                    "Invalid ColumnRange. Start column must be located before end column."
+                ),
+            )
         end
         return new(a, b)
     end
@@ -125,7 +134,11 @@ struct RowRange <: ContiguousCellRange
 
     function RowRange(a::Integer, b::Integer)
         if a > b
-            throw(SpreadsheetError("Invalid RowRange. Start row must be located before end row."))
+            throw(
+                SpreadsheetError(
+                    "Invalid RowRange. Start row must be located before end row."
+                ),
+            )
         end
         return new(a, b)
     end
@@ -194,13 +207,13 @@ struct SheetCellRef{S<:RefStyle}
 end
 
 struct SheetCellRange{S<:RefStyle} <: ContiguousSheetCellRange
-   sheet::String
-   rng::CellRange
+    sheet::String
+    rng::CellRange
 end
 
 struct NonContiguousRange{S<:RefStyle} <: AbstractSheetCellRange
     sheet::String
-    rng::Vector{Union{CellRef, CellRange}}
+    rng::Vector{Union{CellRef,CellRange}}
 end
 
 struct SheetColumnRange{S<:RefStyle} <: ContiguousSheetCellRange
@@ -217,9 +230,17 @@ end
 
 The notation of a sheet-qualified reference.
 """
-refstyle(::Union{SheetCellRef{S},SheetCellRange{S},NonContiguousRange{S},
-                 SheetColumnRange{S},SheetRowRange{S}}) where {S} = S
-
+function refstyle(
+    ::Union{
+        SheetCellRef{S},
+        SheetCellRange{S},
+        NonContiguousRange{S},
+        SheetColumnRange{S},
+        SheetRowRange{S},
+    },
+) where {S}
+    return S
+end
 
 function CellRef(n::AbstractString)
     i = 1
@@ -232,22 +253,31 @@ function CellRef(n::AbstractString)
     end
     col_end = i - 1
     col_end == 0 && throw(SpreadsheetError("$n is not a valid CellRef."))
-    
+
     # decode column number inline (no SubString, no decode_column_number call); a number
     # past the last column stops it, so it can't overflow
     col = Int64(0)
     for j in 1:col_end
         col = col * 26 + (codeunit(n, j) - UInt8('A') + 1)
-        col > MAX_COLS && throw(SpreadsheetError("$n is not a valid CellRef: its column is past the last, $(encode_column_number(MAX_COLS))."))
+        col > MAX_COLS && throw(
+            SpreadsheetError(
+                "$n is not a valid CellRef: its column is past the last, $(encode_column_number(MAX_COLS)).",
+            ),
+        )
     end
 
     # parse row number inline (no SubString, no parse() call)
     row = Int64(0)
     while i <= len
         c = codeunit(n, i)
-        (c < UInt8('0') || c > UInt8('9')) && throw(SpreadsheetError("$n is not a valid CellRef."))
+        (c < UInt8('0') || c > UInt8('9')) &&
+            throw(SpreadsheetError("$n is not a valid CellRef."))
         row = row * 10 + (c - UInt8('0'))
-        row > MAX_ROWS && throw(SpreadsheetError("$n is not a valid CellRef: its row is past the last, $MAX_ROWS."))
+        row > MAX_ROWS && throw(
+            SpreadsheetError(
+                "$n is not a valid CellRef: its row is past the last, $MAX_ROWS."
+            ),
+        )
         i += 1
     end
     row == 0 && throw(SpreadsheetError("$n is not a valid CellRef."))
@@ -264,11 +294,15 @@ end
 # `B`, as in XLSX.jl). See also SheetCore.encode_column_number.
 # Only the letters A to Z make a name. A name past the last column gives MAX_COLS + 1, however
 # long it is, so the number can't overflow; callers compare it with MAX_COLS.
-function decode_column_number(column_name::AbstractString) :: Int
+function decode_column_number(column_name::AbstractString)::Int
     result = 0
     for c in column_name
         c = uppercase(c)
-        'A' <= c <= 'Z' || throw(SpreadsheetError("$column_name is not a valid column name: a column is named by the letters A to Z."))
+        'A' <= c <= 'Z' || throw(
+            SpreadsheetError(
+                "$column_name is not a valid column name: a column is named by the letters A to Z.",
+            ),
+        )
         result = min(result * 26 + (c - 'A' + 1), MAX_COLS + 1)
     end
     result == 0 && throw(SpreadsheetError("A column name can't be empty."))
@@ -276,70 +310,78 @@ function decode_column_number(column_name::AbstractString) :: Int
 end
 
 # Converts column number to a column name. See also SheetCore.decode_column_number.
-function encode_column_number(column_number::Integer) :: String
+function encode_column_number(column_number::Integer)::String
     if column_number <= 0 || column_number > MAX_COLS
         throw(SpreadsheetError("Column number should be in the range from 1 to $MAX_COLS."))
     end
 
-    third_letter_sequence = div(column_number - 26 - 1, 26*26)
-    column_number = column_number - third_letter_sequence*(26*26)
+    third_letter_sequence = div(column_number - 26 - 1, 26 * 26)
+    column_number = column_number - third_letter_sequence * (26 * 26)
 
     second_letter_sequence = div(column_number - 1, 26) # 26^1
-    column_number = column_number - second_letter_sequence*(26)
+    column_number = column_number - second_letter_sequence * (26)
 
     first_letter_sequence = column_number # 26^0
 
     if third_letter_sequence > 0
         # result will have 3 letters
-        return String([ Char(third_letter_sequence+64), Char(second_letter_sequence+64), Char(first_letter_sequence+64) ])
+        return String([
+            Char(third_letter_sequence + 64),
+            Char(second_letter_sequence + 64),
+            Char(first_letter_sequence + 64),
+        ])
 
     elseif second_letter_sequence > 0
         # result will have 2 letters
-        return String([ Char(second_letter_sequence+64), Char(first_letter_sequence+64) ])
+        return String([Char(second_letter_sequence + 64), Char(first_letter_sequence + 64)])
 
     else
         # result will have 1 letter
-        return String([ Char(first_letter_sequence+64) ])
+        return String([Char(first_letter_sequence + 64)])
     end
 end
 
 function Base.print(io::IO, c::CellRef)
     col = column_number(c)
-    third_letter_sequence = div(col - 26 - 1, 26*26)
-    col = col - third_letter_sequence*(26*26)
+    third_letter_sequence = div(col - 26 - 1, 26 * 26)
+    col = col - third_letter_sequence * (26 * 26)
     second_letter_sequence = div(col - 1, 26)
-    col = col - second_letter_sequence*26
+    col = col - second_letter_sequence * 26
     first_letter_sequence = col
 
     if third_letter_sequence > 0
-        write(io, Char(third_letter_sequence+64))
-        write(io, Char(second_letter_sequence+64))
-        write(io, Char(first_letter_sequence+64))
+        write(io, Char(third_letter_sequence + 64))
+        write(io, Char(second_letter_sequence + 64))
+        write(io, Char(first_letter_sequence + 64))
     elseif second_letter_sequence > 0
-        write(io, Char(second_letter_sequence+64))
-        write(io, Char(first_letter_sequence+64))
+        write(io, Char(second_letter_sequence + 64))
+        write(io, Char(first_letter_sequence + 64))
     else
-        write(io, Char(first_letter_sequence+64))
+        write(io, Char(first_letter_sequence + 64))
     end
-    print(io, row_number(c))
+    return print(io, row_number(c))
 end
 
 Base.show(io::IO, c::CellRef) = print(io, c)
 Base.string(c::CellRef) = sprint(print, c)
-Base.:(==)(c1::CellRef, c2::CellRef) = c1.row_number == c2.row_number && c1.column_number == c2.column_number
+function Base.:(==)(c1::CellRef, c2::CellRef)
+    return c1.row_number == c2.row_number && c1.column_number == c2.column_number
+end
 Base.hash(c::CellRef, h::UInt) = hash(c.column_number, hash(c.row_number, h))
 # By position, row by row (A1, B1, …, A2), the order a range iterates in and Excel reads a
 # sheet in. (XLSX.jl compared the strings, from 0.11.0, so that B10 < B2.)
-Base.isless(c1::CellRef, c2::CellRef) = isless((c1.row_number, c1.column_number), (c2.row_number, c2.column_number))
-cellname(c::CellRef) :: String = string(encode_column_number(column_number(c))) * string(row_number(c))
-
+function Base.isless(c1::CellRef, c2::CellRef)
+    return isless((c1.row_number, c1.column_number), (c2.row_number, c2.column_number))
+end
+cellname(c::CellRef)::String =
+    string(encode_column_number(column_number(c))) * string(row_number(c))
 
 const RGX_COLUMN_NAME = r"^[A-Z]?[A-Z]?[A-Z]$"
 const RGX_ROW_NAME = r"^[1-9][0-9]*$"
 const RGX_CELLNAME = r"^[A-Z]+[0-9]+$"
 const RGX_CELLRANGE = r"^[A-Z]+[0-9]+:[A-Z]+[0-9]+$"
 
-function is_valid_column_name(n::AbstractString) :: Bool
+function is_valid_column_name(n::AbstractString)::Bool
     if !occursin(RGX_COLUMN_NAME, n)
         return false
     end
@@ -351,7 +393,7 @@ function is_valid_column_name(n::AbstractString) :: Bool
 
     return true
 end
-function is_valid_row_name(n::AbstractString) :: Bool
+function is_valid_row_name(n::AbstractString)::Bool
     if !occursin(RGX_ROW_NAME, n)
         return false
     end
@@ -372,9 +414,11 @@ const RGX_CELLNAME_RIGHT = r"[0-9]+$"
     !isascii(n) && throw(SpreadsheetError("$n is not a valid cell name."))
     for (i, c) in enumerate(n)
         if isdigit(c) # this block is safe since n is encoded as ASCII
-            column_name = SubString(n, 1, i-1)
+            column_name = SubString(n, 1, i - 1)
             # a row too long to parse is past the last row
-            row = something(tryparse(Int64, SubString(n, i, length(n))), Int64(MAX_ROWS) + 1)
+            row = something(
+                tryparse(Int64, SubString(n, i, length(n))), Int64(MAX_ROWS) + 1
+            )
             return column_name, row
         end
     end
@@ -395,8 +439,7 @@ function _is_r1c1_address_like(name::AbstractString)::Bool
 end
 
 # Checks whether `n` is a valid name for a cell.
-function is_valid_cellname(n::AbstractString) :: Bool
-
+function is_valid_cellname(n::AbstractString)::Bool
     if is_valid_non_contiguous_range(n) # Non-contiguous ranges are comma separated `CellRef-like` or `CellRange-like` strings
         return false
     end
@@ -439,7 +482,7 @@ julia> SheetCore.split_cellrange("AB12:CD24")
     return s[1], s[2]
 end
 
-function is_valid_cellrange(n::AbstractString) :: Bool
+function is_valid_cellrange(n::AbstractString)::Bool
     if is_valid_non_contiguous_range(n) # Non-contiguous ranges are comma separated `CellRef-like` or `CellRange-like` strings
         return false
     end
@@ -462,7 +505,7 @@ function is_valid_cellrange(n::AbstractString) :: Bool
 end
 
 macro ref_str(ref)
-    CellRef(ref)
+    return CellRef(ref)
 end
 
 function CellRange(r::AbstractString)
@@ -471,20 +514,26 @@ function CellRange(r::AbstractString)
     return CellRange(CellRef(start_name), CellRef(stop_name))
 end
 
-CellRange(start_row::Integer, start_column::Integer, stop_row::Integer, stop_column::Integer) = CellRange(CellRef(start_row, start_column), CellRef(stop_row, stop_column))
+function CellRange(
+    start_row::Integer, start_column::Integer, stop_row::Integer, stop_column::Integer
+)
+    return CellRange(CellRef(start_row, start_column), CellRef(stop_row, stop_column))
+end
 
-Base.string(cr::CellRange) = string(cr.start)*":"*string(cr.stop)
+Base.string(cr::CellRange) = string(cr.start) * ":" * string(cr.stop)
 Base.show(io::IO, cr::CellRange) = print(io, string(cr))
 Base.:(==)(cr1::CellRange, cr2::CellRange) = cr1.start == cr2.start && cr1.stop == cr2.stop
 Base.hash(cr::CellRange, h::UInt) = hash(cr.stop, hash(cr.start, h))
-Base.isless(cr1::CellRange, cr2::CellRange) = isless((cr1.start, cr1.stop), (cr2.start, cr2.stop))   # by position: start, then stop
+function Base.isless(cr1::CellRange, cr2::CellRange)
+    return isless((cr1.start, cr1.stop), (cr2.start, cr2.stop))
+end   # by position: start, then stop
 
 macro range_str(cellrange)
-    CellRange(cellrange)
+    return CellRange(cellrange)
 end
 
 # Checks whether `ref` is a cell reference inside a range given by `rng`.
-function Base.in(ref::CellRef, rng::CellRange) :: Bool
+function Base.in(ref::CellRef, rng::CellRange)::Bool
     top = row_number(rng.start)
     bottom = row_number(rng.stop)
     r = row_number(ref)
@@ -503,26 +552,35 @@ function Base.in(ref::CellRef, rng::CellRange) :: Bool
 end
 
 # Checks whether `subrng` is a cell range contained in `rng`.
-Base.issubset(subrng::CellRange, rng::CellRange) :: Bool = in(subrng.start, rng) && in(subrng.stop, rng)
- 
-function intersects(rng1::CellRange, rng2::CellRange) :: Bool
-    if row_number(rng1.start) <= row_number(rng2.stop) && row_number(rng1.start) >= row_number(rng2.start) && 
-        column_number(rng1.stop) <= column_number(rng2.stop) && column_number(rng1.stop) >= column_number(rng2.start)
+Base.issubset(subrng::CellRange, rng::CellRange)::Bool =
+    in(subrng.start, rng) && in(subrng.stop, rng)
+
+function intersects(rng1::CellRange, rng2::CellRange)::Bool
+    if row_number(rng1.start) <= row_number(rng2.stop) &&
+        row_number(rng1.start) >= row_number(rng2.start) &&
+        column_number(rng1.stop) <= column_number(rng2.stop) &&
+        column_number(rng1.stop) >= column_number(rng2.start)
         # offset 1
         return true
     end
-    if row_number(rng2.start) <= row_number(rng1.stop) && row_number(rng2.start) >= row_number(rng1.start) && 
-        column_number(rng2.stop) <= column_number(rng1.stop) && column_number(rng2.stop) >= column_number(rng1.start)
+    if row_number(rng2.start) <= row_number(rng1.stop) &&
+        row_number(rng2.start) >= row_number(rng1.start) &&
+        column_number(rng2.stop) <= column_number(rng1.stop) &&
+        column_number(rng2.stop) >= column_number(rng1.start)
         # offset 2
         return true
     end
-    if row_number(rng1.start)>=row_number(rng2.start) && column_number(rng1.start)<=column_number(rng2.start) && 
-        row_number(rng1.stop)<=row_number(rng2.stop) && column_number(rng1.stop)>=column_number(rng2.stop)
+    if row_number(rng1.start) >= row_number(rng2.start) &&
+        column_number(rng1.start) <= column_number(rng2.start) &&
+        row_number(rng1.stop) <= row_number(rng2.stop) &&
+        column_number(rng1.stop) >= column_number(rng2.stop)
         # cruciform 1
         return true
     end
-    if row_number(rng2.start)>=row_number(rng1.start) && column_number(rng2.start)<=column_number(rng1.start) && 
-        row_number(rng2.stop)<=row_number(rng1.stop) && column_number(rng2.stop)>=column_number(rng1.stop)
+    if row_number(rng2.start) >= row_number(rng1.start) &&
+        column_number(rng2.start) <= column_number(rng1.start) &&
+        row_number(rng2.stop) <= row_number(rng1.stop) &&
+        column_number(rng2.stop) >= column_number(rng1.stop)
         # cruciform 2
         return true
     end
@@ -541,14 +599,13 @@ function intersects(rng1::CellRange, rng2::CellRange) :: Bool
     return false
 end
 
-
 function Base.size(rng::CellRange)
     top = row_number(rng.start)
     bottom = row_number(rng.stop)
     left = column_number(rng.start)
     right = column_number(rng.stop)
 
-    return ( bottom - top + 1, right - left + 1 )
+    return (bottom - top + 1, right - left + 1)
 end
 
 """
@@ -556,16 +613,16 @@ end
 
 Returns the row number of a given cell reference.
 """
-row_number(c::CellRef) :: Int = c.row_number
+row_number(c::CellRef)::Int = c.row_number
 
 """
     column_number(c::CellRef) :: Int
 
 Returns the column number of a given cell reference.
 """
-column_number(c::CellRef) :: Int = c.column_number
+column_number(c::CellRef)::Int = c.column_number
 
-column_name(c::CellRef) :: String = encode_column_number(column_number(c))
+column_name(c::CellRef)::String = encode_column_number(column_number(c))
 
 """
     relative_cell_position(ref, rng) -> (row, column)
@@ -590,31 +647,42 @@ function relative_cell_position(ref::CellRef, rng::CellRange)
 
     r, c = row_number(ref), column_number(ref)
 
-    return ( r - top + 1 , c - left + 1 )
+    return (r - top + 1, c - left + 1)
 end
 
 #
 # ColumnRange and RowRange
 #
 
-Base.string(cr::ColumnRange) = encode_column_number(cr.start)*":"*encode_column_number(cr.stop)
+function Base.string(cr::ColumnRange)
+    return encode_column_number(cr.start) * ":" * encode_column_number(cr.stop)
+end
 Base.show(io::IO, cr::ColumnRange) = print(io, string(cr))
-Base.:(==)(cr1::ColumnRange, cr2::ColumnRange) = cr1.start == cr2.start && cr1.stop == cr2.stop
+function Base.:(==)(cr1::ColumnRange, cr2::ColumnRange)
+    return cr1.start == cr2.start && cr1.stop == cr2.stop
+end
 Base.hash(cr::ColumnRange, h::UInt) = hash(cr.stop, hash(cr.start, h))
-Base.in(column_number::Integer, rng::ColumnRange) = rng.start <= column_number && column_number <= rng.stop
+function Base.in(column_number::Integer, rng::ColumnRange)
+    return rng.start <= column_number && column_number <= rng.stop
+end
 
-Base.string(cr::RowRange) = string(cr.start)*":"*string(cr.stop)
+Base.string(cr::RowRange) = string(cr.start) * ":" * string(cr.stop)
 Base.show(io::IO, cr::RowRange) = print(io, string(cr))
 Base.:(==)(cr1::RowRange, cr2::RowRange) = cr1.start == cr2.start && cr1.stop == cr2.stop
 Base.hash(cr::RowRange, h::UInt) = hash(cr.stop, hash(cr.start, h))
-Base.in(row_number::Integer, rng::RowRange) = rng.start <= row_number && row_number <= rng.stop
+function Base.in(row_number::Integer, rng::RowRange)
+    return rng.start <= row_number && row_number <= rng.stop
+end
 
 function cell_offset(from::CellRef, to::CellRef) # return tuple (row_offset, column_offset) between `from` and `to` cells
     offset = (to.row_number - from.row_number, to.column_number - from.column_number)
-    (first(offset)>=0 && last(offset) >=0) || throw(SpreadsheetError("The 'to' cell cannot be above or to the left of the 'from' cell."))
+    (first(offset) >= 0 && last(offset) >= 0) || throw(
+        SpreadsheetError(
+            "The 'to' cell cannot be above or to the left of the 'from' cell."
+        ),
+    )
     return offset
 end
-
 
 const RGX_COLUMN_RANGE = r"^[A-Z]?[A-Z]?[A-Z]:[A-Z]?[A-Z]?[A-Z]$"
 const RGX_COLUMN_RANGE_START = r"^[A-Z]+"
@@ -636,7 +704,7 @@ const RGX_SINGLE_ROW = r"^[1-9][0-9]*$"
     end
 end
 
-function is_valid_column_range(r::AbstractString) :: Bool
+function is_valid_column_range(r::AbstractString)::Bool
     if occursin(RGX_SINGLE_COLUMN, r)
         return is_valid_column_name(r)
     end
@@ -649,13 +717,15 @@ function is_valid_column_range(r::AbstractString) :: Bool
     end
     return true
 end
-function is_valid_row_range(r::AbstractString) :: Bool
+function is_valid_row_range(r::AbstractString)::Bool
     if occursin(RGX_SINGLE_ROW, r)
         # A single row out of the sheet's range is an error, not `false`, as in XLSX.jl
         # (whose tests pin it). `tryparse`: a number too long for an Int is out of range too.
         row_number = something(tryparse(Int64, r), Int64(0))
         if row_number <= 0 || row_number > MAX_ROWS
-            throw(SpreadsheetError("Row number should be in the range from 1 to $MAX_ROWS."))
+            throw(
+                SpreadsheetError("Row number should be in the range from 1 to $MAX_ROWS.")
+            )
         end
         return true
     end
@@ -671,19 +741,19 @@ end
 
 function RowRange(r::AbstractString)
     if is_valid_cellrange(r)
-        cr=CellRange(r)
+        cr = CellRange(r)
         return RowRange(row_number(cr.start), row_number(cr.stop))
     end
     !is_valid_row_range(r) && throw(SpreadsheetError("Invalid row range: $r."))
-    start_name, stop_name = split_sheet_range(r) 
+    start_name, stop_name = split_sheet_range(r)
     return RowRange(parse(Int, start_name), parse(Int, stop_name))
 end
 function ColumnRange(r::AbstractString)
     if is_valid_cellrange(r)
-        cr=CellRange(r)
+        cr = CellRange(r)
         return ColumnRange(column_number(cr.start), column_number(cr.stop))
     end
-        !is_valid_column_range(r) && throw(SpreadsheetError("Invalid column range: $r."))
+    !is_valid_column_range(r) && throw(SpreadsheetError("Invalid column range: $r."))
     start_name, stop_name = split_sheet_range(r)
     return ColumnRange(decode_column_number(start_name), decode_column_number(stop_name))
 end
@@ -718,7 +788,6 @@ end
 
 # CellRange iterator: element is a CellRef, the state is a CellPosition.
 function Base.iterate(rng::CellRange, state::CellPosition=CellPosition(rng.start))
-
     if row_number(state) > row_number(rng.stop)
         return nothing
     elseif column_number(state) == column_number(rng.stop)
@@ -749,30 +818,44 @@ _list_separator(::Type{ExcelStyle}) = ","
 # refers to.
 Base.string(cr::SheetCellRef{S}) where {S} = string(_sheet_prefix(S, cr.sheet), cr.cellref)
 Base.show(io::IO, cr::SheetCellRef) = print(io, string(cr))
-Base.:(==)(cr1::SheetCellRef, cr2::SheetCellRef) = cr1.sheet == cr2.sheet && cr1.cellref == cr2.cellref
+function Base.:(==)(cr1::SheetCellRef, cr2::SheetCellRef)
+    return cr1.sheet == cr2.sheet && cr1.cellref == cr2.cellref
+end
 Base.hash(cr::SheetCellRef, h::UInt) = hash(cr.cellref, hash(cr.sheet, h))
 
 Base.string(cr::SheetCellRange{S}) where {S} = string(_sheet_prefix(S, cr.sheet), cr.rng)
 Base.show(io::IO, cr::SheetCellRange) = print(io, string(cr))
-Base.:(==)(cr1::SheetCellRange, cr2::SheetCellRange) = cr1.sheet == cr2.sheet && cr1.rng == cr2.rng
+function Base.:(==)(cr1::SheetCellRange, cr2::SheetCellRange)
+    return cr1.sheet == cr2.sheet && cr1.rng == cr2.rng
+end
 Base.hash(cr::SheetCellRange, h::UInt) = hash(cr.rng, hash(cr.sheet, h))
 
-Base.string(cr::SheetColumnRange{S}) where {S} = string(_sheet_prefix(S, cr.sheet), cr.colrng)
+function Base.string(cr::SheetColumnRange{S}) where {S}
+    return string(_sheet_prefix(S, cr.sheet), cr.colrng)
+end
 Base.show(io::IO, cr::SheetColumnRange) = print(io, string(cr))
-Base.:(==)(cr1::SheetColumnRange, cr2::SheetColumnRange) = cr1.sheet == cr2.sheet && cr1.colrng == cr2.colrng
+function Base.:(==)(cr1::SheetColumnRange, cr2::SheetColumnRange)
+    return cr1.sheet == cr2.sheet && cr1.colrng == cr2.colrng
+end
 Base.hash(cr::SheetColumnRange, h::UInt) = hash(cr.colrng, hash(cr.sheet, h))
 
 Base.string(cr::SheetRowRange{S}) where {S} = string(_sheet_prefix(S, cr.sheet), cr.rowrng)
 Base.show(io::IO, cr::SheetRowRange) = print(io, string(cr))
-Base.:(==)(cr1::SheetRowRange, cr2::SheetRowRange) = cr1.sheet == cr2.sheet && cr1.rowrng == cr2.rowrng
+function Base.:(==)(cr1::SheetRowRange, cr2::SheetRowRange)
+    return cr1.sheet == cr2.sheet && cr1.rowrng == cr2.rowrng
+end
 Base.hash(cr::SheetRowRange, h::UInt) = hash(cr.rowrng, hash(cr.sheet, h))
 
-Base.string(cr::NonContiguousRange{S}) where {S} = join([string(_sheet_prefix(S, cr.sheet), x) for x in cr.rng], _list_separator(S))
+function Base.string(cr::NonContiguousRange{S}) where {S}
+    return join([string(_sheet_prefix(S, cr.sheet), x) for x in cr.rng], _list_separator(S))
+end
 Base.show(io::IO, cr::NonContiguousRange) = print(io, string(cr))
-Base.:(==)(cr1::NonContiguousRange, cr2::NonContiguousRange) = cr1.sheet == cr2.sheet && cr1.rng == cr2.rng
+function Base.:(==)(cr1::NonContiguousRange, cr2::NonContiguousRange)
+    return cr1.sheet == cr2.sheet && cr1.rng == cr2.rng
+end
 Base.hash(cr::NonContiguousRange, h::UInt) = hash(cr.rng, hash(cr.sheet, h))
 
-function Base.in(ref::SheetCellRef, ncrng::NonContiguousRange) :: Bool
+function Base.in(ref::SheetCellRef, ncrng::NonContiguousRange)::Bool
     if ref.sheet != ncrng.sheet
         return false
     end
@@ -811,7 +894,7 @@ function nc_bounds(r::NonContiguousRange)::CellRange # Smallest rectangualar `Ce
     return CellRange(CellRef(top, left), CellRef(bottom, right))
 end
 function Base.length(r::NonContiguousRange)::Int # Number of cells in `r`, eliminating duplicates.
-    allcells= Vector{String}()
+    allcells = Vector{String}()
     for rng in r.rng
         if rng isa CellRef
             push!(allcells, cellname(rng))
@@ -834,8 +917,7 @@ const RGX_SHEET_CELLRANGE_RIGHT = r"[A-Z]+[0-9]+:[A-Z]+[0-9]+$"
 const RGX_SHEET_COLUMN_RANGE_RIGHT = r"[A-Z]?[A-Z]?[A-Z]:[A-Z]?[A-Z]?[A-Z]$"
 const RGX_SHEET_ROW_RANGE_RIGHT = r"[1-9][0-9]*:[1-9][0-9]*$"
 
-function is_valid_sheet_cellname(n::AbstractString) :: Bool
-
+function is_valid_sheet_cellname(n::AbstractString)::Bool
     if is_valid_non_contiguous_range(n) # Non-contiguous ranges are comma separated `CellRef-like` or `CellRange-like` strings
         return false
     end
@@ -852,8 +934,7 @@ function is_valid_sheet_cellname(n::AbstractString) :: Bool
     return true
 end
 
-function is_valid_sheet_cellrange(n::AbstractString) :: Bool
-
+function is_valid_sheet_cellrange(n::AbstractString)::Bool
     if is_valid_non_contiguous_range(n) # Non-contiguous ranges are comma separated `CellRef-like` or `CellRange-like` strings
         return false
     end
@@ -870,7 +951,7 @@ function is_valid_sheet_cellrange(n::AbstractString) :: Bool
     return true
 end
 
-function is_valid_sheet_column_range(n::AbstractString) :: Bool
+function is_valid_sheet_column_range(n::AbstractString)::Bool
     if !occursin(RGX_SHEET_COLUMN_RANGE, n)
         return false
     end
@@ -882,7 +963,7 @@ function is_valid_sheet_column_range(n::AbstractString) :: Bool
 
     return true
 end
-function is_valid_sheet_row_range(n::AbstractString) :: Bool
+function is_valid_sheet_row_range(n::AbstractString)::Bool
     if !occursin(RGX_SHEET_ROW_RANGE, n)
         return false
     end
@@ -899,12 +980,15 @@ const RGX_SHEET_PREFIX = r"^.+!"
 const RGX_SHEET_CELLNAME_RIGHT_FIXED = r"\$[A-Z]+\$[0-9]+$"
 const RGX_SHEET_CELLRANGE_RIGHT_FIXED = r"\$[A-Z]+\$[0-9]+:\$[A-Z]+\$[0-9]+$"
 const RGX_SHEET_COLUMN_RANGE_RIGHT_FIXED = r"\$[A-Z]?[A-Z]?[A-Z]:\$[A-Z]?[A-Z]?[A-Z]$"
-const RGX_SHEET_ROW_RANGE_RIGHT_FIXED    = r"\$[1-9][0-9]*:\$[1-9][0-9]*$"
+const RGX_SHEET_ROW_RANGE_RIGHT_FIXED = r"\$[1-9][0-9]*:\$[1-9][0-9]*$"
 
-function parse_sheetname_from_sheetcell_name(n::AbstractString) :: SubString
-    !occursin(RGX_SHEET_PREFIX, n) && throw(SpreadsheetError("$n is not a SheetCell reference."))
+function parse_sheetname_from_sheetcell_name(n::AbstractString)::SubString
+    !occursin(RGX_SHEET_PREFIX, n) &&
+        throw(SpreadsheetError("$n is not a SheetCell reference."))
     sheetname = match(RGX_SHEET_PREFIX, n).match
-    sheetname = SubString(sheetname, firstindex(sheetname), prevind(sheetname, lastindex(sheetname)))
+    sheetname = SubString(
+        sheetname, firstindex(sheetname), prevind(sheetname, lastindex(sheetname))
+    )
     return sheetname
 end
 
@@ -915,7 +999,8 @@ function SheetCellRef{ExcelStyle}(n::AbstractString)
         fixed_cellname = match(RGX_SHEET_CELLNAME_RIGHT_FIXED, n).match
         cellref = CellRef(replace(fixed_cellname, "\$" => ""))
     else
-        !is_valid_sheet_cellname(n) && throw(SpreadsheetError("$n is not a valid SheetCellRef."))
+        !is_valid_sheet_cellname(n) &&
+            throw(SpreadsheetError("$n is not a valid SheetCellRef."))
         cellref = CellRef(match(RGX_SHEET_CELLNAME_RIGHT, n).match)
     end
     sheetname = unquoteit(parse_sheetname_from_sheetcell_name(n))
@@ -929,7 +1014,8 @@ function SheetCellRange{ExcelStyle}(n::AbstractString)
         fixed_cellrange = match(RGX_SHEET_CELLRANGE_RIGHT_FIXED, n).match
         cellrange = CellRange(replace(fixed_cellrange, "\$" => ""))
     else
-        !is_valid_sheet_cellrange(n) && throw(SpreadsheetError("$n is not a valid SheetCellRange."))
+        !is_valid_sheet_cellrange(n) &&
+            throw(SpreadsheetError("$n is not a valid SheetCellRange."))
         cellrange = CellRange(match(RGX_SHEET_CELLRANGE_RIGHT, n).match)
     end
 
@@ -944,7 +1030,8 @@ function SheetColumnRange{ExcelStyle}(n::AbstractString)
         fixed = match(RGX_SHEET_COLUMN_RANGE_RIGHT_FIXED, n).match
         column_range = ColumnRange(replace(fixed, "\$" => ""))
     else
-        !is_valid_sheet_column_range(n) && throw(SpreadsheetError("$n is not a valid SheetColumnRange."))
+        !is_valid_sheet_column_range(n) &&
+            throw(SpreadsheetError("$n is not a valid SheetColumnRange."))
         column_range = ColumnRange(match(RGX_SHEET_COLUMN_RANGE_RIGHT, n).match)
     end
 
@@ -959,7 +1046,8 @@ function SheetRowRange{ExcelStyle}(n::AbstractString)
         fixed = match(RGX_SHEET_ROW_RANGE_RIGHT_FIXED, n).match
         row_range = RowRange(replace(fixed, "\$" => ""))
     else
-        !is_valid_sheet_row_range(n) && throw(SpreadsheetError("$n is not a valid SheetRowRange."))
+        !is_valid_sheet_row_range(n) &&
+            throw(SpreadsheetError("$n is not a valid SheetRowRange."))
         row_range = RowRange(match(RGX_SHEET_ROW_RANGE_RIGHT, n).match)
     end
 
@@ -973,16 +1061,19 @@ const RGX_FIXED_CELLRANGE = r"^\$[A-Z]+\$[0-9]+:\$[A-Z]+\$[0-9]+$"
 const RGX_FIXED_SHEET_CELLNAME = r"^.+!\$[A-Z]+\$[0-9]+$"
 const RGX_FIXED_SHEET_CELLRANGE = r"^.+!\$[A-Z]+\$[0-9]+:\$[A-Z]+\$[0-9]+$"
 const RGX_FIXED_SHEET_COLUMN_RANGE = r"^.+!\$[A-Z]?[A-Z]?[A-Z]:\$[A-Z]?[A-Z]?[A-Z]$"
-const RGX_FIXED_SHEET_ROW_RANGE    = r"^.+!\$[1-9][0-9]*:\$[1-9][0-9]*$"
+const RGX_FIXED_SHEET_ROW_RANGE = r"^.+!\$[1-9][0-9]*:\$[1-9][0-9]*$"
 
 is_valid_fixed_cellname(s::AbstractString) = occursin(RGX_FIXED_CELLNAME, s)
 is_valid_fixed_cellrange(s::AbstractString) = occursin(RGX_FIXED_CELLRANGE, s)
 is_valid_fixed_sheet_cellname(s::AbstractString) = occursin(RGX_FIXED_SHEET_CELLNAME, s)
 is_valid_fixed_sheet_cellrange(s::AbstractString) = occursin(RGX_FIXED_SHEET_CELLRANGE, s)
-is_valid_fixed_sheet_column_range(s::AbstractString) = occursin(RGX_FIXED_SHEET_COLUMN_RANGE, s)
-is_valid_fixed_sheet_row_range(s::AbstractString)    = occursin(RGX_FIXED_SHEET_ROW_RANGE, s)
+function is_valid_fixed_sheet_column_range(s::AbstractString)
+    return occursin(RGX_FIXED_SHEET_COLUMN_RANGE, s)
+end
+is_valid_fixed_sheet_row_range(s::AbstractString) = occursin(RGX_FIXED_SHEET_ROW_RANGE, s)
 
-is_valid_non_contiguous_range(v::AbstractString) :: Bool = is_valid_non_contiguous_cellrange(v) || is_valid_non_contiguous_sheetcellrange(v)
+is_valid_non_contiguous_range(v::AbstractString)::Bool =
+    is_valid_non_contiguous_cellrange(v) || is_valid_non_contiguous_sheetcellrange(v)
 
 # The comma-separated parts of `v`, a comma in a quoted sheet name ('Q1, Q2'!A1) being
 # part of the name. (From XLSX.jl, after 0.13.4.)
@@ -1004,12 +1095,14 @@ function _split_refs(v::AbstractString)::Vector{String}
     return parts
 end
 
-function is_valid_non_contiguous_sheetcellrange(v::AbstractString) :: Bool
-
+function is_valid_non_contiguous_sheetcellrange(v::AbstractString)::Bool
     ranges = _split_refs(v)   # Non-contiguous ranges are comma separated `SheetCellRef-like` or `SheetCellRange-like` strings
     length(ranges) > 1 || return false
     for r in ranges
-        if !is_valid_sheet_cellname(r) && !is_valid_sheet_cellrange(r) && !is_valid_fixed_sheet_cellname(r) && !is_valid_fixed_sheet_cellrange(r)
+        if !is_valid_sheet_cellname(r) &&
+            !is_valid_sheet_cellrange(r) &&
+            !is_valid_fixed_sheet_cellname(r) &&
+            !is_valid_fixed_sheet_cellrange(r)
             return false
         end
     end
@@ -1023,17 +1116,18 @@ function is_valid_non_contiguous_sheetcellrange(v::AbstractString) :: Bool
     return true
 end
 
-function is_valid_non_contiguous_cellrange(v::AbstractString) :: Bool
-
+function is_valid_non_contiguous_cellrange(v::AbstractString)::Bool
     if !occursin(",", string(v)) # Non-contiguous ranges are comma separated `SheetCellRef-like` or `SheetCellRange-like` strings
-
         return false
     end
 
     ranges = split(v, ",")
 
     for r in ranges
-        if !is_valid_cellname(r) && !is_valid_cellrange(r) &&!is_valid_fixed_cellname(r) && !is_valid_fixed_cellrange(r)
+        if !is_valid_cellname(r) &&
+            !is_valid_cellrange(r) &&
+            !is_valid_fixed_cellname(r) &&
+            !is_valid_fixed_cellrange(r)
             return false
         end
     end
@@ -1042,13 +1136,17 @@ function is_valid_non_contiguous_cellrange(v::AbstractString) :: Bool
 end
 
 function NonContiguousRange{ExcelStyle}(v::AbstractString)::NonContiguousRange{ExcelStyle}
+    !is_valid_non_contiguous_sheetcellrange(v) &&
+        throw(SpreadsheetError("$v is not a valid non-contiguous sheetcell range."))
 
-    !is_valid_non_contiguous_sheetcellrange(v) && throw(SpreadsheetError("$v is not a valid non-contiguous sheetcell range."))
-    
     ranges = _split_refs(v)
     firstsheet = parse_sheetname_from_sheetcell_name(ranges[1])
     if !all(parse_sheetname_from_sheetcell_name(r) == firstsheet for r in ranges)
-        throw(SpreadsheetError("All `CellRef`s and `CellRange`s should have the same sheet name."))
+        throw(
+            SpreadsheetError(
+                "All `CellRef`s and `CellRange`s should have the same sheet name."
+            ),
+        )
     end
 
     return nCR(ExcelStyle, unquoteit(firstsheet), ranges)
@@ -1056,9 +1154,11 @@ end
 
 # The areas are parsed in Excel form (with or without a sheet), whatever the style `S` of
 # the result: a back end with another notation rewrites its input to that form first.
-function nCR(::Type{S}, s::AbstractString, ranges::Vector{String}) :: NonContiguousRange{S} where {S<:RefStyle}
-    noncontig = Vector{Union{CellRef, CellRange}}()
-    
+function nCR(
+    ::Type{S}, s::AbstractString, ranges::Vector{String}
+)::NonContiguousRange{S} where {S<:RefStyle}
+    noncontig = Vector{Union{CellRef,CellRange}}()
+
     for n in ranges
         if is_valid_fixed_sheet_cellname(n)
             fixed_cellname = match(RGX_SHEET_CELLNAME_RIGHT_FIXED, n).match
@@ -1088,21 +1188,25 @@ end
 
 const NCArea = Union{CellRef,CellRange}
 
-_area(r1, c1, r2, c2) =
-    (r1 == r2 && c1 == c2) ? CellRef(r1, c1) :
-                             CellRange(CellRef(r1, c1), CellRef(r2, c2))
+function _area(r1, c1, r2, c2)
+    return if (r1 == r2 && c1 == c2)
+        CellRef(r1, c1)
+    else
+        CellRange(CellRef(r1, c1), CellRef(r2, c2))
+    end
+end
 
 # A range given as `A1:B2`, or as the single cell `A1`, as a formula's `ref` may be
 # written (a shared formula over one cell).
 _range_of(ref::AbstractString)::CellRange =
-    is_valid_cellname(ref) ? (c = CellRef(ref); CellRange(c, c)) : CellRange(ref)
+    is_valid_cellname(ref) ? (c=CellRef(ref); CellRange(c, c)) : CellRange(ref)
 
 # A cell (`A1`), range (`A1:B2`), whole columns (`B:D`) or whole rows (`3:5`), as the
 # cells it covers, columns and rows reaching across the whole sheet. `nothing` for
 # anything else. The one parser of an area for the range forms that allow all four
 # (a validation's or conditional format's ranges).
 function _area(p::AbstractString)::Union{Nothing,CellRange}
-    is_valid_cellname(p)  && return _range_of(p)
+    is_valid_cellname(p) && return _range_of(p)
     is_valid_cellrange(p) && return CellRange(p)
     if is_valid_column_range(p)
         c = ColumnRange(p)
@@ -1149,7 +1253,7 @@ function _compress(cells::AbstractVector{CellRef})::Vector{NCArea}
         i = 1
         while i <= length(rows)
             j = i
-            while j < length(rows) && rows[j+1] == rows[j] + 1
+            while j < length(rows) && rows[j + 1] == rows[j] + 1
                 j += 1
             end
             push!(v, rows[i]:rows[j])
@@ -1164,7 +1268,9 @@ function _compress(cells::AbstractVector{CellRef})::Vector{NCArea}
     i = 1
     while i <= length(cols)
         j = i
-        while j < length(cols) && cols[j+1] == cols[j] + 1 && runs[cols[j+1]] == runs[cols[i]]
+        while j < length(cols) &&
+              cols[j + 1] == cols[j] + 1 &&
+              runs[cols[j + 1]] == runs[cols[i]]
             j += 1
         end
         for r in runs[cols[i]]
@@ -1189,17 +1295,23 @@ Sheet1!A1,Sheet1!B2:C3
 """
 function parse_sheet_ref(::Type{ExcelStyle}, s::AbstractString)
     is_valid_non_contiguous_sheetcellrange(s) && return NonContiguousRange{ExcelStyle}(s)
-    (is_valid_sheet_cellname(s) || is_valid_fixed_sheet_cellname(s)) && return SheetCellRef{ExcelStyle}(s)
-    (is_valid_sheet_cellrange(s) || is_valid_fixed_sheet_cellrange(s)) && return SheetCellRange{ExcelStyle}(s)
-    (is_valid_sheet_column_range(s) || is_valid_fixed_sheet_column_range(s)) && return SheetColumnRange{ExcelStyle}(s)
-    (is_valid_sheet_row_range(s) || is_valid_fixed_sheet_row_range(s)) && return SheetRowRange{ExcelStyle}(s)
-    throw(SpreadsheetError("`$s` is not a valid sheet reference."))
+    (is_valid_sheet_cellname(s) || is_valid_fixed_sheet_cellname(s)) &&
+        return SheetCellRef{ExcelStyle}(s)
+    (is_valid_sheet_cellrange(s) || is_valid_fixed_sheet_cellrange(s)) &&
+        return SheetCellRange{ExcelStyle}(s)
+    (is_valid_sheet_column_range(s) || is_valid_fixed_sheet_column_range(s)) &&
+        return SheetColumnRange{ExcelStyle}(s)
+    (is_valid_sheet_row_range(s) || is_valid_fixed_sheet_row_range(s)) &&
+        return SheetRowRange{ExcelStyle}(s)
+    return throw(SpreadsheetError("`$s` is not a valid sheet reference."))
 end
 
 # A sheet name as a formula writes it: quoted when it holds anything but word
 # characters, starts with a digit, or could be read as a cell address (`A1`, `R1C1`).
 function quoteit(x::AbstractString)
-    if occursin(r"[^\w]|\s", x) || (!isempty(x) && isdigit(first(x))) || _is_cell_address_like(x)
+    if occursin(r"[^\w]|\s", x) ||
+        (!isempty(x) && isdigit(first(x))) ||
+        _is_cell_address_like(x)
         escaped = replace(x, "'" => "''")
         return "'$escaped'"
     else

@@ -41,14 +41,16 @@ anything. As LibreOffice, hidden rows keep their height (`table:visibility="coll
 
 See also [`isRowHidden`](@ref), [`setColumnHidden`](@ref).
 """
-function setRowHidden(ws::Worksheet, rows; hidden::Bool = true)
+function setRowHidden(ws::Worksheet, rows; hidden::Bool=true)
     _require_writable(ws, "hide rows")
     for r in _hidden_lines(ws, 1, rows)
-        set_row_formats!(ws, r; visibility = hidden ? "collapse" : _VISIBLE)
+        set_row_formats!(ws, r; visibility=hidden ? "collapse" : _VISIBLE)
     end
     return nothing
 end
-setRowHidden(xf::ODSFile, ref::AbstractString; hidden::Bool = true) = setRowHidden(_hide_sheet(xf, ref)...; hidden)
+function setRowHidden(xf::ODSFile, ref::AbstractString; hidden::Bool=true)
+    return setRowHidden(_hide_sheet(xf, ref)...; hidden)
+end
 
 """
     setColumnHidden(sheet, cols; hidden=true)
@@ -60,19 +62,24 @@ columns), a defined name, or several of these separated by commas (`"B:C,F"`).
 
 See also [`isColumnHidden`](@ref), [`setRowHidden`](@ref).
 """
-function setColumnHidden(ws::Worksheet, cols; hidden::Bool = true)
+function setColumnHidden(ws::Worksheet, cols; hidden::Bool=true)
     _require_writable(ws, "hide columns")
     for r in _hidden_lines(ws, 2, cols)
-        set_column_formats!(ws, r; visibility = hidden ? "collapse" : _VISIBLE)
+        set_column_formats!(ws, r; visibility=hidden ? "collapse" : _VISIBLE)
     end
     return nothing
 end
-setColumnHidden(xf::ODSFile, ref::AbstractString; hidden::Bool = true) = setColumnHidden(_hide_sheet(xf, ref)...; hidden)
+function setColumnHidden(xf::ODSFile, ref::AbstractString; hidden::Bool=true)
+    return setColumnHidden(_hide_sheet(xf, ref)...; hidden)
+end
 
 function _single_line(ws::Worksheet, axis::Int, x)
     spans = _lines_of(ws, axis, x)
-    (length(spans) == 1 && length(only(spans)) == 1) ||
-        throw(ODSError("Give a single $(axis == 1 ? "row" : "column"), not $(join(spans, ", "))."))
+    (length(spans) == 1 && length(only(spans)) == 1) || throw(
+        ODSError(
+            "Give a single $(axis == 1 ? "row" : "column"), not $(join(spans, ", "))."
+        ),
+    )
     n = first(only(spans))
     _check_line(axis, n, axis == 1 ? "Row" : "Column")
     return n
@@ -111,7 +118,9 @@ isColumnHidden(xf::ODSFile, ref::AbstractString) = isColumnHidden(_hide_sheet(xf
 # The value of attribute `name` in a start tag, or nothing.
 function _start_tag_attr(tag::AbstractString, name::AbstractString)
     for (k, v) in _raw_attrs(tag)
-        k == name && return XML.unescape(String(SubString(v, nextind(v, 1), prevind(v, lastindex(v)))))
+        k == name && return XML.unescape(
+            String(SubString(v, nextind(v, 1), prevind(v, lastindex(v))))
+        )
     end
     return nothing
 end
@@ -143,7 +152,9 @@ function _table_style_xml(xf::ODSFile, name::AbstractString)
     sp === nothing && return nothing
     for m in eachmatch(_STYLE_ELEMENT_RX, SubString(xf.content, first(sp), last(sp)))
         tag = SubString(m.match, 1, _start_tag_end(m.match))
-        _start_tag_attr(tag, "style:family") == "table" && _start_tag_attr(tag, "style:name") == name && return String(m.match)
+        _start_tag_attr(tag, "style:family") == "table" &&
+            _start_tag_attr(tag, "style:name") == name &&
+            return String(m.match)
     end
     return nothing
 end
@@ -158,13 +169,27 @@ function _table_style_props(x::Union{Nothing,String})
     m = match(_TABLE_PROPS_RX, x)
     m === nothing && return (true, nothing, false)
     d = _start_tag_attr(m.match, "table:display")
-    c = something(_start_tag_attr(m.match, "table:tab-color"), _start_tag_attr(m.match, "tableooo:tab-color"), Some(nothing))
+    c = something(
+        _start_tag_attr(m.match, "table:tab-color"),
+        _start_tag_attr(m.match, "tableooo:tab-color"),
+        Some(nothing),
+    )
     w = _start_tag_attr(m.match, "style:writing-mode")
-    return (d != "false", c === nothing ? nothing : lowercase(c), w !== nothing && startswith(w, "rl"))
+    return (
+        d != "false",
+        c === nothing ? nothing : lowercase(c),
+        w !== nothing && startswith(w, "rl"),
+    )
 end
 
 # The master page a table style's XML names, or nothing.
-_table_style_master(x::Union{Nothing,String}) = x === nothing ? nothing : _start_tag_attr(SubString(x, 1, _start_tag_end(x)), "style:master-page-name")
+function _table_style_master(x::Union{Nothing,String})
+    return if x === nothing
+        nothing
+    else
+        _start_tag_attr(SubString(x, 1, _start_tag_end(x)), "style:master-page-name")
+    end
+end
 
 # A sheet's properties, read on first use.
 function _sheet_props(ws::Worksheet)
@@ -178,8 +203,13 @@ end
 
 # The table style with these properties: the sheet's own if it has them, else one derived from it
 # (reused when one with the same XML exists). `master`: the master page it names.
-function _restyle_table!(ws::Worksheet, display::Bool, color::Union{Nothing,String}; rtl::Bool = _sheet_props(ws).rtl,
-                         master::Union{Nothing,String} = _sheet_props(ws).master)
+function _restyle_table!(
+    ws::Worksheet,
+    display::Bool,
+    color::Union{Nothing,String};
+    rtl::Bool=_sheet_props(ws).rtl,
+    master::Union{Nothing,String}=_sheet_props(ws).master,
+)
     xf = get_odsfile(ws)
     p = _sheet_props(ws)
     base = p.base
@@ -192,43 +222,62 @@ function _restyle_table!(ws::Worksheet, display::Bool, color::Union{Nothing,Stri
     p.master = master
     if base !== nothing && bd == display && bc == color && br == rtl && bm == master
         p.style = base                                   # back as it was: the text's own style
-        return
+        return nothing
     end
     if base === nothing && display && color === nothing && !rtl && master === nothing
         p.style = nothing
-        return
+        return nothing
     end
     x = bx
-    x === nothing && (x = "<style:style style:name=\"\" style:family=\"table\"><style:table-properties/></style:style>")
-    master == bm || (x = _set_attrs(x, Pair{String,Union{Nothing,String}}["style:master-page-name" => master === nothing ? nothing : _escape_attr(master)]))
+    x === nothing && (
+        x = "<style:style style:name=\"\" style:family=\"table\"><style:table-properties/></style:style>"
+    )
+    master == bm || (
+        x = _set_attrs(
+            x,
+            Pair{String,Union{Nothing,String}}["style:master-page-name" => if master === nothing
+                nothing
+            else
+                _escape_attr(master)
+            end],
+        )
+    )
     r = findfirst(_TABLE_PROPS_RX, x)
     if r === nothing
         e = _start_tag_end(x)
         if x[prevind(x, e)] == '/'                       # <style:style …/>
-            x = _set_attrs(x, Pair{String,Union{Nothing,String}}[]; open = true) * "<style:table-properties/></style:style>"
+            x =
+                _set_attrs(x, Pair{String,Union{Nothing,String}}[]; open=true) *
+                "<style:table-properties/></style:style>"
         else
             x = x[1:e] * "<style:table-properties/>" * x[nextind(x, e):end]
         end
         r = findfirst(_TABLE_PROPS_RX, x)
     end
-    changes = Pair{String,Union{Nothing,String}}["table:display" => display ? "true" : "false",
-                                                 "table:tab-color" => color, "tableooo:tab-color" => nothing]
+    changes = Pair{String,Union{Nothing,String}}[
+        "table:display" => display ? "true" : "false",
+        "table:tab-color" => color,
+        "tableooo:tab-color" => nothing,
+    ]
     rtl == br || push!(changes, "style:writing-mode" => rtl ? "rl-tb" : "lr-tb")   # only when it changes
     props = _set_attrs(x[r], changes)
     x = x[1:prevind(x, first(r))] * props * x[nextind(x, last(r)):end]
     key(y) = _set_attrs(y, Pair{String,Union{Nothing,String}}["style:name" => ""])
     k = key(x)
     for (n, y) in xf.tstyles.added
-        key(y) == k && (p.style = n; return)
+        key(y) == k && (p.style=n; return nothing)
     end
     i = length(xf.tstyles.added) + 1
     while occursin("style:name=\"ta_odsf$i\"", xf.content)
         i += 1
     end
     name = "ta_odsf$i"
-    push!(xf.tstyles.added, name => _set_attrs(x, Pair{String,Union{Nothing,String}}["style:name" => name]))
+    push!(
+        xf.tstyles.added,
+        name => _set_attrs(x, Pair{String,Union{Nothing,String}}["style:name" => name]),
+    )
     p.style = name
-    return
+    return nothing
 end
 
 _props_changed(ws::Worksheet) = ws.props !== nothing && ws.props.style != ws.props.base
@@ -239,7 +288,11 @@ function _table_styles_xml(xf::ODSFile)
     used = Set{String}()
     for ws in xf.sheets
         p = ws.props
-        p === nothing ? (n = _table_style_name(ws); n === nothing || push!(used, n)) : (p.style === nothing || push!(used, p.style))
+        if p === nothing
+            (n=_table_style_name(ws); n === nothing || push!(used, n))
+        else
+            (p.style === nothing || push!(used, p.style))
+        end
     end
     return join(x for (n, x) in xf.tstyles.added if n in used)
 end
@@ -258,8 +311,11 @@ See also [`getSheetVisibility`](@ref).
 """
 function setSheetVisibility(ws::Worksheet, visibility::Symbol)
     _require_writable(ws, "change a sheet's visibility")
-    visibility in (:visible, :hidden, :veryHidden) ||
-        throw(ODSError("Invalid visibility `:$visibility`. Must be one of visible, hidden, veryHidden."))
+    visibility in (:visible, :hidden, :veryHidden) || throw(
+        ODSError(
+            "Invalid visibility `:$visibility`. Must be one of visible, hidden, veryHidden.",
+        ),
+    )
     show = visibility === :visible
     p = _sheet_props(ws)
     p.display == show && return nothing
@@ -278,8 +334,13 @@ end
 
 `:visible` or `:hidden`. Works on read-only files.
 """
-getSheetVisibility(ws::Worksheet) = ws.props === nothing ? (ws.visible ? :visible : :hidden) :
-                                                           (ws.props.display ? :visible : :hidden)
+function getSheetVisibility(ws::Worksheet)
+    return if ws.props === nothing
+        (ws.visible ? :visible : :hidden)
+    else
+        (ws.props.display ? :visible : :hidden)
+    end
+end
 
 """
     setTabColor(sheet, color)
@@ -331,11 +392,15 @@ end
 # it (LibreOffice's choice when the active sheet is hidden).
 function _settings_shown(xf::ODSFile, s::String)
     sheets = xf.sheets
-    return _set_active(s, function (cur)
-        i = findfirst(ws -> _same_sheet(ws.name, cur), sheets)
-        (i === nothing || getSheetVisibility(sheets[i]) === :visible) && return cur
-        j = findprev(ws -> getSheetVisibility(ws) === :visible, sheets, i)
-        j === nothing && (j = findnext(ws -> getSheetVisibility(ws) === :visible, sheets, i))
-        return j === nothing ? cur : sheets[j].name
-    end)
+    return _set_active(
+        s,
+        function (cur)
+            i = findfirst(ws -> _same_sheet(ws.name, cur), sheets)
+            (i === nothing || getSheetVisibility(sheets[i]) === :visible) && return cur
+            j = findprev(ws -> getSheetVisibility(ws) === :visible, sheets, i)
+            j === nothing &&
+                (j = findnext(ws -> getSheetVisibility(ws) === :visible, sheets, i))
+            return j === nothing ? cur : sheets[j].name
+        end,
+    )
 end

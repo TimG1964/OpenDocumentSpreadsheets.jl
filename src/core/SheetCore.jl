@@ -15,12 +15,12 @@ Its names are the ones XLSX.jl uses, so that adopting it is a matter of imports.
 """
 module SheetCore
 
-import Colors
-import Dates
+using Colors: Colors
+using Dates: Dates
 import Printf: @printf
-import Tables
-import Unicode
-import ZipArchives
+using Tables: Tables
+using Unicode: Unicode
+using ZipArchives: ZipArchives
 
 include("errors.jl")      # SpreadsheetError, MAX_ROWS, MAX_COLS
 include("cellref.jl")     # CellRef, CellRange, ColumnRange, RowRange, Sheet*Ref/Range, quoting

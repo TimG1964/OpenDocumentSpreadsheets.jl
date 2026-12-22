@@ -102,7 +102,7 @@ function tokenize_formula(s::AbstractString)
                     break
                 end
             end
-            matched || (push(FT_OTHER, i, i); i = nextind(s, i))
+            matched || (push(FT_OTHER, i, i); i=nextind(s, i))
         elseif isdigit(c) || (c == '.' && i < n && isdigit(s[nextind(s, i)]))
             k = i
             while k <= n && (isdigit(s[k]) || s[k] == '.')
@@ -137,26 +137,36 @@ function tokenize_formula(s::AbstractString)
         elseif c == '<' || c == '>'
             k = nextind(s, i)
             if k <= n && (s[k] == '=' || (c == '<' && s[k] == '>'))
-                push(FT_OP, i, k); i = nextind(s, k)
+                push(FT_OP, i, k)
+                i = nextind(s, k)
             else
-                push(FT_OP, i, i); i = k
+                push(FT_OP, i, i)
+                i = k
             end
         elseif c in ('+', '-', '*', '/', '^', '&', '=', '%', '!', '~', ':')
-            push(FT_OP, i, i); i = nextind(s, i)
+            push(FT_OP, i, i)
+            i = nextind(s, i)
         elseif c == ';'
-            push(FT_SEP, i, i); i = nextind(s, i)
+            push(FT_SEP, i, i)
+            i = nextind(s, i)
         elseif c == '|'
-            push(FT_ROWSEP, i, i); i = nextind(s, i)
+            push(FT_ROWSEP, i, i)
+            i = nextind(s, i)
         elseif c == '('
-            push(FT_OPEN, i, i); i = nextind(s, i)
+            push(FT_OPEN, i, i)
+            i = nextind(s, i)
         elseif c == ')'
-            push(FT_CLOSE, i, i); i = nextind(s, i)
+            push(FT_CLOSE, i, i)
+            i = nextind(s, i)
         elseif c == '{'
-            push(FT_ARRAY_OPEN, i, i); i = nextind(s, i)
+            push(FT_ARRAY_OPEN, i, i)
+            i = nextind(s, i)
         elseif c == '}'
-            push(FT_ARRAY_CLOSE, i, i); i = nextind(s, i)
+            push(FT_ARRAY_CLOSE, i, i)
+            i = nextind(s, i)
         else
-            push(FT_OTHER, i, i); i = nextind(s, i)
+            push(FT_OTHER, i, i)
+            i = nextind(s, i)
         end
     end
     return toks
@@ -186,12 +196,16 @@ function ui_function_name(name::AbstractString)
     r = get(_ODFF_UI_RENAMES, name, nothing)
     r === nothing || return r
     for p in _ODFF_PREFIXES
-        startswith(name, p) && ncodeunits(name) > ncodeunits(p) && return String(SubString(name, ncodeunits(p) + 1))
+        startswith(name, p) &&
+            ncodeunits(name) > ncodeunits(p) &&
+            return String(SubString(name, ncodeunits(p) + 1))
     end
     return String(name)
 end
 
-_ui_name(name::AbstractString) = startswith(name, "_xlpm.") ? String(SubString(name, 7)) : String(name)
+function _ui_name(name::AbstractString)
+    return startswith(name, "_xlpm.") ? String(SubString(name, 7)) : String(name)
+end
 
 # A bracketed reference in UI notation: without the brackets, and without the "." that
 # marks "this sheet" at the start of each end of a range.
@@ -223,9 +237,11 @@ function render_ui_formula(expr::AbstractString)
         elseif k === FT_ROWSEP
             print(io, depth_array > 0 ? ';' : '|')
         elseif k === FT_ARRAY_OPEN
-            depth_array += 1; print(io, '{')
+            depth_array += 1
+            print(io, '{')
         elseif k === FT_ARRAY_CLOSE
-            depth_array = max(0, depth_array - 1); print(io, '}')
+            depth_array = max(0, depth_array - 1)
+            print(io, '}')
         else
             print(io, t.text)
         end
@@ -259,10 +275,18 @@ Every cell of an array formula gives the formula in braces, as LibreOffice's for
 shows it: `"{=A1:A3*2}"` ([`getArrayFormulas`](@ref)). With `raw=true`, only the first cell
 of its range has one, as it is stored.
 """
-getFormula(ws::Worksheet, ref::CellRef; raw::Bool = false) = _formula_at(ws, row_number(ref), column_number(ref), raw)
-getFormula(ws::Worksheet, row::Integer, col::Integer; raw::Bool = false) = _formula_at(ws, Int(row), Int(col), raw)
-getFormula(ws::Worksheet, ref; raw::Bool = false) = _formula_of(_sheet_cell(ws, ref), ref, raw)
-getFormula(xf::ODSFile, ref::AbstractString; raw::Bool = false) = _formula_of(ref_chooser(_sheet_cell, xf, ref), ref, raw)
+function getFormula(ws::Worksheet, ref::CellRef; raw::Bool=false)
+    return _formula_at(ws, row_number(ref), column_number(ref), raw)
+end
+function getFormula(ws::Worksheet, row::Integer, col::Integer; raw::Bool=false)
+    return _formula_at(ws, Int(row), Int(col), raw)
+end
+function getFormula(ws::Worksheet, ref; raw::Bool=false)
+    return _formula_of(_sheet_cell(ws, ref), ref, raw)
+end
+function getFormula(xf::ODSFile, ref::AbstractString; raw::Bool=false)
+    return _formula_of(ref_chooser(_sheet_cell, xf, ref), ref, raw)
+end
 
 # The sheet and cell a reference names, or `nothing` for a range (or a name that isn't a reference).
 _sheet_cell(ws::Worksheet, ref::AbstractString) = ref_chooser(_sheet_cell, ws, ref)
@@ -279,7 +303,11 @@ end
 
 # The formula of cell (r, c), in braces if it is one of an array formula's cells.
 function _formula_at(ws::Worksheet, r::Int, c::Int, raw::Bool)
-    s = is_cache_enabled(ws) || ws.entry === nothing ? _cached_store(ws) : _store_for(ws, 1:r)
+    s = if is_cache_enabled(ws) || ws.entry === nothing
+        _cached_store(ws)
+    else
+        _store_for(ws, 1:r)
+    end
     a = isempty(s.arrays) ? nothing : _array_at(s.arrays, r, c)
     a === nothing && return _formula_text(getcell(ws, r, c), raw)
     anchor = row_number(a.start) == r && column_number(a.start) == c

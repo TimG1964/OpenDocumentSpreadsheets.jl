@@ -1,15 +1,32 @@
 # OpenFormula: the tokenizer, and the renderer to LibreOffice's UI notation, checked
 # against LibreOffice's own =FORMULA() output (test/data/formula/*.tsv).
 
-using OpenDocumentSpreadsheets: tokenize_formula, render_ui_formula, ui_function_name, _strip_formula_prefix,
-    FT_REF, FT_FUNC, FT_NAME, FT_NUMBER, FT_STRING, FT_ERROR, FT_OP, FT_SEP, FT_ROWSEP, FT_SPACE
+using OpenDocumentSpreadsheets:
+    tokenize_formula,
+    render_ui_formula,
+    ui_function_name,
+    _strip_formula_prefix,
+    FT_REF,
+    FT_FUNC,
+    FT_NAME,
+    FT_NUMBER,
+    FT_STRING,
+    FT_ERROR,
+    FT_OP,
+    FT_SEP,
+    FT_ROWSEP,
+    FT_SPACE
 
 @testset "tokenizer" begin
     s = "=SUM([.A1:.B2];'x'&\"a\"\"b\";{1;2|3;4}) <> -1.5E+3% ~ #N/A ! name_1"
     toks = tokenize_formula(s)
     @test join(t.text for t in toks) == s                 # lossless
     kinds = [t.kind for t in toks if t.kind !== FT_SPACE]
-    @test FT_REF in kinds && FT_FUNC in kinds && FT_STRING in kinds && FT_ERROR in kinds && FT_ROWSEP in kinds
+    @test FT_REF in kinds &&
+        FT_FUNC in kinds &&
+        FT_STRING in kinds &&
+        FT_ERROR in kinds &&
+        FT_ROWSEP in kinds
     @test [t.text for t in toks if t.kind === FT_NUMBER] == ["1", "2", "3", "4", "1.5E+3"]
     @test [t.text for t in toks if t.kind === FT_REF] == ["[.A1:.B2]"]
     @test [t.text for t in toks if t.kind === FT_STRING] == ["\"a\"\"b\""]
@@ -37,7 +54,8 @@ end
     @test _strip_formula_prefix("msoxl:=A1") == "=A1"
 end
 
-@testset "LibreOffice oracle: $f" for f in ("lo-syntax.tsv", "lo-names.tsv", "lo-names2.tsv")
+@testset "LibreOffice oracle: $f" for f in
+                                      ("lo-syntax.tsv", "lo-names.tsv", "lo-names2.tsv")
     rows = read_tsv(joinpath(DATA, "formula", f))
     @test length(rows) > 40
     for row in rows

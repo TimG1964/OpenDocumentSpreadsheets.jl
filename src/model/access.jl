@@ -14,16 +14,20 @@
 #
 
 # Calls f(row, col, data) for each stored cell in rows top:bottom × columns left:right.
-function _each_stored(f::F, s::SheetStore, top::Int, bottom::Int, left::Int, right::Int) where {F}
+function _each_stored(
+    f::F, s::SheetStore, top::Int, bottom::Int, left::Int, right::Int
+) where {F}
     i = _first_row_index(s, top)
     rows = s.rows
     while i <= length(rows)
         @inbounds rd = rows[i]
         rd.row > bottom && break
-        r1 = max(Int(rd.row), top); r2 = min(_lastrow(rd), bottom)
+        r1 = max(Int(rd.row), top)
+        r2 = min(_lastrow(rd), bottom)
         for run in rd.runs
             run.col > right && break
-            c1 = max(Int(run.col), left); c2 = min(_lastcol(run), right)
+            c1 = max(Int(run.col), left)
+            c2 = min(_lastcol(run), right)
             c1 > c2 && continue
             for r in r1:r2, c in c1:c2
                 f(r, c, run.data)
@@ -31,7 +35,7 @@ function _each_stored(f::F, s::SheetStore, top::Int, bottom::Int, left::Int, rig
         end
         i += 1
     end
-    return
+    return nothing
 end
 
 function _data_matrix(ws::Worksheet, s::SheetStore, rng::CellRange)::Matrix{Any}
@@ -76,7 +80,7 @@ end
 
 function do_sheet_names_match(ws::Worksheet, sheet::AbstractString)
     (sheet == ws.name || _same_sheetname(sheet, ws.name)) && return true
-    throw(ODSError("The reference names sheet `$sheet`, not `$(ws.name)`."))
+    return throw(ODSError("The reference names sheet `$sheet`, not `$(ws.name)`."))
 end
 do_sheet_names_match(ws::Worksheet, r) = do_sheet_names_match(ws, r.sheet)
 
@@ -142,7 +146,13 @@ function ref_chooser(f::Function, ws::Worksheet, ref::AbstractString)
 end
 
 # A sheet-qualified reference (`parse_sheet_ref`), or `nothing` when `s` doesn't read as one.
-_tryparse_sheet_ref(s::AbstractString) = try parse_sheet_ref(s) catch e; e isa ODSError || rethrow(); nothing end
+_tryparse_sheet_ref(s::AbstractString) =
+    try
+        parse_sheet_ref(s)
+    catch e
+        e isa ODSError || rethrow()
+        nothing
+    end
 
 function ref_chooser(f::Function, xf::ODSFile, ref::AbstractString)
     ref = String(ref)
@@ -153,7 +163,11 @@ function ref_chooser(f::Function, xf::ODSFile, ref::AbstractString)
         v = get_defined_name_value(xf, ref)
         return is_defined_name_value_a_reference(v) ? f(xf, v) : v
     end
-    throw(ODSError("`$ref` is not a valid sheet reference (such as `Sheet1.A1` or `Sheet1!A1:B2`) or defined name."))
+    return throw(
+        ODSError(
+            "`$ref` is not a valid sheet reference (such as `Sheet1.A1` or `Sheet1!A1:B2`) or defined name.",
+        ),
+    )
 end
 
 #
@@ -190,7 +204,9 @@ function getdata(ws::Worksheet, single::CellRef)
     return d === nothing ? missing : cell_value(d, get_odsfile(ws).styles, s.pool)
 end
 getdata(ws::Worksheet, row::Integer, col::Integer) = getdata(ws, CellRef(row, col))
-getdata(ws::Worksheet, rng::CellRange) = _data_matrix(ws, _store_for(ws, _rows_of(rng)), rng)
+function getdata(ws::Worksheet, rng::CellRange)
+    return _data_matrix(ws, _store_for(ws, _rows_of(rng)), rng)
+end
 
 function getdata(ws::Worksheet, rng::ColumnRange)
     s = _store_for(ws)
@@ -204,10 +220,18 @@ function getdata(ws::Worksheet, rng::NonContiguousRange)
     do_sheet_names_match(ws, rng)
     return [getdata(ws, r isa CellRef ? CellRange(r, r) : r) for r in rng.rng]
 end
-getdata(ws::Worksheet, s::SheetCellRef) = (do_sheet_names_match(ws, s); getdata(ws, s.cellref))
-getdata(ws::Worksheet, s::SheetCellRange) = (do_sheet_names_match(ws, s); getdata(ws, s.rng))
-getdata(ws::Worksheet, s::SheetColumnRange) = (do_sheet_names_match(ws, s); getdata(ws, s.colrng))
-getdata(ws::Worksheet, s::SheetRowRange) = (do_sheet_names_match(ws, s); getdata(ws, s.rowrng))
+function getdata(ws::Worksheet, s::SheetCellRef)
+    return (do_sheet_names_match(ws, s); getdata(ws, s.cellref))
+end
+function getdata(ws::Worksheet, s::SheetCellRange)
+    return (do_sheet_names_match(ws, s); getdata(ws, s.rng))
+end
+function getdata(ws::Worksheet, s::SheetColumnRange)
+    return (do_sheet_names_match(ws, s); getdata(ws, s.colrng))
+end
+function getdata(ws::Worksheet, s::SheetRowRange)
+    return (do_sheet_names_match(ws, s); getdata(ws, s.rowrng))
+end
 
 function getdata(ws::Worksheet)
     s = _store_for(ws)
@@ -219,8 +243,11 @@ getdata(ws::Worksheet, ::Colon, ::Colon) = getdata(ws)
 const _Span = Union{Integer,AbstractUnitRange{<:Integer}}
 const _Pick = Union{AbstractVector{<:Integer},StepRange{<:Integer}}
 
-getdata(ws::Worksheet, row::_Span, col::_Span) =
-    getdata(ws, CellRange(CellRef(first(row), first(col)), CellRef(last(row), last(col))))
+function getdata(ws::Worksheet, row::_Span, col::_Span)
+    return getdata(
+        ws, CellRange(CellRef(first(row), first(col)), CellRef(last(row), last(col)))
+    )
+end
 function getdata(ws::Worksheet, row::_Span, ::Colon)
     s = _store_for(ws)
     return _data_matrix(ws, s, _span_range(s, first(row):last(row), nothing))
@@ -235,7 +262,10 @@ function _getdata_each(ws::Worksheet, rows, cols)
     rr = collect(Int, rows)
     s = isempty(rr) ? _store_for(ws, 1:0) : _store_for(ws, minimum(rr):maximum(rr))
     styles = get_odsfile(ws).styles
-    return Any[(d = cell_data(s, a, b); d === nothing ? missing : cell_value(d, styles, s.pool)) for a in rows, b in cols]
+    return Any[
+        (d=cell_data(s, a, b); d === nothing ? missing : cell_value(d, styles, s.pool)) for
+        a in rows, b in cols
+    ]
 end
 getdata(ws::Worksheet, row::_Span, col::_Pick) = _getdata_each(ws, row, col)
 getdata(ws::Worksheet, row::_Pick, col::_Span) = _getdata_each(ws, row, col)
@@ -277,14 +307,34 @@ function getcell(ws::Worksheet, single::CellRef)::AbstractCell
     r, c = row_number(single), column_number(single)
     s = _store_for(ws, r:r)
     d = cell_data(s, r, c)
-    return d === nothing ? EmptyCell(single) : Cell(single, d, get_odsfile(ws).styles, s.pool)
+    return if d === nothing
+        EmptyCell(single)
+    else
+        Cell(single, d, get_odsfile(ws).styles, s.pool)
+    end
 end
 getcell(ws::Worksheet, row::Integer, col::Integer) = getcell(ws, CellRef(row, col))
 getcell(ws::Worksheet, ref::AbstractString) = ref_chooser(getcell, ws, ref)
-getcell(ws::Worksheet, s::SheetCellRef) = (do_sheet_names_match(ws, s); getcell(ws, s.cellref))
-getcell(ws::Worksheet, s::Union{CellRange,ColumnRange,RowRange,NonContiguousRange,SheetCellRange,SheetColumnRange,SheetRowRange}) =
-    getcellrange(ws, s)
-getcell(ws::Worksheet, row::Union{_Span,_Pick}, col::Union{_Span,_Pick}) = getcellrange(ws, row, col)
+function getcell(ws::Worksheet, s::SheetCellRef)
+    return (do_sheet_names_match(ws, s); getcell(ws, s.cellref))
+end
+function getcell(
+    ws::Worksheet,
+    s::Union{
+        CellRange,
+        ColumnRange,
+        RowRange,
+        NonContiguousRange,
+        SheetCellRange,
+        SheetColumnRange,
+        SheetRowRange,
+    },
+)
+    return getcellrange(ws, s)
+end
+function getcell(ws::Worksheet, row::Union{_Span,_Pick}, col::Union{_Span,_Pick})
+    return getcellrange(ws, row, col)
+end
 getcell(ws::Worksheet, row::Union{_Span,_Pick}, ::Colon) = getcellrange(ws, row, :)
 getcell(ws::Worksheet, ::Colon, col::Union{_Span,_Pick}) = getcellrange(ws, :, col)
 getcell(ws::Worksheet, ::Colon) = getcellrange(ws, :)
@@ -295,7 +345,9 @@ getcell(ws::Worksheet, ::Colon) = getcellrange(ws, :)
 The cells of a range as a `Matrix{AbstractCell}`, or a vector of matrices for a list of
 ranges. `rng` takes the forms of [`getdata`](@ref).
 """
-getcellrange(ws::Worksheet, rng::CellRange) = _cell_matrix(ws, _store_for(ws, _rows_of(rng)), rng)
+function getcellrange(ws::Worksheet, rng::CellRange)
+    return _cell_matrix(ws, _store_for(ws, _rows_of(rng)), rng)
+end
 function getcellrange(ws::Worksheet, rng::ColumnRange)
     s = _store_for(ws)
     return _cell_matrix(ws, s, _span_range(s, nothing, rng.start:rng.stop))
@@ -308,12 +360,21 @@ function getcellrange(ws::Worksheet, rng::NonContiguousRange)
     do_sheet_names_match(ws, rng)
     return [getcellrange(ws, r isa CellRef ? CellRange(r, r) : r) for r in rng.rng]
 end
-getcellrange(ws::Worksheet, s::SheetCellRange) = (do_sheet_names_match(ws, s); getcellrange(ws, s.rng))
-getcellrange(ws::Worksheet, s::SheetColumnRange) = (do_sheet_names_match(ws, s); getcellrange(ws, s.colrng))
-getcellrange(ws::Worksheet, s::SheetRowRange) = (do_sheet_names_match(ws, s); getcellrange(ws, s.rowrng))
+function getcellrange(ws::Worksheet, s::SheetCellRange)
+    return (do_sheet_names_match(ws, s); getcellrange(ws, s.rng))
+end
+function getcellrange(ws::Worksheet, s::SheetColumnRange)
+    return (do_sheet_names_match(ws, s); getcellrange(ws, s.colrng))
+end
+function getcellrange(ws::Worksheet, s::SheetRowRange)
+    return (do_sheet_names_match(ws, s); getcellrange(ws, s.rowrng))
+end
 getcellrange(ws::Worksheet, ref::AbstractString) = ref_chooser(getcellrange, ws, ref)
-getcellrange(ws::Worksheet, row::_Span, col::_Span) =
-    getcellrange(ws, CellRange(CellRef(first(row), first(col)), CellRef(last(row), last(col))))
+function getcellrange(ws::Worksheet, row::_Span, col::_Span)
+    return getcellrange(
+        ws, CellRange(CellRef(first(row), first(col)), CellRef(last(row), last(col)))
+    )
+end
 function getcellrange(ws::Worksheet, row::_Span, ::Colon)
     s = _store_for(ws)
     return _cell_matrix(ws, s, _span_range(s, first(row):last(row), nothing))
@@ -330,11 +391,21 @@ function _getcell_each(ws::Worksheet, rows, cols)
     rr = collect(Int, rows)
     s = isempty(rr) ? _store_for(ws, 1:0) : _store_for(ws, minimum(rr):maximum(rr))
     styles = get_odsfile(ws).styles
-    return AbstractCell[(d = cell_data(s, a, b); d === nothing ? EmptyCell(CellRef(a, b)) : Cell(CellRef(a, b), d, styles, s.pool))
-                        for a in rows, b in cols]
+    return AbstractCell[
+        (
+            d=cell_data(s, a, b);
+            if d === nothing
+                EmptyCell(CellRef(a, b))
+            else
+                Cell(CellRef(a, b), d, styles, s.pool)
+            end
+        ) for a in rows, b in cols
+    ]
 end
 getcellrange(ws::Worksheet, row::_Span, col::_Pick) = _getcell_each(ws, row, col)
-getcellrange(ws::Worksheet, row::_Pick, col::Union{_Span,_Pick}) = _getcell_each(ws, row, col)
+function getcellrange(ws::Worksheet, row::_Pick, col::Union{_Span,_Pick})
+    return _getcell_each(ws, row, col)
+end
 function getcellrange(ws::Worksheet, row::_Pick, ::Colon)
     dim = get_dimension(ws)
     return _getcell_each(ws, row, column_number(dim.start):column_number(dim.stop))
@@ -347,10 +418,16 @@ end
 # file level
 getcell(xf::ODSFile, s::AbstractString) = ref_chooser(getcell, xf, s)
 getcell(xf::ODSFile, r::SheetCellRef) = getcell(getsheet(xf, r.sheet), r.cellref)
-getcell(xf::ODSFile, r::Union{SheetCellRange,SheetColumnRange,SheetRowRange,NonContiguousRange}) = getcellrange(xf, r)
+function getcell(
+    xf::ODSFile, r::Union{SheetCellRange,SheetColumnRange,SheetRowRange,NonContiguousRange}
+)
+    return getcellrange(xf, r)
+end
 getcellrange(xf::ODSFile, s::AbstractString) = ref_chooser(getcellrange, xf, s)
 getcellrange(xf::ODSFile, r::SheetCellRange) = getcellrange(getsheet(xf, r.sheet), r.rng)
-getcellrange(xf::ODSFile, r::SheetColumnRange) = getcellrange(getsheet(xf, r.sheet), r.colrng)
+function getcellrange(xf::ODSFile, r::SheetColumnRange)
+    return getcellrange(getsheet(xf, r.sheet), r.colrng)
+end
 getcellrange(xf::ODSFile, r::SheetRowRange) = getcellrange(getsheet(xf, r.sheet), r.rowrng)
 getcellrange(xf::ODSFile, r::NonContiguousRange) = getcellrange(getsheet(xf, r.sheet), r)
 
@@ -406,16 +483,24 @@ A range is returned as its cells are: a `Matrix{Any}`, in which a header row is 
 For a table, with its first row as column labels and a type for each column, use
 [`readtable`](@ref): `DataFrame(readtable("budget.ods", "Costs", "A1:C4"))`.
 """
-function readdata(source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer}, ref)
+function readdata(
+    source::Union{AbstractString,IO}, sheet::Union{AbstractString,Integer}, ref
+)
     # a workbook name is stored after all the sheets: then the whole file is read
-    plain = !(ref isa AbstractString) || _plain_ref(ref) !== nothing && (is_valid_cellname(_plain_ref(ref)) ||
-            is_valid_cellrange(_plain_ref(ref)) || is_valid_column_range(_plain_ref(ref)) || is_valid_row_range(_plain_ref(ref)))
-    xf = plain ? _open_through(source, sheet) : openods(source; enable_cache = false)
+    plain =
+        !(ref isa AbstractString) ||
+        _plain_ref(ref) !== nothing && (
+            is_valid_cellname(_plain_ref(ref)) ||
+            is_valid_cellrange(_plain_ref(ref)) ||
+            is_valid_column_range(_plain_ref(ref)) ||
+            is_valid_row_range(_plain_ref(ref))
+        )
+    xf = plain ? _open_through(source, sheet) : openods(source; enable_cache=false)
     return getdata(getsheet(xf, sheet), ref)
 end
 
 function readdata(source::Union{AbstractString,IO}, sheetref::AbstractString)
     ref = _tryparse_sheet_ref(sheetref)
-    ref === nothing && return getdata(openods(source; enable_cache = false), sheetref)   # a name
+    ref === nothing && return getdata(openods(source; enable_cache=false), sheetref)   # a name
     return getdata(_open_through(source, ref.sheet), ref)
 end

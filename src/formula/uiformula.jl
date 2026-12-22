@@ -16,7 +16,8 @@ const ODFF_TO_UI, UI_TO_ODFF = let
         (isempty(o) || isempty(u)) && continue
         fwd[o] = u
         # writing: the plain or namespaced ODFF name rather than the add-in's programmatic one
-        if !haskey(rev, u) || (startswith(rev[u], "COM.SUN.STAR.") && !startswith(o, "COM.SUN.STAR."))
+        if !haskey(rev, u) ||
+            (startswith(rev[u], "COM.SUN.STAR.") && !startswith(o, "COM.SUN.STAR."))
             rev[u] = o
         end
     end
@@ -43,8 +44,12 @@ function _prefix_parameters(f::String)
             open_at = last(r)                       # the "("
             args, close_at = _split_args(f, open_at)
             close_at === nothing && break
-            params = fname == "COM.MICROSOFT.LET(" ? args[1:2:end-1] : args[1:end-1]
-            names = Set(strip(a) for a in params if occursin(r"^\s*[\p{L}_][\p{L}\p{N}_.]*\s*$", a) && !startswith(strip(a), "_xlpm."))
+            params = fname == "COM.MICROSOFT.LET(" ? args[1:2:(end - 1)] : args[1:(end - 1)]
+            names = Set(
+                strip(a) for
+                a in params if occursin(r"^\s*[\p{L}_][\p{L}\p{N}_.]*\s*$", a) &&
+                    !startswith(strip(a), "_xlpm.")
+            )
             inner = SubString(f, nextind(f, open_at), prevind(f, close_at))
             newinner = isempty(names) ? String(inner) : _rename_names(String(inner), names)
             f = string(SubString(f, 1, open_at), newinner, SubString(f, close_at))
@@ -57,7 +62,9 @@ end
 # The top-level arguments of the call whose "(" is at `open_at`, and the index of its ")".
 function _split_args(f::String, open_at::Int)
     args = String[]
-    depth = 0; q = '\0'; buf = IOBuffer()
+    depth = 0
+    q = '\0'
+    buf = IOBuffer()
     i = nextind(f, open_at)
     while i <= lastindex(f)
         c = f[i]
@@ -109,18 +116,25 @@ const _CELL_RX = raw"\$?[A-Za-z]{1,3}\$?[0-9]+"
 const _COL_RX = raw"\$?[A-Za-z]{1,3}"
 const _ROW_RX = raw"\$?[0-9]+"
 const _EXT_RX = raw"(?:'(?:[^']|'')*'#)"
-const _UI_REF_RX = Regex("^(?:" *
-    "$(_EXT_RX)?$(_SHEET_RX)?$(_CELL_RX)(?::$(_SHEET_RX)?$(_CELL_RX))?" * "|" *
-    "$(_EXT_RX)?$(_SHEET_RX)?$(_COL_RX):$(_SHEET_RX)?$(_COL_RX)" * "|" *
-    "$(_EXT_RX)?$(_SHEET_RX)?$(_ROW_RX):$(_SHEET_RX)?$(_ROW_RX)" * ")")
+const _UI_REF_RX = Regex(
+    "^(?:" *
+    "$(_EXT_RX)?$(_SHEET_RX)?$(_CELL_RX)(?::$(_SHEET_RX)?$(_CELL_RX))?" *
+    "|" *
+    "$(_EXT_RX)?$(_SHEET_RX)?$(_COL_RX):$(_SHEET_RX)?$(_COL_RX)" *
+    "|" *
+    "$(_EXT_RX)?$(_SHEET_RX)?$(_ROW_RX):$(_SHEET_RX)?$(_ROW_RX)" *
+    ")",
+)
 
 # A UI reference as OpenFormula: in brackets, each end without a sheet marked with ".".
 function _odf_reference(ref::AbstractString)
     ends = _split_unquoted(ref, (':',))
     parts = map(ends) do e
-        hassheet = occursin(r"^(?:'(?:[^']|'')*'#)?\$?(?:'(?:[^']|'')*'|[\p{L}_][\p{L}\p{N}_]*)\.", e) ||
-                   occursin('#', e)
-        hassheet ? e : "." * e
+        hassheet =
+            occursin(
+                r"^(?:'(?:[^']|'')*'#)?\$?(?:'(?:[^']|'')*'|[\p{L}_][\p{L}\p{N}_]*)\.", e
+            ) || occursin('#', e)
+        return hassheet ? e : "." * e
     end
     return "[" * join(parts, ':') * "]"
 end
@@ -160,9 +174,11 @@ function ui_to_openformula(f::AbstractString)
             i = nextind(s, min(k, n))
             continue
         elseif c == '{'
-            braces += 1; print(io, c)
+            braces += 1
+            print(io, c)
         elseif c == '}'
-            braces = max(0, braces - 1); print(io, c)
+            braces = max(0, braces - 1)
+            print(io, c)
         elseif c == ','
             print(io, ';')
         elseif c == ';'
@@ -172,7 +188,9 @@ function ui_to_openformula(f::AbstractString)
             if m === nothing
                 print(io, c)
             else
-                print(io, m.match); i += ncodeunits(m.match); continue
+                print(io, m.match)
+                i += ncodeunits(m.match)
+                continue
             end
         elseif isdigit(c) || c == '$' || c == '\'' || isletter(c) || c == '_'
             rest = SubString(s, i)
@@ -181,7 +199,8 @@ function ui_to_openformula(f::AbstractString)
                 after = i + ncodeunits(m.match)
                 nxt = after <= n ? s[after] : ' '
                 # a reference must not run on into a name or a function call
-                if !(_is_name_char(nxt) || nxt == '(') && !(isdigit(c) && !occursin(':', m.match))
+                if !(_is_name_char(nxt) || nxt == '(') &&
+                    !(isdigit(c) && !occursin(':', m.match))
                     print(io, _odf_reference(m.match))
                     i = after
                     continue
@@ -189,7 +208,9 @@ function ui_to_openformula(f::AbstractString)
             end
             if isdigit(c) || c == '.'
                 m2 = match(r"^[0-9]*\.?[0-9]+(?:[eE][+-]?[0-9]+)?", rest)
-                print(io, m2.match); i += ncodeunits(m2.match); continue
+                print(io, m2.match)
+                i += ncodeunits(m2.match)
+                continue
             end
             if isletter(c) || c == '_'
                 k = i

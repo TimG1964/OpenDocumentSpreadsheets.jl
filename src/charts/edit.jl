@@ -7,7 +7,12 @@
 
 # An XY or bubble series' x (and y) values are its `chart:domain`s; those it doesn't have are the first
 # series' (LibreOffice writes shared ones on the first series only).
-_domain_addrs(o, p) = String[something(_tget(o, d, "table:cell-range-address"), "") for d in _tkids(o, p, "chart:domain")]
+function _domain_addrs(o, p)
+    return String[
+        something(_tget(o, d, "table:cell-range-address"), "") for
+        d in _tkids(o, p, "chart:domain")
+    ]
+end
 function _xy_domains(o, i::Integer)
     ps = _tall(o, "chart:series")
     d = _domain_addrs(o, ps[i])
@@ -16,7 +21,15 @@ end
 function _set_domains!(o, p, addrs)
     foreach(_check_xml_text, addrs)
     _tdelete_kids!(o, p, c -> XML.tag(c) == "chart:domain")
-    _tinsert!(o, p, 1, (XML.Element("chart:domain"; Symbol("table:cell-range-address") => a) for a in addrs if !isempty(a))...)
+    return _tinsert!(
+        o,
+        p,
+        1,
+        (
+            XML.Element("chart:domain"; Symbol("table:cell-range-address") => a) for
+            a in addrs if !isempty(a)
+        )...,
+    )
 end
 # Before series `i`'s domains change or go: when it is the first, the series sharing its domains get
 # their own copies. Returns the domains series `i` has now (its own or shared).
@@ -35,7 +48,7 @@ end
 # first series'.
 function _drop_first_domains!(o)
     ps = _tall(o, "chart:series")
-    isempty(ps) && return
+    isempty(ps) && return nothing
     first = _domain_addrs(o, ps[1])
     for p in reverse(ps[2:end])                  # from the end: paths before stay good
         own = _domain_addrs(o, p)
@@ -69,22 +82,30 @@ setSeriesRange(c, 1; values = "B2:B13", categories = "A2:A13")      # the whole 
 
 See [`setSeriesName`](@ref) for its name.
 """
-function setSeriesRange(c::Chart, i::Integer; values = nothing, categories = nothing, bubble_sizes = nothing)
-    all(isnothing, (values, categories, bubble_sizes)) && throw(ODSError("Give `values`, `categories` or `bubble_sizes`."))
+function setSeriesRange(
+    c::Chart, i::Integer; values=nothing, categories=nothing, bubble_sizes=nothing
+)
+    all(isnothing, (values, categories, bubble_sizes)) &&
+        throw(ODSError("Give `values`, `categories` or `bubble_sizes`."))
     o = _editable(c)
     p = _series_start(o, i)
     class = something(_tget(o, p, "chart:class"), _chart_class(o))
     xy, bubble = class == "chart:scatter", class == "chart:bubble"
-    bubble_sizes === nothing || bubble || throw(ODSError("`bubble_sizes` is for bubble charts."))
+    bubble_sizes === nothing ||
+        bubble ||
+        throw(ODSError("`bubble_sizes` is for bubble charts."))
     sheet = c.sheet
-    ref(x) = x === nothing ? nothing : (r = _odf_range(x, sheet); _check_xml_text(r); r)
+    ref(x) = x === nothing ? nothing : (r=_odf_range(x, sheet); _check_xml_text(r); r)
     vals, cats, sizes = ref(values), ref(categories), ref(bubble_sizes)
     if bubble                                        # values and sizes swapped: the y values are a domain
         if vals !== nothing || cats !== nothing
             d = _keep_shared_domains!(o, i)
-            _set_domains!(o, p, [something(vals, get(d, 1, "")), something(cats, get(d, 2, ""))])
+            _set_domains!(
+                o, p, [something(vals, get(d, 1, "")), something(cats, get(d, 2, ""))]
+            )
         end
-        sizes === nothing || _set_tag_attrs!(o, p, ["chart:values-cell-range-address" => sizes])
+        sizes === nothing ||
+            _set_tag_attrs!(o, p, ["chart:values-cell-range-address" => sizes])
         return c
     end
     if xy && cats !== nothing
@@ -92,7 +113,11 @@ function setSeriesRange(c::Chart, i::Integer; values = nothing, categories = not
         _set_domains!(o, p, [cats; d[2:end]])
     elseif cats !== nothing                          # the chart's categories, the x axis'
         cp = _tfirst(o, "chart:categories")
-        cp === nothing ? _add_categories!(o, cats) : _set_tag_attrs!(o, cp, ["table:cell-range-address" => cats])
+        if cp === nothing
+            _add_categories!(o, cats)
+        else
+            _set_tag_attrs!(o, cp, ["table:cell-range-address" => cats])
+        end
     end
     if vals !== nothing
         _set_tag_attrs!(o, p, ["chart:values-cell-range-address" => vals])
@@ -100,8 +125,14 @@ function setSeriesRange(c::Chart, i::Integer; values = nothing, categories = not
     end
     return c
 end
-function setSeriesRange(c::ChartEx, i::Integer; values = nothing, categories = nothing, bubble_sizes = nothing)
-    categories === nothing || throw(ODSError("A histogram takes no `categories`: LibreOffice draws its bins from its values."))
+function setSeriesRange(
+    c::ChartEx, i::Integer; values=nothing, categories=nothing, bubble_sizes=nothing
+)
+    categories === nothing || throw(
+        ODSError(
+            "A histogram takes no `categories`: LibreOffice draws its bins from its values.",
+        ),
+    )
     bubble_sizes === nothing || throw(ODSError("`bubble_sizes` is for bubble charts."))
     values === nothing && throw(ODSError("Give `values`."))
     o = _editable(c)
@@ -116,18 +147,21 @@ end
 function _color_new_points!(o, i::Integer)
     p = _series_start(o, i)
     pts = _tkids(o, p, "chart:data-point")
-    isempty(pts) && return
+    isempty(pts) && return nothing
     have = sum(_repeated(_tget(o, q, "chart:repeated")) for q in pts)
     n = _series_length(o, i)
-    n > have || return
+    n > have || return nothing
     new = Any[]
-    for k in have+1:n
-        st = _add_style!(o, """<style:graphic-properties draw:fill-color="$(_PALETTE[mod1(k, length(_PALETTE))])"/>""")
+    for k in (have + 1):n
+        st = _add_style!(
+            o,
+            """<style:graphic-properties draw:fill-color="$(_PALETTE[mod1(k, length(_PALETTE))])"/>""",
+        )
         push!(new, XML.Element("chart:data-point"; Symbol("chart:style-name") => st))
     end
     p = _series_start(o, i)                          # (styles were added: the path is the same, read again)
     _tinsert!(o, p, last(_tkids(o, p, "chart:data-point"))[end] + 1, new...)
-    return
+    return nothing
 end
 
 #
@@ -159,24 +193,32 @@ deleteSeries(c, 2)
 function deleteSeries(c::Chart, i::Integer)
     o = _editable(c)
     p = _series_start(o, i)
-    _chart_class(o) == "chart:stock" &&
-        throw(ODSError("A stock chart's series are its prices, by their places: one can't be deleted. Delete the chart with `deleteChart`."))
-    something(_tget(o, p, "chart:class"), _chart_class(o)) in ("chart:scatter", "chart:bubble") && _keep_shared_domains!(o, i)
+    _chart_class(o) == "chart:stock" && throw(
+        ODSError(
+            "A stock chart's series are its prices, by their places: one can't be deleted. Delete the chart with `deleteChart`.",
+        ),
+    )
+    something(_tget(o, p, "chart:class"), _chart_class(o)) in
+    ("chart:scatter", "chart:bubble") && _keep_shared_domains!(o, i)
     secondary = _tget(o, p, "chart:attached-axis") == "secondary-y"
     _tdelete!(o, p)
     _drop_empty_secondary!(o, secondary)
     return c
 end
-deleteSeries(c::ChartEx, i::Integer) =
-    (_cx_series(c, i); throw(ODSError("A histogram has one series: delete the chart with `deleteChart`.")))
+function deleteSeries(c::ChartEx, i::Integer)
+    return (
+        _cx_series(c, i);
+        throw(ODSError("A histogram has one series: delete the chart with `deleteChart`."))
+    )
+end
 
 # After a series on the secondary y axis (`secondary`), or on the primary, was deleted: when none is
 # left on that axis but some are on the other, the chart has one y axis, as Excel and XLSX.jl leave it.
 function _drop_empty_secondary!(o, secondary::Bool)
-    ax = _tfirst(o, "chart:axis"; pred = n -> _tattr(n, "chart:name") == "secondary-y")
-    ax === nothing && return
+    ax = _tfirst(o, "chart:axis"; pred=n -> _tattr(n, "chart:name") == "secondary-y")
+    ax === nothing && return nothing
     onsec(n) = _tattr(n, "chart:attached-axis") == "secondary-y"
-    sec = _tall(o, "chart:series"; pred = onsec)
+    sec = _tall(o, "chart:series"; pred=onsec)
     nprim = _series_count(o) - length(sec)
     if secondary ? (isempty(sec) && nprim > 0) : (nprim == 0 && !isempty(sec))
         for p in sec                                 # (attributes changed in place: the paths hold)
@@ -184,7 +226,7 @@ function _drop_empty_secondary!(o, secondary::Bool)
         end
         _tdelete!(o, ax)
     end
-    return
+    return nothing
 end
 
 #
@@ -219,40 +261,79 @@ function setChartAnchor(c::AbstractChart, anchor::Union{AbstractString,CellRange
     f = _frame(c)
     ws = f.ws
     page = _is_page_frame(ws, c.name)
-    pk = ws.pagecharts === nothing ? nothing : findfirst(img -> img.object == c.name, ws.pagecharts)
-    from = _find_frame(c; positions = true).from
+    pk = if ws.pagecharts === nothing
+        nothing
+    else
+        findfirst(img -> img.object == c.name, ws.pagecharts)
+    end
+    from = _find_frame(c; positions=true).from
     r0, c0 = row_number(CellRef(from)), column_number(CellRef(from))
-    width = sum(_col_cm(ws, x) for x in col:tc); height = sum(_row_cm(ws, x) for x in r:tr)
+    width = sum(_col_cm(ws, x) for x in col:tc)
+    height = sum(_row_cm(ws, x) for x in r:tr)
     fe0 = ws.frames === nothing ? nothing : get(ws.frames, (r0, c0), nothing)
-    k = page || pk !== nothing || fe0 === nothing ? nothing : findfirst(img -> img.object == c.name, fe0.added)
+    k = if page || pk !== nothing || fe0 === nothing
+        nothing
+    else
+        findfirst(img -> img.object == c.name, fe0.added)
+    end
     if k !== nothing || pk !== nothing               # a chart added here (a chart sheet's: from the page)
         img = k === nothing ? ws.pagecharts[pk] : fe0.added[k]
         k === nothing ? deleteat!(ws.pagecharts, pk) : deleteat!(fe0.added, k)
-        img.torow, img.tocol, img.width, img.height, img.endx, img.endy = tr, tc, width, height, _col_cm(ws, tc), _row_cm(ws, tr)
+        img.torow, img.tocol, img.width, img.height, img.endx, img.endy = tr,
+        tc, width, height, _col_cm(ws, tc),
+        _row_cm(ws, tr)
         push!(_frame_edit!(ws, r, col).added, img)
     else
-        xf.container !== nothing && xf.container.zip === nothing &&
-            throw(ODSError("The chart `$(c.name)` is a flat file's (.fods) own, and can't be moved here."))
+        xf.container !== nothing &&
+            xf.container.zip === nothing &&
+            throw(
+                ODSError(
+                    "The chart `$(c.name)` is a flat file's (.fods) own, and can't be moved here.",
+                ),
+            )
         # the file's frame, or one a delete moved: taken from its cell as it is now, and put in the new one
-        km = page || fe0 === nothing ? nothing : findfirst(m -> _href_object(m.first) == c.name, fe0.moved)
+        km = if page || fe0 === nothing
+            nothing
+        else
+            findfirst(m -> _href_object(m.first) == c.name, fe0.moved)
+        end
         if km === nothing
-            x = ws.opstart >= length(xf.ops) ? f.xml : _rewritten(f.xml, xf.ops[ws.opstart+1:end])
-            page ? _page_gone!(ws, c.name) : push!(_frame_edit!(ws, r0, c0).objremoved, c.name)
+            x = if ws.opstart >= length(xf.ops)
+                f.xml
+            else
+                _rewritten(f.xml, xf.ops[(ws.opstart + 1):end])
+            end
+            if page
+                _page_gone!(ws, c.name)
+            else
+                push!(_frame_edit!(ws, r0, c0).objremoved, c.name)
+            end
         else
             x = _moved_now(ws, fe0.moved[km])
             deleteat!(fe0.moved, km)
         end
         end_cell = SheetCore.quoteit(ws.name) * "." * _cellname(tr, tc)
-        x = _with_frame_attrs(x, ["table:end-cell-address" => end_cell, "table:end-x" => _fmt_cm(_col_cm(ws, tc)),
-                                  "table:end-y" => _fmt_cm(_row_cm(ws, tr)), "svg:width" => _fmt_cm(width),
-                                  "svg:height" => _fmt_cm(height), "svg:x" => "0cm", "svg:y" => "0cm"])
+        x = _with_frame_attrs(
+            x,
+            [
+                "table:end-cell-address" => end_cell,
+                "table:end-x" => _fmt_cm(_col_cm(ws, tc)),
+                "table:end-y" => _fmt_cm(_row_cm(ws, tr)),
+                "svg:width" => _fmt_cm(width),
+                "svg:height" => _fmt_cm(height),
+                "svg:x" => "0cm",
+                "svg:y" => "0cm",
+            ],
+        )
         push!(_frame_edit!(ws, r, col).moved, x => length(xf.ops))
     end
     page || pk !== nothing || _touch_cell!(ws, r0, c0)
     _touch_cell!(ws, r, col)
     # the object's page is the frame's size, as LibreOffice keeps it
     o = _editable(c)
-    _tset!(o, _chart_el(o), ["svg:width" => _fmt_cm(width), "svg:height" => _fmt_cm(height)])
+    _tset!(
+        o, _chart_el(o), ["svg:width" => _fmt_cm(width), "svg:height" => _fmt_cm(height)]
+    )
     return c
 end
 
@@ -264,7 +345,9 @@ function _with_frame_attrs(x::AbstractString, attrs)
         val = sprint(_escape_attr, v)
         rx = Regex("(\\s" * replace(k, ":" => "\\:") * "=)(\"[^\"]*\"|'[^']*')")
         if occursin(rx, tag)
-            tag = replace(tag, rx => SubstitutionString("\\1\"" * replace(val, "\\" => "\\\\") * "\""))
+            tag = replace(
+                tag, rx => SubstitutionString("\\1\"" * replace(val, "\\" => "\\\\") * "\"")
+            )
         else
             i = endswith(tag, "/>") ? lastindex(tag) - 1 : lastindex(tag)
             tag = tag[1:prevind(tag, i)] * " " * k * "=\"" * val * "\"" * tag[i:end]
@@ -300,7 +383,8 @@ setPlotAreaFill(c, :none)
 function setPlotAreaFill(c::AbstractChart, color)
     o = _editable(c)
     m = _tfirst(o, "chart:wall")
-    m === nothing && throw(ODSError("The chart has no plot area of its own to fill (no `chart:wall`)."))
+    m === nothing &&
+        throw(ODSError("The chart has no plot area of its own to fill (no `chart:wall`)."))
     _style_fill!(o, c.package, _own_style!(o, m), color)
     return c
 end
@@ -315,24 +399,48 @@ end
 #
 
 # XLSX.jl's position names as ODF's (`chart:label-position`), and Excel's names for them.
-const _LABEL_ODF = Dict(:bestFit => "avoid-overlap", :ctr => "center", :t => "top", :b => "bottom", :l => "left",
-                        :r => "right", :inEnd => "inside", :outEnd => "outside", :inBase => "near-origin")
-const _LABEL_ALIASES = Dict(:center => :ctr, :insideEnd => :inEnd, :insideBase => :inBase, :outsideEnd => :outEnd,
-                            :above => :t, :below => :b, :left => :l, :right => :r)
+const _LABEL_ODF = Dict(
+    :bestFit => "avoid-overlap",
+    :ctr => "center",
+    :t => "top",
+    :b => "bottom",
+    :l => "left",
+    :r => "right",
+    :inEnd => "inside",
+    :outEnd => "outside",
+    :inBase => "near-origin",
+)
+const _LABEL_ALIASES = Dict(
+    :center => :ctr,
+    :insideEnd => :inEnd,
+    :insideBase => :inBase,
+    :outsideEnd => :outEnd,
+    :above => :t,
+    :below => :b,
+    :left => :l,
+    :right => :r,
+)
 
 # The positions LibreOffice keeps for series `i`'s labels: it replaces any other with its default for
 # the kind when it reads the file, and draws a pie's and a doughnut's others in their default place.
 function _label_positions(o, i::Integer)
     class = something(_tget(o, _series_start(o, i), "chart:class"), _chart_class(o))
-    plotattr(k) = _style_attr(o, _plot_style(o), k; element = "style:chart-properties") == "true"
+    plotattr(k) =
+        _style_attr(o, _plot_style(o), k; element="style:chart-properties") == "true"
     stacked = plotattr("chart:stacked") || plotattr("chart:percentage")
     if class in ("chart:bar", "chart:histogram")
         stacked && return (:ctr, :inEnd, :inBase)
-        return plotattr("chart:vertical") ? (:ctr, :l, :r, :inEnd, :outEnd, :inBase) : (:ctr, :t, :b, :inEnd, :outEnd, :inBase)
+        return if plotattr("chart:vertical")
+            (:ctr, :l, :r, :inEnd, :outEnd, :inBase)
+        else
+            (:ctr, :t, :b, :inEnd, :outEnd, :inBase)
+        end
     end
-    class in ("chart:line", "chart:scatter", "chart:bubble") && return (:ctr, :t, :b, :l, :r)
+    class in ("chart:line", "chart:scatter", "chart:bubble") &&
+        return (:ctr, :t, :b, :l, :r)
     class == "chart:area" && return (:ctr, :t)
-    class == "chart:circle" && return _chart_class(o) == "chart:ring" ? (:ctr,) : (:bestFit, :ctr, :inEnd, :outEnd)
+    class == "chart:circle" &&
+        return _chart_class(o) == "chart:ring" ? (:ctr,) : (:bestFit, :ctr, :inEnd, :outEnd)
     class == "chart:ring" && return (:ctr,)
     class == "chart:radar" && return (:ctr, :t, :b, :l, :r, :outEnd)
     class == "chart:filled-radar" && return (:outEnd,)
@@ -382,7 +490,9 @@ setDataLabelPosition(c, 1, :outEnd; point = 3)
 getDataLabelPosition(c, 1; point = 3)          # :outEnd
 ```
 """
-function setDataLabelPosition(c::AbstractChart, i::Integer, position::Symbol; point::Union{Nothing,Integer} = nothing)
+function setDataLabelPosition(
+    c::AbstractChart, i::Integer, position::Symbol; point::Union{Nothing,Integer}=nothing
+)
     o = _editable(c)
     _series_start(o, i)
     point === nothing || point >= 1 || throw(ODSError("Points are numbered from 1."))
@@ -390,16 +500,36 @@ function setDataLabelPosition(c::AbstractChart, i::Integer, position::Symbol; po
     if pos !== :inherit
         allowed = _label_positions(o, i)
         kind = getChartKind(c)
-        isempty(allowed) && throw(ODSError("LibreOffice has no choice of data label positions for a $kind chart."))
-        pos in allowed || throw(ODSError("`$(repr(position))` is not a data label position LibreOffice keeps for a $kind chart: " *
-                                         "use " * join((repr(a) for a in allowed), ", ") * "."))
+        isempty(allowed) && throw(
+            ODSError(
+                "LibreOffice has no choice of data label positions for a $kind chart."
+            ),
+        )
+        pos in allowed || throw(
+            ODSError(
+                "`$(repr(position))` is not a data label position LibreOffice keeps for a $kind chart: " *
+                "use " *
+                join((repr(a) for a in allowed), ", ") *
+                ".",
+            ),
+        )
     end
     key = "chart:label-position"
-    set!(st) = pos === :inherit ? _del_style_attrs!(o, st, [key]; element = "style:chart-properties") :
-                                  _set_style_attrs!(o, st, [key => _LABEL_ODF[pos]]; element = "style:chart-properties")
+    set!(st) =
+        if pos === :inherit
+            _del_style_attrs!(o, st, [key]; element="style:chart-properties")
+        else
+            _set_style_attrs!(
+                o, st, [key => _LABEL_ODF[pos]]; element="style:chart-properties"
+            )
+        end
     if point !== nothing
-        getLabelDeleted(c, i, point) && throw(ODSError("Label $point of series $i is deleted, so it has no position to set. " *
-                                                       "Show it first with `setLabelDeleted(c, $i, $point, false)`."))
+        getLabelDeleted(c, i, point) && throw(
+            ODSError(
+                "Label $point of series $i is deleted, so it has no position to set. " *
+                "Show it first with `setLabelDeleted(c, $i, $point, false)`.",
+            ),
+        )
         pos === :inherit && getSeriesDataPoint(c, i, point) === nothing && return c
         set!(_point_style!(o, i, point))
         return c
@@ -408,19 +538,26 @@ function setDataLabelPosition(c::AbstractChart, i::Integer, position::Symbol; po
     # the points placed one by one take it too
     for q in _tkids(o, _series_start(o, i), "chart:data-point")
         st = _tget(o, q, "chart:style-name")
-        st === nothing || _style_attr(o, st, key; element = "style:chart-properties") === nothing || set!(st)
+        st === nothing ||
+            _style_attr(o, st, key; element="style:chart-properties") === nothing ||
+            set!(st)
     end
     return c
 end
-function getDataLabelPosition(c::AbstractChart, i::Integer; point::Union{Nothing,Integer} = nothing, pareto::Bool = false)
+function getDataLabelPosition(
+    c::AbstractChart, i::Integer; point::Union{Nothing,Integer}=nothing, pareto::Bool=false
+)
     _no_pareto(pareto)
     doc = _doc(c)
     s = _series_node(doc, i)
     point === nothing || point >= 1 || throw(ODSError("Points are numbered from 1."))
-    pos(n) = (v = get(_style(doc, n), "chart:label-position", nothing); v === nothing ? nothing : get(_LABEL_POS, v, nothing))
+    pos(n) = (
+        v=get(_style(doc, n), "chart:label-position", nothing);
+        v === nothing ? nothing : get(_LABEL_POS, v, nothing)
+    )
     if point !== nothing
         for (k, q) in _points(doc, s)
-            k == point - 1 && (v = pos(q); v === nothing || return v)
+            k == point - 1 && (v=pos(q); v === nothing || return v)
         end
     end
     return pos(s)
@@ -440,16 +577,32 @@ function _table_number(v, null_date)
     return NaN
 end
 _table_num_text(x::Float64) = isfinite(x) ? _decimal_text(x) : "NaN"
-_table_float(x::Float64, desc) = (t = _table_num_text(x);
-    "<table:table-cell office:value-type=\"float\" office:value=\"$t\"><text:p>$t</text:p>$desc</table:table-cell>")
-_table_string(s, desc) = isempty(s) ? "<table:table-cell office:value-type=\"string\"><text:p/>$desc</table:table-cell>" :
-    "<table:table-cell office:value-type=\"string\"><text:p>$(_esct(s))</text:p>$desc</table:table-cell>"
+function _table_float(x::Float64, desc)
+    return (
+        t=_table_num_text(x);
+        "<table:table-cell office:value-type=\"float\" office:value=\"$t\"><text:p>$t</text:p>$desc</table:table-cell>"
+    )
+end
+function _table_string(s, desc)
+    return if isempty(s)
+        "<table:table-cell office:value-type=\"string\"><text:p/>$desc</table:table-cell>"
+    else
+        "<table:table-cell office:value-type=\"string\"><text:p>$(_esct(s))</text:p>$desc</table:table-cell>"
+    end
+end
 # The source range, as LibreOffice notes it on a column's first cell: each end with its sheet.
 function _table_desc(addr)
     addr === nothing && return ""
     areas = _range_areas(addr)
-    ends(s, r, c) = (q = SheetCore.quoteit(s) * "."; q * _cellname(first(r), first(c)) * ":" * q * _cellname(last(r), last(c)))
-    t = isempty(areas) || any(a -> a[1] === nothing, areas) ? String(addr) : join((ends(a...) for a in areas), " ")
+    ends(s, r, c) = (
+        q=SheetCore.quoteit(s) * ".";
+        q * _cellname(first(r), first(c)) * ":" * q * _cellname(last(r), last(c))
+    )
+    t = if isempty(areas) || any(a -> a[1] === nothing, areas)
+        String(addr)
+    else
+        join((ends(a...) for a in areas), " ")
+    end
     return "<draw:g><svg:desc>$(_esct(t))</svg:desc></draw:g>"
 end
 # LibreOffice's name for a range without one: its column, or its row when it runs along one.
@@ -457,7 +610,11 @@ function _table_label(addr)
     areas = addr === nothing ? [] : _range_areas(addr)
     (isempty(areas) || areas[1][1] === nothing) && return "Column"
     _, r, c = areas[1]
-    return length(r) == 1 && length(c) > 1 ? "Row $(first(r))" : "Column " * SheetCore.encode_column_number(first(c))
+    return if length(r) == 1 && length(c) > 1
+        "Row $(first(r))"
+    else
+        "Column " * SheetCore.encode_column_number(first(c))
+    end
 end
 
 # The table's columns, in LibreOffice's order: for each series its x values (unless they are the
@@ -466,20 +623,24 @@ end
 function _table_columns(xf::ODSFile, doc::_ChartDoc)
     cols = []
     refs = Dict{String,Any}()
-    vals(addr) = addr === nothing ? Any[] : get!(() -> _chart_ref(xf, addr).data, refs, addr)
-    col!(addr; name = nothing, label = nothing) = push!(cols, (something(name, _table_label(addr)), label, addr, vals(addr)))
+    vals(addr) =
+        addr === nothing ? Any[] : get!(() -> _chart_ref(xf, addr).data, refs, addr)
+    col!(addr; name=nothing, label=nothing) =
+        push!(cols, (something(name, _table_label(addr)), label, addr, vals(addr)))
     firstx = missing
     for a in _series_addrs(doc)
         name, _ = _series_name(xf, a)
         if a.tag in (:scatterChart, :bubbleChart)
             firstx === missing && (firstx = a.categories)
-            a.categories === nothing || (a.categories == firstx && !isempty(cols)) || col!(a.categories)
+            a.categories === nothing ||
+                (a.categories == firstx && !isempty(cols)) ||
+                col!(a.categories)
         end
         if a.tag === :bubbleChart
             col!(a.values)
-            col!(a.sizes; name, label = a.label)
+            col!(a.sizes; name, label=a.label)
         else
-            col!(a.values; name, label = a.label)
+            col!(a.values; name, label=a.label)
         end
         bars = _children(a.node, "chart:error-indicator")
         for dim in ("x", "y"), e in bars
@@ -504,9 +665,13 @@ function _local_table(c::Chart)
     cats = cataddr === nothing ? Any[] : _chart_ref(xf, cataddr).data
     n = max(length(cats), maximum(length(col[4]) for col in cols))
     io = IOBuffer()
-    print(io, "<table:table table:name=\"local-table\"><table:table-header-columns><table:table-column/></table:table-header-columns>",
-          "<table:table-columns><table:table-column", length(cols) > 1 ? " table:number-columns-repeated=\"$(length(cols))\"" : "",
-          "/></table:table-columns><table:table-header-rows><table:table-row><table:table-cell><text:p/></table:table-cell>")
+    print(
+        io,
+        "<table:table table:name=\"local-table\"><table:table-header-columns><table:table-column/></table:table-header-columns>",
+        "<table:table-columns><table:table-column",
+        length(cols) > 1 ? " table:number-columns-repeated=\"$(length(cols))\"" : "",
+        "/></table:table-columns><table:table-header-rows><table:table-row><table:table-cell><text:p/></table:table-cell>",
+    )
     for (name, label, _, _) in cols
         print(io, _table_string(name, label === nothing ? "" : _table_desc(label)))
     end
@@ -518,12 +683,24 @@ function _local_table(c::Chart)
             print(io, _table_string(string(r), ""))
         else
             v = get(cats, r, missing)
-            print(io, v isa AbstractString ? _table_string(v, desc(cataddr)) :
-                      v === missing || v === nothing ? _table_string("", desc(cataddr)) :
-                      _table_float(_table_number(v, xf.null_date), desc(cataddr)))
+            print(
+                io,
+                if v isa AbstractString
+                    _table_string(v, desc(cataddr))
+                elseif v === missing || v === nothing
+                    _table_string("", desc(cataddr))
+                else
+                    _table_float(_table_number(v, xf.null_date), desc(cataddr))
+                end,
+            )
         end
         for (_, _, addr, data) in cols
-            print(io, _table_float(_table_number(get(data, r, missing), xf.null_date), desc(addr)))
+            print(
+                io,
+                _table_float(
+                    _table_number(get(data, r, missing), xf.null_date), desc(addr)
+                ),
+            )
         end
         print(io, "</table:table-row>")
     end
@@ -579,6 +756,13 @@ function refreshChartData(c::Chart)
     xml === nothing || _tappend!(o, ch, _tfrag(xml)...)
     return c
 end
-refreshChartData(::ChartEx) =
-    throw(ODSError("LibreOffice works out a histogram's bins itself, so its copy of the data can't be refreshed here."))
-refreshChartData(x::Union{Worksheet,ODSFile}) = count(c -> c isa Chart && (refreshChartData(c); true), getCharts(x))
+function refreshChartData(::ChartEx)
+    return throw(
+        ODSError(
+            "LibreOffice works out a histogram's bins itself, so its copy of the data can't be refreshed here.",
+        ),
+    )
+end
+function refreshChartData(x::Union{Worksheet,ODSFile})
+    return count(c -> c isa Chart && (refreshChartData(c); true), getCharts(x))
+end

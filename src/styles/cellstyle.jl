@@ -51,7 +51,7 @@ function setprops(p::PropSet, changes::Pair{<:AbstractString}...)
     for (k, v) in changes
         v === nothing ? delete!(d, String(k)) : (d[String(k)] = String(v))
     end
-    return PropSet(sort!(collect(d); by = first), p.inner)
+    return PropSet(sort!(collect(d); by=first), p.inner)
 end
 
 """
@@ -70,23 +70,65 @@ struct CellStyle
     text::PropSet
     extra::String
 end
-CellStyle(parent::AbstractString = "Default", datastyle::AbstractString = "") =
-    CellStyle(String(parent), String(datastyle), Pair{String,String}[], PropSet(), PropSet(), PropSet(), "")
+function CellStyle(parent::AbstractString="Default", datastyle::AbstractString="")
+    return CellStyle(
+        String(parent),
+        String(datastyle),
+        Pair{String,String}[],
+        PropSet(),
+        PropSet(),
+        PropSet(),
+        "",
+    )
+end
 
-Base.:(==)(a::CellStyle, b::CellStyle) =
-    a.parent == b.parent && a.datastyle == b.datastyle && a.attrs == b.attrs && a.cell == b.cell &&
-    a.para == b.para && a.text == b.text && a.extra == b.extra
-Base.hash(s::CellStyle, h::UInt) =
-    hash(s.extra, hash(s.text, hash(s.para, hash(s.cell, hash(s.attrs, hash(s.datastyle, hash(s.parent, hash(:CellStyle, h))))))))
+function Base.:(==)(a::CellStyle, b::CellStyle)
+    return a.parent == b.parent &&
+           a.datastyle == b.datastyle &&
+           a.attrs == b.attrs &&
+           a.cell == b.cell &&
+           a.para == b.para &&
+           a.text == b.text &&
+           a.extra == b.extra
+end
+function Base.hash(s::CellStyle, h::UInt)
+    return hash(
+        s.extra,
+        hash(
+            s.text,
+            hash(
+                s.para,
+                hash(
+                    s.cell,
+                    hash(s.attrs, hash(s.datastyle, hash(s.parent, hash(:CellStyle, h)))),
+                ),
+            ),
+        ),
+    )
+end
 
 # Whether a style says nothing but its parent and data style (as OpenDocumentSpreadsheets's typed styles and
 # LibreOffice's data-format-only styles do).
-is_plain(s::CellStyle) = isempty(s.attrs) && isempty(s.cell) && isempty(s.para) && isempty(s.text) && isempty(s.extra)
+function is_plain(s::CellStyle)
+    return isempty(s.attrs) &&
+           isempty(s.cell) &&
+           isempty(s.para) &&
+           isempty(s.text) &&
+           isempty(s.extra)
+end
 
-with_datastyle(s::CellStyle, ds::AbstractString) = CellStyle(s.parent, String(ds), s.attrs, s.cell, s.para, s.text, s.extra)
-with_cell(s::CellStyle, p::PropSet) = CellStyle(s.parent, s.datastyle, s.attrs, p, s.para, s.text, s.extra)
-with_para(s::CellStyle, p::PropSet) = CellStyle(s.parent, s.datastyle, s.attrs, s.cell, p, s.text, s.extra)
-with_text(s::CellStyle, p::PropSet) = CellStyle(s.parent, s.datastyle, s.attrs, s.cell, s.para, p, s.extra)
+function with_datastyle(s::CellStyle, ds::AbstractString)
+    return CellStyle(s.parent, String(ds), s.attrs, s.cell, s.para, s.text, s.extra)
+end
+function with_cell(s::CellStyle, p::PropSet)
+    return CellStyle(s.parent, s.datastyle, s.attrs, p, s.para, s.text, s.extra)
+end
+function with_para(s::CellStyle, p::PropSet)
+    return CellStyle(s.parent, s.datastyle, s.attrs, s.cell, p, s.text, s.extra)
+end
+function with_text(s::CellStyle, p::PropSet)
+    return CellStyle(s.parent, s.datastyle, s.attrs, s.cell, s.para, p, s.extra)
+end
 
 #
 # Parsing
@@ -100,7 +142,9 @@ function _attr_value(quoted::AbstractString)
 end
 
 # The attributes of the start tag at the beginning of `text`, as written.
-_start_attrs(text::AbstractString) = [String(k) => _attr_value(v) for (k, v) in _raw_attrs(text)]
+function _start_attrs(text::AbstractString)
+    return [String(k) => _attr_value(v) for (k, v) in _raw_attrs(text)]
+end
 
 # The text between the start tag and the end tag of an element's source (`""` if self-closing).
 function _inner_xml(text::AbstractString)
@@ -111,8 +155,12 @@ function _inner_xml(text::AbstractString)
     return String(SubString(text, nextind(text, e), prevind(text, first(stop))))
 end
 
-const _PROP_TAGS = ("style:table-cell-properties", "style:paragraph-properties", "style:text-properties")
-const _STYLE_OWN_ATTRS = ("style:name", "style:family", "style:parent-style-name", "style:data-style-name")
+const _PROP_TAGS = (
+    "style:table-cell-properties", "style:paragraph-properties", "style:text-properties"
+)
+const _STYLE_OWN_ATTRS = (
+    "style:name", "style:family", "style:parent-style-name", "style:data-style-name"
+)
 
 """
     parse_cell_style(text) -> CellStyle
@@ -120,7 +168,8 @@ const _STYLE_OWN_ATTRS = ("style:name", "style:family", "style:parent-style-name
 The `CellStyle` of a `style:style` element, given its source text.
 """
 function parse_cell_style(text::AbstractString)
-    parent = ""; ds = ""
+    parent = ""
+    ds = ""
     attrs = Pair{String,String}[]
     for (k, v) in _start_attrs(text)
         if k == "style:parent-style-name"
@@ -131,7 +180,7 @@ function parse_cell_style(text::AbstractString)
             push!(attrs, k => v)
         end
     end
-    sort!(attrs; by = first)
+    sort!(attrs; by=first)
     props = [PropSet(), PropSet(), PropSet()]
     extra = IOBuffer()
     inner = _inner_xml(text)
@@ -139,15 +188,15 @@ function parse_cell_style(text::AbstractString)
         c = XML.Cursor(string("<x>", inner, "</x>"))
         XML.next!(c)
         XML.for_each_child!(c) do ch
-            XML.nodetype(ch) === XML.Element || return
+            XML.nodetype(ch) === XML.Element || return nothing
             ctext = XML.sourcetext(XML.LazyNode(ch))
             k = findfirst(==(XML.tag(ch)), _PROP_TAGS)
             if k === nothing
                 print(extra, ctext)
             else
-                props[k] = PropSet(sort!(_start_attrs(ctext); by = first), _inner_xml(ctext))
+                props[k] = PropSet(sort!(_start_attrs(ctext); by=first), _inner_xml(ctext))
             end
-            XML.skip_element!(ch)
+            return XML.skip_element!(ch)
         end
     end
     return CellStyle(parent, ds, attrs, props[1], props[2], props[3], String(take!(extra)))
@@ -158,7 +207,7 @@ end
 #
 
 function _write_props(io::IO, tag::AbstractString, p::PropSet)
-    isempty(p) && return
+    isempty(p) && return nothing
     print(io, '<', tag)
     for (k, v) in p.attrs
         print(io, ' ', k, "=\"", v, '"')
@@ -177,19 +226,29 @@ end
 paragraph and text properties, then the rest).
 """
 function write_cell_style(io::IO, name::AbstractString, s::CellStyle)
-    print(io, "<style:style style:name=\""); _escape_attr(io, name); print(io, "\" style:family=\"table-cell\"")
-    isempty(s.parent) || (print(io, " style:parent-style-name=\""); _escape_attr(io, s.parent); print(io, '"'))
-    isempty(s.datastyle) || (print(io, " style:data-style-name=\""); _escape_attr(io, s.datastyle); print(io, '"'))
+    print(io, "<style:style style:name=\"")
+    _escape_attr(io, name)
+    print(io, "\" style:family=\"table-cell\"")
+    isempty(s.parent) || (
+        print(io, " style:parent-style-name=\"");
+        _escape_attr(io, s.parent);
+        print(io, '"')
+    )
+    isempty(s.datastyle) || (
+        print(io, " style:data-style-name=\"");
+        _escape_attr(io, s.datastyle);
+        print(io, '"')
+    )
     for (k, v) in s.attrs
         print(io, ' ', k, "=\"", v, '"')
     end
     if is_plain(s)
         print(io, "/>")
-        return
+        return nothing
     end
     print(io, '>')
     _write_props(io, "style:table-cell-properties", s.cell)
     _write_props(io, "style:paragraph-properties", s.para)
     _write_props(io, "style:text-properties", s.text)
-    print(io, s.extra, "</style:style>")
+    return print(io, s.extra, "</style:style>")
 end

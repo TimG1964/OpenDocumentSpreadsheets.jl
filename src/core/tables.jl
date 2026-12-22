@@ -21,7 +21,17 @@ The Julia types a cell value can have: `String`, `Missing`, `Float64`, `Int64`, 
 hours or more, or a negative one, which ODF time cells can hold). `Int64` rather
 than `Int`, so that the set does not depend on the host word size.
 """
-const CellConcreteType = Union{String, Missing, Float64, Int64, Bool, Dates.Date, Dates.Time, Dates.DateTime, Dates.CompoundPeriod}
+const CellConcreteType = Union{
+    String,
+    Missing,
+    Float64,
+    Int64,
+    Bool,
+    Dates.Date,
+    Dates.Time,
+    Dates.DateTime,
+    Dates.CompoundPeriod,
+}
 
 """
 `DataTable` is a simple `Tables.jl` compatible data structure that holds tabular data
@@ -32,18 +42,21 @@ Pass a `DataTable` to any `Tables.jl` compatible sink, e.g. `DataFrame(dt)`.
 struct DataTable
     data::Vector{Any} # columns
     column_labels::Vector{Symbol}
-    column_label_index::Dict{Symbol, Int} # column_label -> column_index
+    column_label_index::Dict{Symbol,Int} # column_label -> column_index
 
     function DataTable(
-            data::Vector{Any}, # columns
-            column_labels::Vector{Symbol},
-        )
-
+        data::Vector{Any}, # columns
+        column_labels::Vector{Symbol},
+    )
         if length(data) != length(column_labels)
-            throw(SpreadsheetError("Data has $(length(data)) columns but $(length(column_labels)) column labels."))
+            throw(
+                SpreadsheetError(
+                    "Data has $(length(data)) columns but $(length(column_labels)) column labels.",
+                ),
+            )
         end
 
-        column_label_index = Dict{Symbol, Int}()
+        column_label_index = Dict{Symbol,Int}()
         for (i, sym) in enumerate(column_labels)
             if haskey(column_label_index, sym)
                 throw(SpreadsheetError("DataTable has repeated label for column `$sym`"))
@@ -58,7 +71,9 @@ end
 Tables.istable(::Type{DataTable}) = true
 Tables.columnaccess(::Type{DataTable}) = true
 Tables.columns(dt::DataTable) = dt # DataTable implements Tables.AbstractColumns interface
-Tables.schema(dt::DataTable) = Tables.Schema(dt.column_labels, Type[eltype(c) for c in dt.data])
+function Tables.schema(dt::DataTable)
+    return Tables.Schema(dt.column_labels, Type[eltype(c) for c in dt.data])
+end
 Tables.columnnames(dt::DataTable) = dt.column_labels
 Tables.getcolumn(dt::DataTable, i::Int) = dt.data[i]
 
@@ -84,13 +99,36 @@ function push_unique!(vect::Vector{String}, base::String)
     return nothing
 end
 
-
 # Issue 260
-const RESERVED = Set(["local", "global", "export", "let",
-    "for", "struct", "while", "const", "continue", "import",
-    "function", "if", "else", "try", "begin", "break", "catch",
-    "return", "using", "baremodule", "macro", "finally",
-    "module", "elseif", "end", "quote", "do"])
+const RESERVED = Set([
+    "local",
+    "global",
+    "export",
+    "let",
+    "for",
+    "struct",
+    "while",
+    "const",
+    "continue",
+    "import",
+    "function",
+    "if",
+    "else",
+    "try",
+    "begin",
+    "break",
+    "catch",
+    "return",
+    "using",
+    "baremodule",
+    "macro",
+    "finally",
+    "module",
+    "elseif",
+    "end",
+    "quote",
+    "do",
+])
 # Base's `is_id_start_char`/`is_id_char` are not public; these give the same answers through
 # the public `Base.isidentifier` (checked for every valid character up to U+2FFFF).
 _is_id_start_char(c::AbstractChar) = Base.isidentifier(string(c))
@@ -100,9 +138,11 @@ normalizename(name::Symbol) = name
 normalizename(name::AbstractString) = normalizename(String(name))   # e.g. a SubString label (#498)
 function normalizename(name::String)::Symbol
     uname = strip(Unicode.normalize(name))
-    id = Base.isidentifier(uname) ? uname : map(c->_is_id_char(c) ? c : '_', uname)
-    cleansed = string((isempty(id) || !_is_id_start_char(id[1]) || id in RESERVED) ? "_" : "", id)
-    return Symbol(replace(cleansed, r"(_)\1+"=>"_"))
+    id = Base.isidentifier(uname) ? uname : map(c -> _is_id_char(c) ? c : '_', uname)
+    cleansed = string(
+        (isempty(id) || !_is_id_start_char(id[1]) || id in RESERVED) ? "_" : "", id
+    )
+    return Symbol(replace(cleansed, r"(_)\1+" => "_"))
 end
 
 infer_eltype(v::Vector{Any}) = _infer_values_eltype(v)
@@ -123,11 +163,10 @@ function _infer_values_eltype(v::AbstractVector)
             t === Any && return Any
         end
     end
-    return hasmissing ? Union{Missing, t} : t
+    return hasmissing ? Union{Missing,t} : t
 end
 
-infer_eltype(v::Vector{T}) where T = T
-
+infer_eltype(v::Vector{T}) where {T} = T
 
 # Address issue 225
 function typed_column(v::Vector{Any})
@@ -140,14 +179,22 @@ function typed_column(v::Vector{Any})
 end
 
 function check_table_data_dimension(data::Vector)
-    isempty(data) && return
+    isempty(data) && return nothing
     for (i, col) in enumerate(data)
-        isa(col, Vector) || throw(SpreadsheetError("Data type at index $i is not a vector. Found: $(typeof(col))."))
+        isa(col, Vector) || throw(
+            SpreadsheetError(
+                "Data type at index $i is not a vector. Found: $(typeof(col))."
+            ),
+        )
     end
-    length(data) == 1 && return
+    length(data) == 1 && return nothing
     row_count = length(data[1])
     for (i, col) in enumerate(@view data[2:end])
-        length(col) == row_count || throw(SpreadsheetError("Not all columns have the same number of rows. Check column $(i+1)."))
+        length(col) == row_count || throw(
+            SpreadsheetError(
+                "Not all columns have the same number of rows. Check column $(i+1)."
+            ),
+        )
     end
 end
 
@@ -169,7 +216,11 @@ _new_column(infer_eltypes::Bool) = infer_eltypes ? Vector{Union{}}() : Any[]
 end
 
 function _widen_column!(col::Vector{T}, x::S) where {T,S}
-    W = S <: CellConcreteType && _column_type_count(T) < _MAX_COLUMN_TYPES ? Union{T,S} : Any
+    W = if S <: CellConcreteType && _column_type_count(T) < _MAX_COLUMN_TYPES
+        Union{T,S}
+    else
+        Any
+    end
     wide = Vector{W}(undef, length(col))
     copyto!(wide, col)
     push!(wide, x)
@@ -178,7 +229,17 @@ end
 
 # The number of cell value types a column's element type has collected (only cell value
 # types are collected: any other widens to `Any`).
-const _CELL_CONCRETE_TYPES = (String, Missing, Float64, Int64, Bool, Dates.Date, Dates.Time, Dates.DateTime, Dates.CompoundPeriod)
+const _CELL_CONCRETE_TYPES = (
+    String,
+    Missing,
+    Float64,
+    Int64,
+    Bool,
+    Dates.Date,
+    Dates.Time,
+    Dates.DateTime,
+    Dates.CompoundPeriod,
+)
 _column_type_count(T::Type) = count(t -> t <: T, _CELL_CONCRETE_TYPES)
 
 # The column `infer_eltypes=true` returns: its values with `infer_eltype`'s element type.
@@ -192,20 +253,33 @@ _as_vector(y) = collect(y)
 
 _sheetname_string(name::AbstractString) = String(name)
 _sheetname_string(name::Symbol) = String(name)
-_sheetname_string(name) = throw(SpreadsheetError(
-    "Sheet name must be an `AbstractString` or `Symbol`, got `$(typeof(name))`. " *
-    "Write sheets as `\"Sheet1\" => table` or `:Sheet1 => table`."))
+function _sheetname_string(name)
+    return throw(
+        SpreadsheetError(
+            "Sheet name must be an `AbstractString` or `Symbol`, got `$(typeof(name))`. " *
+            "Write sheets as `\"Sheet1\" => table` or `:Sheet1 => table`.",
+        ),
+    )
+end
 
 # The top-left cell of each of `n` sheets written by a multi-sheet `writetable`: one cell
 # (`"A3"` or a `CellRef`) for every sheet, or a vector or tuple with one per sheet.
 _anchor_ref(a::CellRef) = a
 _anchor_ref(a::AbstractString) = CellRef(String(a))
-_anchor_ref(a) = throw(SpreadsheetError(
-    "`anchor_cell` must be a cell such as `\"A3\"`, or a vector or tuple of them (one per sheet), got `$(typeof(a))`."))
+function _anchor_ref(a)
+    return throw(
+        SpreadsheetError(
+            "`anchor_cell` must be a cell such as `\"A3\"`, or a vector or tuple of them (one per sheet), got `$(typeof(a))`.",
+        ),
+    )
+end
 _sheet_anchors(a::Union{AbstractString,CellRef}, n::Integer) = fill(_anchor_ref(a), n)
 function _sheet_anchors(a::Union{AbstractVector,Tuple}, n::Integer)
-    length(a) == n || throw(SpreadsheetError(
-        "`anchor_cell` gives $(length(a)) cells for $n sheets: give one cell for every sheet, or one per sheet."))
+    length(a) == n || throw(
+        SpreadsheetError(
+            "`anchor_cell` gives $(length(a)) cells for $n sheets: give one cell for every sheet, or one per sheet.",
+        ),
+    )
     return CellRef[_anchor_ref(x) for x in a]
 end
 _sheet_anchors(a, ::Integer) = _anchor_ref(a)    # throws
@@ -221,23 +295,30 @@ function _sheet_spec_problem(t)
     return nothing
 end
 
-_is_sheet_spec_vector(x) =
-    x isa AbstractVector && !isempty(x) && all(t -> isnothing(_sheet_spec_problem(t)), x)
+function _is_sheet_spec_vector(x)
+    return x isa AbstractVector &&
+           !isempty(x) &&
+           all(t -> isnothing(_sheet_spec_problem(t)), x)
+end
 
 # The element type must be pinned: the result is re-dispatched through
 # `writetable`, and an inferred `Vector{Any}` would land back in the fallback
 # method and loop.
-_normalize_sheet_specs(x) = Tuple{String,Vector{Any},Vector{String}}[
-    (_sheetname_string(name), Any[c for c in data], [string(l) for l in labels])
-    for (name, data, labels) in x
-]
+function _normalize_sheet_specs(x)
+    return Tuple{String,Vector{Any},Vector{String}}[
+        (_sheetname_string(name), Any[c for c in data], [string(l) for l in labels]) for
+        (name, data, labels) in x
+    ]
+end
 
 function _shape_hint(x)
     if x isa AbstractVector && !isempty(x) && any(t -> t isa Tuple, x)
         i = findfirst(t -> !isnothing(_sheet_spec_problem(t)), x)
         isnothing(i) && return ""
         return "\nThis looks like a vector of `(sheetname, data, columnnames)` tuples, " *
-               "but element $i " * _sheet_spec_problem(x[i]) * "."
+               "but element $i " *
+               _sheet_spec_problem(x[i]) *
+               "."
     elseif x isa Pair
         return "\n`writetable` accepts `name => table` pairs where `name` is an " *
                "`AbstractString` or `Symbol` (got `$(typeof(x.first))`). Writing into a " *
@@ -252,7 +333,11 @@ function _table_to_arrays(x)
         colnames = collect(Symbol, Tables.columnnames(x))
         return columns, colnames
     else
-        throw(SpreadsheetError("$(typeof(x)) does not implement Tables.jl interface." * _shape_hint(x)))
+        throw(
+            SpreadsheetError(
+                "$(typeof(x)) does not implement Tables.jl interface." * _shape_hint(x)
+            ),
+        )
     end
 end
 
@@ -260,14 +345,30 @@ end
 # to fit in a sheet.
 function _check_table_shape(data, columnnames)::Int
     col_count = length(data)
-    col_count != length(columnnames) && throw(SpreadsheetError("Column count mismatch between `data` ($col_count columns) and `columnnames` ($(length(columnnames)) columns)."))
+    col_count != length(columnnames) && throw(
+        SpreadsheetError(
+            "Column count mismatch between `data` ($col_count columns) and `columnnames` ($(length(columnnames)) columns).",
+        ),
+    )
     col_count <= 0 && throw(SpreadsheetError("Can't write table with no columns."))
-    col_count > MAX_COLS && throw(SpreadsheetError("`data` contains $col_count columns, but a sheet holds at most $MAX_COLS; must reduce `data` size"))
+    col_count > MAX_COLS && throw(
+        SpreadsheetError(
+            "`data` contains $col_count columns, but a sheet holds at most $MAX_COLS; must reduce `data` size",
+        ),
+    )
     row_count = length(data[1])
-    row_count > MAX_ROWS - 1 && throw(SpreadsheetError("`data` contains $row_count rows, but a sheet holds at most $(MAX_ROWS-1) below its header row; must reduce `data` size"))
+    row_count > MAX_ROWS - 1 && throw(
+        SpreadsheetError(
+            "`data` contains $row_count rows, but a sheet holds at most $(MAX_ROWS-1) below its header row; must reduce `data` size",
+        ),
+    )
     if col_count > 1
         for c in 2:col_count
-            length(data[c]) != row_count && throw(SpreadsheetError("Row count mismatch between column 1 ($row_count rows) and column $c ($(length(data[c])) rows)."))
+            length(data[c]) != row_count && throw(
+                SpreadsheetError(
+                    "Row count mismatch between column 1 ($row_count rows) and column $c ($(length(data[c])) rows).",
+                ),
+            )
         end
     end
     return row_count

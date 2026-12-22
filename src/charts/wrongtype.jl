@@ -4,30 +4,38 @@
 
 # What to use instead, where there is an equivalent.
 const _OTHER_TYPE = Dict{Symbol,Symbol}(
-    :getLabelPosition     => :getDataLabelPosition,
-    :getChartAxisIds      => :getChartAxes,
-    :getSeriesAxisIds     => :getSeriesAxes,
-    :getSeriesData        => :getChartSeries,
-    :getChartDataBlocks   => :getChartSeries,
+    :getLabelPosition => :getDataLabelPosition,
+    :getChartAxisIds => :getChartAxes,
+    :getSeriesAxisIds => :getSeriesAxes,
+    :getSeriesData => :getChartSeries,
+    :getChartDataBlocks => :getChartSeries,
 )
 
 function _throw_wrong_type(f::Symbol, c::AbstractChart)
-    what = c isa ChartEx ? "`$f` isn't for histograms, and chart `$(c.name)` is one." :
-                           "`$f` is for histograms, and chart `$(c.name)` isn't one."
+    what = if c isa ChartEx
+        "`$f` isn't for histograms, and chart `$(c.name)` is one."
+    else
+        "`$f` is for histograms, and chart `$(c.name)` isn't one."
+    end
     use = haskey(_OTHER_TYPE, f) ? " Use `$(_OTHER_TYPE[f])` instead." : ""
-    throw(ODSError(what * use))
+    return throw(ODSError(what * use))
 end
 
 # Whether `f` has a method taking a `T` first.
-_takes(f, T::Type) = !isempty(methods(f, Tuple{T, Vararg{Any}}))
+_takes(f, T::Type) = !isempty(methods(f, Tuple{T,Vararg{Any}}))
 
 # `all = true`: some of these functions are public but not exported, which `names` gives only from Julia
 # 1.11. The internal ones start with `_`.
-for name in names(@__MODULE__; all = true)
-    (startswith(string(name), '_') || !Base.isidentifier(name) || !isdefined(@__MODULE__, name)) && continue
+for name in names(@__MODULE__; all=true)
+    (
+        startswith(string(name), '_') ||
+        !Base.isidentifier(name) ||
+        !isdefined(@__MODULE__, name)
+    ) && continue
     f = getfield(@__MODULE__, name)
     f isa Function && parentmodule(f) === (@__MODULE__) || continue
     c, cx = _takes(f, Chart), _takes(f, ChartEx)
     c == cx && continue
-    @eval $name(c::$(c ? ChartEx : Chart), args...; kwargs...) = _throw_wrong_type($(QuoteNode(name)), c)
+    @eval $name(c::$(c ? ChartEx : Chart), args...; kwargs...) =
+        _throw_wrong_type($(QuoteNode(name)), c)
 end

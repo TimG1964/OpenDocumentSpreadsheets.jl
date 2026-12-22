@@ -12,10 +12,18 @@ const SC = SheetCore
 # Code → ODF
 #
 
-const _FMT_COLOR_HEX = Dict("black" => "#000000", "blue" => "#0000ff", "cyan" => "#00ffff", "green" => "#00ff00",
-                            "magenta" => "#ff00ff", "red" => "#ff0000", "white" => "#ffffff", "yellow" => "#ffff00")
+const _FMT_COLOR_HEX = Dict(
+    "black" => "#000000",
+    "blue" => "#0000ff",
+    "cyan" => "#00ffff",
+    "green" => "#00ff00",
+    "magenta" => "#ff00ff",
+    "red" => "#ff0000",
+    "white" => "#ffffff",
+    "yellow" => "#ffff00",
+)
 
-_needs_loext(styles::StyleIndex) = (sh = styles.sheet[1]; sh !== nothing && sh.needs_loext)
+_needs_loext(styles::StyleIndex) = (sh=styles.sheet[1]; sh !== nothing && sh.needs_loext)
 
 # The padding `_c` is the text of a `<number:text loext:blank-width-char="c">`: as many spaces as
 # LibreOffice gives the width of c, from the table of `InsertBlanks` (svl/source/numbers/zformat.cxx),
@@ -23,15 +31,103 @@ _needs_loext(styles::StyleIndex) = (sh = styles.sheet[1]; sh !== nothing && sh.n
 # those spaces, so another count shows as stray characters (0_0 written with one space reads back
 # as _0\"). Measured from LibreOffice 26.8.3.1 (test/data/core/blank_widths_libreoffice.tsv).
 const _LO_BLANK_WIDTHS = (
-    1, 1, 1, 2, 2, 3, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1,     #   ! " # $ % & ' ( ) * + , - . /
-    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2,     # 0 1 2 3 4 5 6 7 8 9 : ; < = > ?
-    3, 2, 2, 2, 2, 2, 2, 3, 2, 1, 2, 2, 2, 3, 3, 3,     # @ A B C D E F G H I J K L M N O
-    2, 3, 2, 2, 2, 2, 2, 3, 2, 2, 2, 1, 1, 1, 2, 2,     # P Q R S T U V W X Y Z [ \ ] ^ _
-    1, 2, 2, 2, 2, 2, 1, 2, 2, 1, 1, 2, 1, 3, 2, 2,     # ` a b c d e f g h i j k l m n o
-    2, 2, 1, 2, 1, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2,        # p q r s t u v w x y z { | } ~
+    1,
+    1,
+    1,
+    2,
+    2,
+    3,
+    2,
+    1,
+    1,
+    1,
+    1,
+    2,
+    1,
+    1,
+    1,
+    1,     #   ! " # $ % & ' ( ) * + , - . /
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    1,
+    1,
+    2,
+    2,
+    2,
+    2,     # 0 1 2 3 4 5 6 7 8 9 : ; < = > ?
+    3,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    3,
+    2,
+    1,
+    2,
+    2,
+    2,
+    3,
+    3,
+    3,     # @ A B C D E F G H I J K L M N O
+    2,
+    3,
+    2,
+    2,
+    2,
+    2,
+    2,
+    3,
+    2,
+    2,
+    2,
+    1,
+    1,
+    1,
+    2,
+    2,     # P Q R S T U V W X Y Z [ \ ] ^ _
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    1,
+    2,
+    2,
+    1,
+    1,
+    2,
+    1,
+    3,
+    2,
+    2,     # ` a b c d e f g h i j k l m n o
+    2,
+    2,
+    1,
+    2,
+    1,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    1,
+    1,
+    1,
+    2,        # p q r s t u v w x y z { | } ~
 )
 _lo_blank_width(c::Char) = ' ' <= c <= '~' ? _LO_BLANK_WIDTHS[c - ' ' + 1] : 2
-
 
 # One section as a data style: its element, attributes, children, and whether it uses
 # LibreOffice's `loext:` attributes.
@@ -42,17 +138,30 @@ struct _OdfSection
     loext::Bool
 end
 
-_ds_body(s::_OdfSection, maps::AbstractString = "") =
-    "<$(s.element) style:name=\"\$NAME\"$(s.attrs)>$(s.inner)$(maps)</$(s.element)>"
+function _ds_body(s::_OdfSection, maps::AbstractString="")
+    return "<$(s.element) style:name=\"\$NAME\"$(s.attrs)>$(s.inner)$(maps)</$(s.element)>"
+end
 
 # The placeholders of a number part as LibreOffice's `number:number` attributes.
 function _number_attrs(toks, digits::Vector{Int}, ipoint, thousands::Bool, scale::Int)
     intd = [k for k in digits if ipoint === nothing || k < ipoint]
     decd = [k for k in digits if ipoint !== nothing && k > ipoint]
     io = IOBuffer()
-    print(io, " number:decimal-places=\"", length(decd), "\" number:min-decimal-places=\"", count(k -> toks[k].text == "0", decd), "\"")
+    print(
+        io,
+        " number:decimal-places=\"",
+        length(decd),
+        "\" number:min-decimal-places=\"",
+        count(k -> toks[k].text == "0", decd),
+        "\"",
+    )
     if any(k -> toks[k].text != "0", decd)
-        print(io, " number:decimal-replacement=\"", any(k -> toks[k].text == "?", decd) ? " " : "", "\"")
+        print(
+            io,
+            " number:decimal-replacement=\"",
+            any(k -> toks[k].text == "?", decd) ? " " : "",
+            "\"",
+        )
     end
     nblank = count(k -> toks[k].text == "?", intd)
     print(io, " number:min-integer-digits=\"", count(k -> toks[k].text != "#", intd), "\"")
@@ -71,16 +180,28 @@ function _numeric_element(toks, run::UnitRange{Int})
     if iexp !== nothing
         iexp = run[iexp]
         p = SC._number_parts(toks, iexp - 1)
-        digits = [k for k in first(run):iexp-1 if toks[k].kind == :digit]
+        digits = [k for k in first(run):(iexp - 1) if toks[k].kind == :digit]
         intd = [k for k in digits if p.ipoint === nothing || k < p.ipoint]
         decd = [k for k in digits if p.ipoint !== nothing && k > p.ipoint]
-        expd = count(k -> toks[k].kind == :digit, iexp+1:stop)
-        interval = any(k -> toks[k].text == "#", intd) || length(intd) > 1 ? length(intd) : 1
-        return string("<number:scientific-number number:decimal-places=\"", length(decd), "\" number:min-decimal-places=\"",
-                      count(k -> toks[k].text == "0", decd), "\" number:min-integer-digits=\"",
-                      max(1, count(k -> toks[k].text == "0", intd)), "\" number:min-exponent-digits=\"", expd,
-                      "\" number:exponent-interval=\"", interval, "\" number:forced-exponent-sign=\"",
-                      toks[iexp].text == "E+", "\"/>"), false
+        expd = count(k -> toks[k].kind == :digit, (iexp + 1):stop)
+        interval =
+            any(k -> toks[k].text == "#", intd) || length(intd) > 1 ? length(intd) : 1
+        return string(
+            "<number:scientific-number number:decimal-places=\"",
+            length(decd),
+            "\" number:min-decimal-places=\"",
+            count(k -> toks[k].text == "0", decd),
+            "\" number:min-integer-digits=\"",
+            max(1, count(k -> toks[k].text == "0", intd)),
+            "\" number:min-exponent-digits=\"",
+            expd,
+            "\" number:exponent-interval=\"",
+            interval,
+            "\" number:forced-exponent-sign=\"",
+            toks[iexp].text == "E+",
+            "\"/>",
+        ),
+        false
     end
     islash = SC._fraction_slash(toks)
     if islash !== nothing && islash in run
@@ -88,23 +209,45 @@ function _numeric_element(toks, run::UnitRange{Int})
         while numstart > first(run) && toks[numstart - 1].kind == :digit
             numstart -= 1
         end
-        intd = [k for k in first(run):numstart-1 if toks[k].kind == :digit]
-        num = numstart:islash-1
+        intd = [k for k in first(run):(numstart - 1) if toks[k].kind == :digit]
+        num = numstart:(islash - 1)
         denend = islash + 1
-        while denend < stop && (toks[denend + 1].kind == :digit || (toks[denend + 1].kind == :lit && all(isdigit, toks[denend + 1].text)))
+        while denend < stop && (
+            toks[denend + 1].kind == :digit ||
+            (toks[denend + 1].kind == :lit && all(isdigit, toks[denend + 1].text))
+        )
             denend += 1
         end
-        den = islash+1:denend
+        den = (islash + 1):denend
         io = IOBuffer()
         print(io, "<number:fraction")
-        isempty(intd) || print(io, " number:min-integer-digits=\"", count(k -> toks[k].text == "0", intd), "\"")
-        print(io, " number:min-numerator-digits=\"", length(num), "\" loext:max-numerator-digits=\"", length(num), "\"")
+        isempty(intd) || print(
+            io,
+            " number:min-integer-digits=\"",
+            count(k -> toks[k].text == "0", intd),
+            "\"",
+        )
+        print(
+            io,
+            " number:min-numerator-digits=\"",
+            length(num),
+            "\" loext:max-numerator-digits=\"",
+            length(num),
+            "\"",
+        )
         z = count(k -> toks[k].text == "0", num)
         z > 0 && print(io, " loext:zeros-numerator-digits=\"", z, "\"")
         if toks[first(den)].kind == :lit
             print(io, " number:denominator-value=\"", join(toks[k].text for k in den), "\"")
         else
-            print(io, " number:min-denominator-digits=\"", length(den), "\" number:max-denominator-value=\"", big(10)^length(den) - 1, "\"")   # BigInt: 10^19 passes Int64
+            print(
+                io,
+                " number:min-denominator-digits=\"",
+                length(den),
+                "\" number:max-denominator-value=\"",
+                big(10)^length(den) - 1,
+                "\"",
+            )   # BigInt: 10^19 passes Int64
         end
         print(io, "/>")
         return String(take!(io)), true
@@ -117,11 +260,24 @@ function _numeric_element(toks, run::UnitRange{Int})
     intd = [k for k in digits if p.ipoint === nothing || k < p.ipoint]
     emb = IOBuffer()
     for k in run
-        (toks[k].kind === :lit && !isempty(intd) && first(intd) < k < last(intd)) || continue
-        print(emb, "<number:embedded-text number:position=\"", count(>(k), intd), "\">", _xtext(toks[k].text), "</number:embedded-text>")
+        (toks[k].kind === :lit && !isempty(intd) && first(intd) < k < last(intd)) ||
+            continue
+        print(
+            emb,
+            "<number:embedded-text number:position=\"",
+            count(>(k), intd),
+            "\">",
+            _xtext(toks[k].text),
+            "</number:embedded-text>",
+        )
     end
     e = String(take!(emb))
-    return isempty(e) ? "<number:number$(attrs)/>" : "<number:number$(attrs)>$(e)</number:number>", loext
+    return if isempty(e)
+        "<number:number$(attrs)/>"
+    else
+        "<number:number$(attrs)>$(e)</number:number>"
+    end,
+    loext
 end
 
 # A date or time part.
@@ -132,8 +288,16 @@ function _date_element(t)::Union{Nothing,String}
     if k === :date && !isempty(s)
         c = s[1]
         c in ('y', 'e', 'b') && return "<number:year$(long(c == 'y' && n > 2))/>"
-        c == 'm' && return n >= 3 ? "<number:month$(long(n == 4)) number:textual=\"true\"/>" : "<number:month$(long(n == 2))/>"
-        c == 'd' && return n >= 3 ? "<number:day-of-week$(long(n >= 4))/>" : "<number:day$(long(n == 2))/>"
+        c == 'm' && return if n >= 3
+            "<number:month$(long(n == 4)) number:textual=\"true\"/>"
+        else
+            "<number:month$(long(n == 2))/>"
+        end
+        c == 'd' && return if n >= 3
+            "<number:day-of-week$(long(n >= 4))/>"
+        else
+            "<number:day$(long(n == 2))/>"
+        end
         c == 'h' && return "<number:hours$(long(n >= 2))/>"
         c == 's' && return "<number:seconds$(long(n >= 2))/>"
         return nothing                                   # g: an era, which ODF writes otherwise
@@ -141,7 +305,13 @@ function _date_element(t)::Union{Nothing,String}
         return "<number:minutes$(long(n >= 2))/>"
     elseif k === :elapsed
         c = s[1]
-        tag = c == 'h' ? "hours" : c == 'm' ? "minutes" : "seconds"
+        tag = if c == 'h'
+            "hours"
+        elseif c == 'm'
+            "minutes"
+        else
+            "seconds"
+        end
         return "<number:$tag$(long(n >= 2))/>"
     elseif k === :ampm
         return "<number:am-pm/>"
@@ -154,17 +324,36 @@ function _odf_section(sec, raw::AbstractString)
     io = IOBuffer()
     loext = false
     m = match(r"\[(black|blue|cyan|green|magenta|red|white|yellow)\]"i, raw)
-    m === nothing || print(io, "<style:text-properties fo:color=\"", _FMT_COLOR_HEX[lowercase(m.captures[1])], "\"/>")
+    m === nothing || print(
+        io,
+        "<style:text-properties fo:color=\"",
+        _FMT_COLOR_HEX[lowercase(m.captures[1])],
+        "\"/>",
+    )
     cur = match(r"\[\$([^\]\-]*)", raw)
-    currency = cur === nothing || isempty(cur.captures[1]) ? nothing : String(cur.captures[1])
+    currency =
+        cur === nothing || isempty(cur.captures[1]) ? nothing : String(cur.captures[1])
     lit = IOBuffer()
-    flush_text() = (s = String(take!(lit)); isempty(s) || print(io, "<number:text>", _xtext(s), "</number:text>"))
+    flush_text() = (
+        s=String(take!(lit));
+        isempty(s) || print(io, "<number:text>", _xtext(s), "</number:text>")
+    )
     hastext = sec.hastext && !any(t -> t.kind === :digit, toks)
     general = any(t -> t.kind === :general, toks)
     element = if hastext
         "number:text-style"
     elseif sec.isdate
-        any(t -> t.kind === :date && !isempty(t.text) && t.text[1] in ('y', 'm', 'd', 'e', 'b'), toks) ? "number:date-style" : "number:time-style"
+        if any(
+            t ->
+                t.kind === :date &&
+                !isempty(t.text) &&
+                t.text[1] in ('y', 'm', 'd', 'e', 'b'),
+            toks,
+        )
+            "number:date-style"
+        else
+            "number:time-style"
+        end
     elseif any(t -> t.kind === :percent, toks)
         "number:percentage-style"
     elseif currency !== nothing
@@ -172,7 +361,11 @@ function _odf_section(sec, raw::AbstractString)
     else
         "number:number-style"
     end
-    attrs = sec.isdate && any(t -> t.kind === :elapsed, toks) ? " number:truncate-on-overflow=\"false\"" : ""
+    attrs = if sec.isdate && any(t -> t.kind === :elapsed, toks)
+        " number:truncate-on-overflow=\"false\""
+    else
+        ""
+    end
     digits = findall(t -> t.kind in (:digit, :exp), toks)
     run = if sec.isdate || hastext || general || isempty(digits)
         1:0
@@ -181,7 +374,10 @@ function _odf_section(sec, raw::AbstractString)
         islash = SC._fraction_slash(toks)
         if islash !== nothing && islash > first(digits)     # a fixed denominator is part of the fraction
             stop = islash + 1
-            while stop < length(toks) && (toks[stop + 1].kind == :digit || (toks[stop + 1].kind == :lit && all(isdigit, toks[stop + 1].text)))
+            while stop < length(toks) && (
+                toks[stop + 1].kind == :digit ||
+                (toks[stop + 1].kind == :lit && all(isdigit, toks[stop + 1].text))
+            )
                 stop += 1
             end
         end
@@ -197,15 +393,23 @@ function _odf_section(sec, raw::AbstractString)
             if k == first(run)
                 flush_text()
                 el, lx = _numeric_element(toks, run)
-                print(io, el); loext |= lx
+                print(io, el)
+                loext |= lx
             end
             # a percent sign or literal inside the number part (other than a fraction's) stays text
             if t.kind === :percent
-                flush_text(); print(lit, "%")
+                flush_text()
+                print(lit, "%")
             end
         elseif t.kind === :lit
             if currency !== nothing && t.text == currency
-                flush_text(); print(io, "<number:currency-symbol>", _xtext(currency), "</number:currency-symbol>")
+                flush_text()
+                print(
+                    io,
+                    "<number:currency-symbol>",
+                    _xtext(currency),
+                    "</number:currency-symbol>",
+                )
                 currency = nothing
             else
                 print(lit, t.text)
@@ -215,21 +419,35 @@ function _odf_section(sec, raw::AbstractString)
         elseif t.kind in (:point, :comma, :digit)
             print(lit, t.text)
         elseif t.kind === :pad
-            flush_text(); loext = true
-            print(io, "<number:text loext:blank-width-char=\"", _xattr(t.text), "\">",
-                  " "^_lo_blank_width(first(t.text)), "</number:text>")
+            flush_text()
+            loext = true
+            print(
+                io,
+                "<number:text loext:blank-width-char=\"",
+                _xattr(t.text),
+                "\">",
+                " "^_lo_blank_width(first(t.text)),
+                "</number:text>",
+            )
         elseif t.kind === :fill
-            flush_text(); print(io, "<number:fill-character>", _xtext(t.text), "</number:fill-character>")
+            flush_text()
+            print(io, "<number:fill-character>", _xtext(t.text), "</number:fill-character>")
         elseif t.kind === :text
-            flush_text(); print(io, "<number:text-content/>")
+            flush_text()
+            print(io, "<number:text-content/>")
         elseif t.kind === :general
-            flush_text(); print(io, "<number:number number:min-integer-digits=\"1\"/>")
+            flush_text()
+            print(io, "<number:number number:min-integer-digits=\"1\"/>")
         elseif t.kind === :fracsec
             # the decimals of the seconds before it
             flush_text()
             s = String(take!(io))
             r = findlast("<number:seconds", s)
-            s = r === nothing ? s : s[1:last(r)] * " number:decimal-places=\"$(t.text)\"" * s[last(r)+1:end]
+            s = if r === nothing
+                s
+            else
+                s[1:last(r)] * " number:decimal-places=\"$(t.text)\"" * s[(last(r) + 1):end]
+            end
             print(io, s)
         else
             el = _date_element(t)
@@ -242,7 +460,9 @@ function _odf_section(sec, raw::AbstractString)
 end
 
 # (whole numbers as Int64 digits while exact: an `Int` threw past 2^31 on a 32-bit build)
-_cond_text((op, x)) = "value()" * op * (isinteger(x) && abs(x) < 2.0^53 ? string(Int64(x)) : string(x))
+function _cond_text((op, x))
+    return "value()" * op * (isinteger(x) && abs(x) < 2.0^53 ? string(Int64(x)) : string(x))
+end
 
 """
     numfmt_to_odf(code) -> (sections, main)
@@ -251,28 +471,40 @@ The data styles of a format code: the conditional ones, as `(condition, _OdfSect
 map order, and the main one. `nothing` for `General` (no data style).
 """
 function numfmt_to_odf(code::AbstractString)
-    secs = SC._parse_numfmt(code; strict = true)
+    secs = SC._parse_numfmt(code; strict=true)
     secs === nothing && throw(ODSError("`$code` is not a valid number format."))
     raws = something(SC._split_sections(code))
     length(secs) == 1 && all(t -> t.kind === :general, secs[1].tokens) && return nothing
     od = [_odf_section(s, r) for (s, r) in zip(secs, raws)]
     textsec = SC._text_section(secs)
-    numeric = textsec === nothing ? collect(1:length(secs)) : collect(1:length(secs)-1)
+    numeric = textsec === nothing ? collect(1:length(secs)) : collect(1:(length(secs) - 1))
     maps = Tuple{String,_OdfSection}[]
     isempty(numeric) && return maps, od[end]                   # text only (`@`)
     if any(i -> secs[i].condition !== nothing, numeric)
         rest = [i for i in numeric if secs[i].condition === nothing]
         for i in numeric
-            secs[i].condition === nothing || push!(maps, (_cond_text(secs[i].condition), od[i]))
+            secs[i].condition === nothing ||
+                push!(maps, (_cond_text(secs[i].condition), od[i]))
         end
-        main = textsec === nothing ? (isempty(rest) ? od[numeric[end]] : od[rest[1]]) : od[end]
+        main =
+            textsec === nothing ? (isempty(rest) ? od[numeric[end]] : od[rest[1]]) : od[end]
         textsec === nothing || foreach(i -> push!(maps, ("value()>=0", od[i])), rest)
         return maps, main
     end
     n = length(numeric)
-    conds = n == 1 ? (textsec === nothing ? String[] : ["value()>=0", "value()<0"]) :
-            n == 2 ? (textsec === nothing ? ["value()>=0"] : ["value()>=0", "value()<0"]) :
-                     (textsec === nothing ? ["value()>0", "value()<0"] : ["value()>0", "value()<0", "value()=0"])
+    conds = if n == 1
+        (textsec === nothing ? String[] : ["value()>=0", "value()<0"])
+    elseif n == 2
+        (textsec === nothing ? ["value()>=0"] : ["value()>=0", "value()<0"])
+    else
+        (
+            if textsec === nothing
+                ["value()>0", "value()<0"]
+            else
+                ["value()>0", "value()<0", "value()=0"]
+            end
+        )
+    end
     if textsec === nothing
         for (j, c) in enumerate(conds)
             push!(maps, (c, od[numeric[j]]))
@@ -288,11 +520,20 @@ end
 # What the read path knows of a data style (styleindex.jl), from its XML and that of the
 # styles its maps apply.
 function _data_info(main::AbstractString, others::Vector{String})
-    xml = string("<office:document-styles><office:styles>", join(others), replace(main, "\$NAME" => "odsf-info"),
-                 "</office:styles></office:document-styles>")
+    xml = string(
+        "<office:document-styles><office:styles>",
+        join(others),
+        replace(main, "\$NAME" => "odsf-info"),
+        "</office:styles></office:document-styles>",
+    )
     raw = Dict{String,_RawDataStyle}()
-    _scan_styles!(raw, Dict{String,Tuple{Union{Nothing,String},Union{Nothing,String}}}(), Ref{Union{Nothing,String}}(nothing),
-                  Set{String}(), xml)
+    _scan_styles!(
+        raw,
+        Dict{String,Tuple{Union{Nothing,String},Union{Nothing,String}}}(),
+        Ref{Union{Nothing,String}}(nothing),
+        Set{String}(),
+        xml,
+    )
     return _resolve_data_style(raw, "odsf-info", 0)
 end
 
@@ -317,7 +558,14 @@ function add_number_format!(styles::StyleIndex, code::AbstractString)
             b = _ds_body(s)
             nm = add_data_style!(styles, b, _data_info(b, String[]))
             push!(others, replace(sh.datastyles[nm], "\$NAME" => nm))
-            print(mapxml, "<style:map style:condition=\"", _xattr(cond), "\" style:apply-style-name=\"", _xattr(nm), "\"/>")
+            print(
+                mapxml,
+                "<style:map style:condition=\"",
+                _xattr(cond),
+                "\" style:apply-style-name=\"",
+                _xattr(nm),
+                "\"/>",
+            )
         end
         body = _ds_body(main, String(take!(mapxml)))
         (main.loext || any(s -> s[2].loext, maps)) && (sh.needs_loext = true)
@@ -358,27 +606,29 @@ function _blank_code(b::AbstractString, s::AbstractString, datelike::Bool)
         while j <= length(cs) && isdigit(cs[j])
             j += 1
         end
-        pos = j > i + 1 ? something(tryparse(Int, String(cs[i+1:j-1])), -1) : 0
+        pos = j > i + 1 ? something(tryparse(Int, String(cs[(i + 1):(j - 1)])), -1) : 0
         push!(pads, (pos, c))
         i = j < length(cs) && cs[j] == '_' ? j + 1 : j   # the separator before the next one
     end
-    sort!(pads; by = first)
+    sort!(pads; by=first)
     chars = collect(s)
     out = IOBuffer()
     at = 0                                    # the characters of `s` already consumed
     for (pos, c) in pads
         n = _lo_blank_width(c)
-        if pos < at || pos + n > length(chars) || any(!=(' '), chars[pos+1:pos+n])
+        if pos < at || pos + n > length(chars) || any(!=(' '), chars[(pos + 1):(pos + n)])
             return join(("_" * c for (_, c) in pads))
         end
-        print(out, _code_literal(String(chars[at+1:pos]), datelike), "_", c)
+        print(out, _code_literal(String(chars[(at + 1):pos]), datelike), "_", c)
         at = pos + n
     end
-    print(out, _code_literal(String(chars[at+1:end]), datelike))
+    print(out, _code_literal(String(chars[(at + 1):end]), datelike))
     return String(take!(out))
 end
 
-_attrs_dict(c) = Dict{String,String}(String(k) => String(v) for (k, v) in XML.eachattribute!(c))
+function _attrs_dict(c)
+    return Dict{String,String}(String(k) => String(v) for (k, v) in XML.eachattribute!(c))
+end
 # A digit count or position from a file: as Int64 (the same on a 32-bit build), and at most 255,
 # so a count of a billion digits builds no gigabyte code
 _int_attr(a, k, d) = _file_count(get(a, k, ""), d, 0, 255)
@@ -392,7 +642,11 @@ function _number_code(a::Dict{String,String})
     blank = _int_attr(a, "loext:max-blank-integer-digits", 0)
     int = "?"^min(blank, mi) * "0"^max(mi - blank, 0)
     if get(a, "number:grouping", "false") == "true"            # #,##0 / #,### / 0,000
-        int = length(int) <= 3 ? "#," * lpad(int, 3, '#') : int[1:end-3] * "," * int[end-2:end]
+        int = if length(int) <= 3
+            "#," * lpad(int, 3, '#')
+        else
+            int[1:(end - 3)] * "," * int[(end - 2):end]
+        end
     end
     isempty(int) && (int = "#")
     dec = "0"^nmin * (repl == " " ? "?" : "#")^max(nd - nmin, 0)
@@ -409,7 +663,10 @@ function _scientific_code(a::Dict{String,String})
     int = iv > mi ? "#"^(iv - mi) * "0"^mi : "0"^mi
     dec = "0"^nmin * "#"^max(nd - nmin, 0)
     sign = get(a, "number:forced-exponent-sign", "true") == "false" ? "E-" : "E+"
-    return int * (isempty(dec) ? "" : "." * dec) * sign * "0"^max(_int_attr(a, "number:min-exponent-digits", 2), 1)
+    return int *
+           (isempty(dec) ? "" : "." * dec) *
+           sign *
+           "0"^max(_int_attr(a, "number:min-exponent-digits", 2), 1)
 end
 
 function _fraction_code(a::Dict{String,String})
@@ -417,7 +674,8 @@ function _fraction_code(a::Dict{String,String})
     # an integer part: LibreOffice writes min-integer-digits="1" for `0/100` too (which has
     # none, and a zero numerator digit), so that case is read as no integer part
     mi = _int_attr(a, "number:min-integer-digits", 0)
-    if haskey(a, "number:min-integer-digits") && !(mi > 0 && haskey(a, "loext:zeros-numerator-digits"))
+    if haskey(a, "number:min-integer-digits") &&
+        !(mi > 0 && haskey(a, "loext:zeros-numerator-digits"))
         print(io, mi == 0 ? "#" : "0"^mi, " ")
     end
     nn = max(_int_attr(a, "number:min-numerator-digits", 1), 1)
@@ -441,22 +699,27 @@ function _style_code(xml::AbstractString)
     top = _attrs_dict(c)
     datelike = tag in ("number:date-style", "number:time-style")
     # hours, minutes or seconds that count past a day: the first of them is in brackets
-    elapsed = tag == "number:time-style" && get(top, "number:truncate-on-overflow", "true") == "false"
+    elapsed =
+        tag == "number:time-style" &&
+        get(top, "number:truncate-on-overflow", "true") == "false"
     io = IOBuffer()
     maps = Tuple{String,String}[]
     XML.for_each_child!(c) do ch
-        XML.nodetype(ch) === XML.Element || return
+        XML.nodetype(ch) === XML.Element || return nothing
         t = XML.tag(ch)
         a = _attrs_dict(ch)
         # (`return`: the element's children were consumed, so there is no `skip_element!` after them)
         if t == "style:text-properties"
             col = get(a, "fo:color", "")
-            haskey(_HEX_COLOR_NAME, lowercase(col)) && print(io, "[", _HEX_COLOR_NAME[lowercase(col)], "]")
+            haskey(_HEX_COLOR_NAME, lowercase(col)) &&
+                print(io, "[", _HEX_COLOR_NAME[lowercase(col)], "]")
         elseif t == "style:map"
-            push!(maps, (get(a, "style:condition", ""), get(a, "style:apply-style-name", "")))
+            push!(
+                maps, (get(a, "style:condition", ""), get(a, "style:apply-style-name", ""))
+            )
         elseif t == "number:number"
             print(io, _embedded_text_code(ch, _number_code(a)))
-            return
+            return nothing
         elseif t == "number:scientific-number"
             print(io, _scientific_code(a))
         elseif t == "number:fraction"
@@ -471,13 +734,13 @@ function _style_code(xml::AbstractString)
             else
                 print(io, _code_literal(s, datelike))
             end
-            return
+            return nothing
         elseif t == "number:fill-character"
             print(io, "*", first(_element_text(ch) * " ", 1))
-            return
+            return nothing
         elseif t == "number:currency-symbol"
             print(io, "[\$", _element_text(ch), "]")
-            return
+            return nothing
         elseif t == "number:text-content"
             print(io, "@")
         elseif t == "number:boolean"
@@ -486,7 +749,7 @@ function _style_code(xml::AbstractString)
             print(io, _date_code(t, a, elapsed))
             t in ("number:hours", "number:minutes", "number:seconds") && (elapsed = false)
         end
-        XML.skip_element!(ch)
+        return XML.skip_element!(ch)
     end
     return String(take!(io)), maps
 end
@@ -511,7 +774,7 @@ end
 function _embedded_text_code(c::XML.Cursor, code::String)
     texts = Tuple{Int,String}[]
     XML.for_each_child!(c) do e
-        XML.nodetype(e) === XML.Element || return
+        XML.nodetype(e) === XML.Element || return nothing
         if XML.tag(e) == "number:embedded-text"
             pos = _int_attr(_attrs_dict(e), "number:position", 0)
             push!(texts, (pos, _element_text(e)))
@@ -519,14 +782,14 @@ function _embedded_text_code(c::XML.Cursor, code::String)
             XML.skip_element!(e)
         end
     end
-    for (pos, s) in sort(texts; by = first, rev = true)
+    for (pos, s) in sort(texts; by=first, rev=true)
         at = something(findfirst('.', code), lastindex(code) + 1) - 1
         n = 0
         while at >= 1 && n < pos
             code[at] in ('0', '#', '?') && (n += 1)
             at -= 1
         end
-        code = code[1:at] * _code_literal(s, false) * code[at+1:end]
+        code = code[1:at] * _code_literal(s, false) * code[(at + 1):end]
     end
     return code
 end
@@ -542,9 +805,18 @@ function _date_code(tag::AbstractString, attrs, elapsed::Bool)
     tag == "number:day" && return long ? "dd" : "d"
     tag == "number:day-of-week" && return long ? "dddd" : "ddd"
     if tag in ("number:hours", "number:minutes", "number:seconds")
-        s = (tag == "number:hours" ? "h" : tag == "number:minutes" ? "m" : "s")^(long ? 2 : 1)
+        s = (
+            if tag == "number:hours"
+                "h"
+            elseif tag == "number:minutes"
+                "m"
+            else
+                "s"
+            end
+        )^(long ? 2 : 1)
         elapsed && (s = "[" * s * "]")
-        decimals = tag == "number:seconds" ? _int_attr(attrs, "number:decimal-places", 0) : 0
+        decimals =
+            tag == "number:seconds" ? _int_attr(attrs, "number:decimal-places", 0) : 0
         return decimals > 0 ? s * "." * "0"^decimals : s
     end
     tag == "number:am-pm" && return "AM/PM"
@@ -554,7 +826,9 @@ function _date_code(tag::AbstractString, attrs, elapsed::Bool)
     return ""
 end
 
-const _STD_MAPS = (["value()>=0"], ["value()>0", "value()<0"], ["value()>0", "value()<0", "value()=0"])
+const _STD_MAPS = (
+    ["value()>=0"], ["value()>0", "value()<0"], ["value()>0", "value()<0", "value()=0"]
+)
 
 """
     data_style_code(sh::StyleSheet, name) -> String
@@ -563,7 +837,10 @@ The format code of data style `name` (`"General"` for none or an unknown one).
 """
 function data_style_code(sh::StyleSheet, name::AbstractString)
     (isempty(name) || !haskey(sh.datastyles, name)) && return "General"
-    return _mapped_style_code(replace(sh.datastyles[name], "\$NAME" => _xattr(name)), n -> get(sh.datastyles, n, "<x/>"))
+    return _mapped_style_code(
+        replace(sh.datastyles[name], "\$NAME" => _xattr(name)),
+        n -> get(sh.datastyles, n, "<x/>"),
+    )
 end
 
 # The format code of a data style's XML, with the styles its `style:map`s apply (`lookup(name)`, the
@@ -573,8 +850,9 @@ function _mapped_style_code(xml::AbstractString, lookup)
     isempty(maps) && return isempty(main) ? "General" : main
     conds = [replace(c, " " => "") for (c, _) in maps]
     secs = [first(_style_code(lookup(n))) for (_, n) in maps]
-    std = any(s -> conds == s, _STD_MAPS) ||
-          (length(conds) == 2 && conds == ["value()>=0", "value()<0"] && secs[1] == secs[2])
+    std =
+        any(s -> conds == s, _STD_MAPS) ||
+        (length(conds) == 2 && conds == ["value()>=0", "value()<0"] && secs[1] == secs[2])
     if std
         conds == ["value()>=0", "value()<0"] && (secs = secs[1:1])          # one number section, then text
         return join([secs; main], ';')
@@ -582,7 +860,14 @@ function _mapped_style_code(xml::AbstractString, lookup)
     parts = String[]
     for (c, s) in zip(conds, secs)
         m = match(r"^value\(\)(<=|>=|<>|!=|<|>|=)(.+)$", c)
-        push!(parts, m === nothing ? s : "[" * replace(m.captures[1], "!=" => "<>") * m.captures[2] * "]" * s)
+        push!(
+            parts,
+            if m === nothing
+                s
+            else
+                "[" * replace(m.captures[1], "!=" => "<>") * m.captures[2] * "]" * s
+            end,
+        )
     end
     return join([parts; main], ';')
 end

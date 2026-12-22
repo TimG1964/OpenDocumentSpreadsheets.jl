@@ -21,7 +21,7 @@
 
 struct _FmtToken
     kind::Symbol     # :lit :pad :fill :text :digit :point :comma :percent :exp :general
-                     # :date :minute :elapsed :ampm :fracsec
+    # :date :minute :elapsed :ampm :fracsec
     text::String
 end
 
@@ -81,20 +81,20 @@ function _tokenize_section(sec::AbstractString, strict::Bool)::Union{Nothing,_Fm
         step = 1                       # characters this token takes
         if c == '"'
             j = findnext(==('"'), chars, i + 1)
-            lit(String(chars[i+1:j-1]))
+            lit(String(chars[(i + 1):(j - 1)]))
             step = j - i + 1
         elseif c in ('\\', '!')
-            lit(chars[i+1])
+            lit(chars[i + 1])
             step = 2
         elseif c == '_'
-            push!(toks, _FmtToken(:pad, string(chars[i+1])))
+            push!(toks, _FmtToken(:pad, string(chars[i + 1])))
             step = 2
         elseif c == '*'
-            push!(toks, _FmtToken(:fill, string(chars[i+1])))
+            push!(toks, _FmtToken(:fill, string(chars[i + 1])))
             step = 2
         elseif c == '['
             j = findnext(==(']'), chars, i + 1)
-            b = String(chars[i+1:j-1])
+            b = String(chars[(i + 1):(j - 1)])
             step = j - i + 1
             lb = lowercase(b)
             m = match(_FMT_CONDITION, b)
@@ -105,7 +105,9 @@ function _tokenize_section(sec::AbstractString, strict::Bool)::Union{Nothing,_Fm
             elseif startswith(b, '$')
                 symbol = first(split(b[2:end], '-'))     # [$€-x-euro2] shows €; [$-409] nothing
                 isempty(symbol) || lit(symbol)
-            elseif strict && !(lb in _FMT_COLORS || occursin(r"^(color\s*\d+|dbnum\d|natnum\d+)$", lb))
+            elseif strict && !(
+                lb in _FMT_COLORS || occursin(r"^(color\s*\d+|dbnum\d|natnum\d+)$", lb)
+            )
                 return nothing                           # Excel refuses another word, such as [Purple]
             end                                          # colours ([Red], [Color10]) and others show nothing
         elseif c == '@'
@@ -118,23 +120,23 @@ function _tokenize_section(sec::AbstractString, strict::Bool)::Union{Nothing,_Fm
             push!(toks, _FmtToken(:percent, "%"))
         elseif c == ','
             push!(toks, _FmtToken(:comma, ","))
-        elseif lc == 'e' && i < n && chars[i+1] in ('+', '-')
-            push!(toks, _FmtToken(:exp, string('E', chars[i+1])))
+        elseif lc == 'e' && i < n && chars[i + 1] in ('+', '-')
+            push!(toks, _FmtToken(:exp, string('E', chars[i + 1])))
             step = 2
         elseif lc == 'g' && lowercase(String(chars[i:min(n, i + 6)])) == "general"
             push!(toks, _FmtToken(:general, "General"))
             step = 7
         elseif lc == 'a' && uppercase(String(chars[i:min(n, i + 4)])) == "AM/PM"
-            push!(toks, _FmtToken(:ampm, String(chars[i:i+4])))
+            push!(toks, _FmtToken(:ampm, String(chars[i:(i + 4)])))
             step = 5
         elseif lc == 'a' && uppercase(String(chars[i:min(n, i + 2)])) == "A/P"
-            push!(toks, _FmtToken(:ampm, String(chars[i:i+2])))
+            push!(toks, _FmtToken(:ampm, String(chars[i:(i + 2)])))
             step = 3
-        elseif lc == 'b' && i < n && chars[i+1] in ('1', '2')
+        elseif lc == 'b' && i < n && chars[i + 1] in ('1', '2')
             push!(toks, _FmtToken(:date, ""))            # B1 or B2 chooses a calendar, showing nothing
             step = 2
         elseif lc in ('y', 'm', 'd', 'h', 's', 'e', 'g', 'b')
-            while i + step <= n && lowercase(chars[i+step]) == lc
+            while i + step <= n && lowercase(chars[i + step]) == lc
                 step += 1
             end
             push!(toks, _FmtToken(:date, lc^step))
@@ -157,15 +159,15 @@ function _mark_time_tokens!(toks::Vector{_FmtToken})
     for (k, i) in enumerate(timeish)
         t = toks[i]
         (t.kind == :date && t.text in ("m", "mm")) || continue
-        before = k > 1 && startswith(toks[timeish[k-1]].text, 'h')
-        after = k < length(timeish) && startswith(toks[timeish[k+1]].text, 's')
+        before = k > 1 && startswith(toks[timeish[k - 1]].text, 'h')
+        after = k < length(timeish) && startswith(toks[timeish[k + 1]].text, 's')
         (before || after) && (toks[i] = _FmtToken(:minute, t.text))
     end
     i = 1
     while i <= length(toks)
-        if toks[i].kind == :point && i < length(toks) && toks[i+1].kind == :digit
+        if toks[i].kind == :point && i < length(toks) && toks[i + 1].kind == :digit
             j = i
-            while j < length(toks) && toks[j+1].kind == :digit && toks[j+1].text == "0"
+            while j < length(toks) && toks[j + 1].kind == :digit && toks[j + 1].text == "0"
                 j += 1
             end
             splice!(toks, i:j, [_FmtToken(:fracsec, string(j - i))])
@@ -176,7 +178,9 @@ function _mark_time_tokens!(toks::Vector{_FmtToken})
 end
 
 # A format code's sections, or `nothing` if it is not valid.
-function _parse_numfmt(code::AbstractString; strict::Bool=false)::Union{Nothing,Vector{_FmtSection}}
+function _parse_numfmt(
+    code::AbstractString; strict::Bool=false
+)::Union{Nothing,Vector{_FmtSection}}
     parts = _split_sections(code)
     isnothing(parts) && return nothing
     sections = _FmtSection[]
@@ -204,22 +208,28 @@ with `date1904`). With `epoch`, a `Dates.Date`, they count from that day 0 on th
 Gregorian calendar, as ODF's `table:null-date` defines them, and a negative day number
 is a date before the epoch rather than an error.
 """
-function _display_text(v, code::AbstractString; date1904::Bool=false,
-                       epoch::Union{Nothing,Dates.Date}=nothing, for_width::Bool=false, libreoffice::Bool=false,
-                       sections::Union{Nothing,Vector{_FmtSection}}=_parse_numfmt(code))::String
+function _display_text(
+    v,
+    code::AbstractString;
+    date1904::Bool=false,
+    epoch::Union{Nothing,Dates.Date}=nothing,
+    for_width::Bool=false,
+    libreoffice::Bool=false,
+    sections::Union{Nothing,Vector{_FmtSection}}=_parse_numfmt(code),
+)::String
     isnothing(sections) && (sections = _parse_numfmt("General"))
     textsec = _text_section(sections)
     if v isa Bool || v isa AbstractString
         s = v isa Bool ? (v ? "TRUE" : "FALSE") : String(v)
         isnothing(textsec) && return s
-        return _render_tokens(textsec.tokens, s, for_width; lo = libreoffice)
+        return _render_tokens(textsec.tokens, s, for_width; lo=libreoffice)
     end
     x = Float64(v)
     # no format has digits for these (they threw); shown as the text a file stores them as
     isfinite(x) || return string(x)
     sec, auto_minus = _number_section(sections, textsec, x)
     isnothing(sec) && return libreoffice ? _general_lo(x) : _general(x)
-    return _render_section(sec, x, auto_minus, date1904, for_width; epoch, lo = libreoffice)
+    return _render_section(sec, x, auto_minus, date1904, for_width; epoch, lo=libreoffice)
 end
 
 # The section text is shown with: a fourth section, or a last section holding `@`.
@@ -231,7 +241,11 @@ end
 
 # The section a number is shown with, and whether a minus sign is added to it.
 function _number_section(sections::Vector{_FmtSection}, textsec, x::Float64)
-    numeric = isnothing(textsec) ? sections : (length(sections) == 1 ? _FmtSection[] : sections[1:end-1])
+    numeric = if isnothing(textsec)
+        sections
+    else
+        (length(sections) == 1 ? _FmtSection[] : sections[1:(end - 1)])
+    end
     isempty(numeric) && return nothing, true
     if any(s -> !isnothing(s.condition), numeric)
         for s in numeric
@@ -249,19 +263,27 @@ function _number_section(sections::Vector{_FmtSection}, textsec, x::Float64)
 end
 
 function _condition_holds((op, limit)::Tuple{String,Float64}, x::Float64)
-    op == "<"  && return x < limit
+    op == "<" && return x < limit
     op == "<=" && return x <= limit
-    op == ">"  && return x > limit
+    op == ">" && return x > limit
     op == ">=" && return x >= limit
-    op == "="  && return x == limit
+    op == "=" && return x == limit
     return x != limit   # "<>"
 end
 
-function _render_section(sec::_FmtSection, x::Float64, auto_minus::Bool, date1904::Bool, for_width::Bool;
-                         epoch::Union{Nothing,Dates.Date}=nothing, lo::Bool=false)::String
+function _render_section(
+    sec::_FmtSection,
+    x::Float64,
+    auto_minus::Bool,
+    date1904::Bool,
+    for_width::Bool;
+    epoch::Union{Nothing,Dates.Date}=nothing,
+    lo::Bool=false,
+)::String
     toks = sec.tokens
     sec.isdate && return _render_date(toks, x, date1904, for_width; epoch, lo)
-    if any(t -> t.kind == :general, toks) || (sec.hastext && !any(t -> t.kind == :digit, toks))
+    if any(t -> t.kind == :general, toks) ||
+        (sec.hastext && !any(t -> t.kind == :digit, toks))
         g = lo ? _general_lo(abs(x)) : _general(abs(x))
         sign = auto_minus && x < 0 ? "-" : ""
         return sign * _render_tokens(toks, g, for_width; general=true, lo)
@@ -270,12 +292,19 @@ function _render_section(sec::_FmtSection, x::Float64, auto_minus::Bool, date190
     iexp = findfirst(t -> t.kind == :exp, toks)
     !isnothing(iexp) && return _render_scientific(toks, iexp, x, auto_minus, for_width; lo)
     islash = _fraction_slash(toks)
-    !isnothing(islash) && return _render_fraction(toks, islash, x, auto_minus, for_width; lo)
+    !isnothing(islash) &&
+        return _render_fraction(toks, islash, x, auto_minus, for_width; lo)
     return _render_decimal(toks, x, auto_minus, for_width; lo)
 end
 
 # Literals, padding and the text placeholder, for text or a value already formatted.
-function _render_tokens(toks::Vector{_FmtToken}, value::String, for_width::Bool; general::Bool=false, lo::Bool=false)
+function _render_tokens(
+    toks::Vector{_FmtToken},
+    value::String,
+    for_width::Bool;
+    general::Bool=false,
+    lo::Bool=false,
+)
     io = IOBuffer()
     for t in toks
         if t.kind == :text || (general && t.kind == :general)
@@ -315,12 +344,14 @@ function _round_digits(N::Int64, e::Int, ndec::Int)::Tuple{String,String}
         string(q + (2r >= Int64(10)^(-p) ? 1 : 0))
     end
     s = lpad(s, ndec + 1, '0')
-    i = s[1:end-ndec]
+    i = s[1:(end - ndec)]
     i = lstrip(i, '0')
-    return isempty(i) ? "0" : String(i), s[end-ndec+1:end]
+    return isempty(i) ? "0" : String(i), s[(end - ndec + 1):end]
 end
 
-_round_fixed(v::Float64, ndec::Int) = v == 0 ? ("0", "0"^ndec) : _round_digits(_sig15(v)..., ndec)
+function _round_fixed(v::Float64, ndec::Int)
+    return v == 0 ? ("0", "0"^ndec) : _round_digits(_sig15(v)..., ndec)
+end
 
 _is_zero_digits(i::AbstractString, f::AbstractString) = all(==('0'), i) && all(==('0'), f)
 
@@ -344,7 +375,11 @@ function _general(x::Float64)::String
         if !_is_zero_digits(i, f)
             shown = length(rstrip(lstrip(f, '0'), '0'))
             sci = _general_scientific(N, e, budget)
-            decimal = shown >= min(nsig, _sig_shown(sci)) ? _join_decimal(i, rstrip(f, '0')) : nothing
+            decimal = if shown >= min(nsig, _sig_shown(sci))
+                _join_decimal(i, rstrip(f, '0'))
+            else
+                nothing
+            end
         end
     end
     s = isnothing(decimal) ? _general_scientific(N, e, budget) : decimal
@@ -426,20 +461,34 @@ function _number_parts(toks::Vector{_FmtToken}, stop::Int)
     return (; ipoint, intend, thousands, scale, npercent, kinds)
 end
 
-function _render_decimal(toks::Vector{_FmtToken}, x::Float64, auto_minus::Bool, for_width::Bool; lo::Bool=false)
+function _render_decimal(
+    toks::Vector{_FmtToken}, x::Float64, auto_minus::Bool, for_width::Bool; lo::Bool=false
+)
     io = IOBuffer()
-    _write_decimal!(io, toks, length(toks), abs(x) , x < 0 && auto_minus, for_width; lo)
+    _write_decimal!(io, toks, length(toks), abs(x), x < 0 && auto_minus, for_width; lo)
     return String(take!(io))
 end
 
 # The number part of `toks[1:stop]` for `v ≥ 0`, with a minus sign if `minus` and the
 # number shown isn't zero. Returns how many integer digits the rounded number has, for
 # scientific notation.
-function _write_decimal!(io::IO, toks::Vector{_FmtToken}, stop::Int, v::Float64, minus::Bool, for_width::Bool; lo::Bool=false)
+function _write_decimal!(
+    io::IO,
+    toks::Vector{_FmtToken},
+    stop::Int,
+    v::Float64,
+    minus::Bool,
+    for_width::Bool;
+    lo::Bool=false,
+)
     p = _number_parts(toks, stop)
     # LibreOffice scales by 100 once however many `%` there are
     v *= 100.0^(lo ? min(p.npercent, 1) : p.npercent) / 1000.0^p.scale
-    fracph = isnothing(p.ipoint) ? Int[] : [k for k in p.ipoint+1:stop if toks[k].kind == :digit]
+    fracph = if isnothing(p.ipoint)
+        Int[]
+    else
+        [k for k in (p.ipoint + 1):stop if toks[k].kind == :digit]
+    end
     i, f = _round_fixed(v, length(fracph))
     minus && !_is_zero_digits(i, f) && print(io, '-')
     intdigits = i == "0" ? "" : i
@@ -469,7 +518,14 @@ end
 
 # The text of each integer placeholder: digits from the right, the leftmost taking
 # any digits left over; `0` pads with a zero, `?` with a space, `#` with nothing.
-function _int_slots(toks, intph::Vector{Int}, digits::String, thousands::Bool, for_width::Bool; lo::Bool=false)
+function _int_slots(
+    toks,
+    intph::Vector{Int},
+    digits::String,
+    thousands::Bool,
+    for_width::Bool;
+    lo::Bool=false,
+)
     slots = Dict{Int,String}()
     isempty(intph) && return slots
     nph = length(intph)
@@ -478,8 +534,8 @@ function _int_slots(toks, intph::Vector{Int}, digits::String, thousands::Bool, f
         s = lpad(digits, minlen, '0')
         groups = String[]
         while length(s) > 3
-            pushfirst!(groups, s[end-2:end])
-            s = s[1:end-3]
+            pushfirst!(groups, s[(end - 2):end])
+            s = s[1:(end - 3)]
         end
         isempty(s) || pushfirst!(groups, s)
         slots[intph[1]] = join(groups, ",")
@@ -493,19 +549,36 @@ function _int_slots(toks, intph::Vector{Int}, digits::String, thousands::Bool, f
         r = nph - j                       # placeholders to its right
         d = nd - r                        # its digit, counted from the left
         s = d >= 1 ? string(digits[d]) : _pad(toks[k].text, for_width, lo)
-        j == 1 && nd > nph && (s = digits[1:nd-nph] * s)
+        j == 1 && nd > nph && (s = digits[1:(nd - nph)] * s)
         slots[k] = s
     end
     return slots
 end
 
 # (LibreOffice pads `?` with U+2007 FIGURE SPACE)
-_pad(placeholder::AbstractString, for_width::Bool, lo::Bool=false) =
-    placeholder == "0" ? "0" : placeholder == "?" ? (for_width ? "0" : lo ? "\u2007" : " ") : ""
+function _pad(placeholder::AbstractString, for_width::Bool, lo::Bool=false)
+    if placeholder == "0"
+        "0"
+    elseif placeholder == "?"
+        (
+            if for_width
+                "0"
+            elseif lo
+                "\u2007"
+            else
+                " "
+            end
+        )
+    else
+        ""
+    end
+end
 
 # The text of each decimal placeholder: trailing zeros are left out by `#` and shown as
 # spaces by `?`.
-function _frac_slots(toks, fracph::Vector{Int}, f::AbstractString, for_width::Bool; lo::Bool=false)
+function _frac_slots(
+    toks, fracph::Vector{Int}, f::AbstractString, for_width::Bool; lo::Bool=false
+)
     slots = Dict{Int,String}()
     trailing = true
     for j in length(fracph):-1:1
@@ -525,7 +598,14 @@ end
 # Scientific notation
 #
 
-function _render_scientific(toks::Vector{_FmtToken}, iexp::Int, x::Float64, auto_minus::Bool, for_width::Bool; lo::Bool=false)
+function _render_scientific(
+    toks::Vector{_FmtToken},
+    iexp::Int,
+    x::Float64,
+    auto_minus::Bool,
+    for_width::Bool;
+    lo::Bool=false,
+)
     v = abs(x)
     p = _number_parts(toks, iexp - 1)
     intph = [k for k in 1:p.intend if toks[k].kind == :digit]
@@ -536,14 +616,22 @@ function _render_scientific(toks::Vector{_FmtToken}, iexp::Int, x::Float64, auto
     for _ in 1:2   # once more if rounding carries the mantissa past its range
         io = IOBuffer()
         mantissa = v == 0 ? 0.0 : v / exp10(e)
-        nint = _write_decimal!(io, toks, iexp - 1, mantissa, x < 0 && auto_minus, for_width; lo)
+        nint = _write_decimal!(
+            io, toks, iexp - 1, mantissa, x < 0 && auto_minus, for_width; lo
+        )
         nint <= step && break
         e += step
     end
-    sign = e < 0 ? "-" : toks[iexp].text == "E+" ? "+" : ""
-    expdigits = count(k -> toks[k].kind == :digit, iexp+1:length(toks))
+    sign = if e < 0
+        "-"
+    elseif toks[iexp].text == "E+"
+        "+"
+    else
+        ""
+    end
+    expdigits = count(k -> toks[k].kind == :digit, (iexp + 1):length(toks))
     print(io, 'E', sign, lpad(abs(e), expdigits, '0'))
-    for k in iexp+1:length(toks)
+    for k in (iexp + 1):length(toks)
         t = toks[k]
         t.kind == :lit && print(io, t.text)
         t.kind == :pad && print(io, for_width ? t.text : " ")
@@ -558,33 +646,42 @@ end
 # The `/` of a fraction: a literal `/` with a digit placeholder before it and a
 # placeholder or digit after it.
 function _fraction_slash(toks::Vector{_FmtToken})
-    for k in 2:length(toks)-1
+    for k in 2:(length(toks) - 1)
         t = toks[k]
         t.kind == :lit && t.text == "/" || continue
-        toks[k-1].kind == :digit || continue
-        nxt = toks[k+1]
+        toks[k - 1].kind == :digit || continue
+        nxt = toks[k + 1]
         (nxt.kind == :digit || (nxt.kind == :lit && all(isdigit, nxt.text))) && return k
     end
     return nothing
 end
 
-function _render_fraction(toks::Vector{_FmtToken}, islash::Int, x::Float64, auto_minus::Bool, for_width::Bool; lo::Bool=false)
+function _render_fraction(
+    toks::Vector{_FmtToken},
+    islash::Int,
+    x::Float64,
+    auto_minus::Bool,
+    for_width::Bool;
+    lo::Bool=false,
+)
     v = abs(x)
     # numerator: the placeholders just before the slash; integer part: those before them
     numstart = islash - 1
-    while numstart > 1 && toks[numstart-1].kind == :digit
+    while numstart > 1 && toks[numstart - 1].kind == :digit
         numstart -= 1
     end
-    intph = [k for k in 1:numstart-1 if toks[k].kind == :digit]
+    intph = [k for k in 1:(numstart - 1) if toks[k].kind == :digit]
     hasint = !isempty(intph)
     # denominator: placeholders, or a fixed number, after the slash
     denend = islash + 1
-    while denend < length(toks) && (toks[denend+1].kind == :digit ||
-                                     (toks[denend+1].kind == :lit && all(isdigit, toks[denend+1].text)))
+    while denend < length(toks) && (
+        toks[denend + 1].kind == :digit ||
+        (toks[denend + 1].kind == :lit && all(isdigit, toks[denend + 1].text))
+    )
         denend += 1
     end
-    dentoks = toks[islash+1:denend]
-    fixed = toks[islash+1].kind == :lit
+    dentoks = toks[(islash + 1):denend]
+    fixed = toks[islash + 1].kind == :lit
     whole = hasint ? floor(v) : 0.0
     f = v - whole
     num, den = if fixed
@@ -600,33 +697,59 @@ function _render_fraction(toks::Vector{_FmtToken}, islash::Int, x::Float64, auto
     io = IOBuffer()
     x < 0 && auto_minus && (whole > 0 || num > 0) && print(io, '-')
     # Past 1e18 the whole part is no Int64 (InexactError): a BigInt (from XLSX.jl, after 0.13.4)
-    intdigits = whole == 0 ? "" : string(abs(whole) < 1e18 ? round(Int64, whole) : round(BigInt, whole))
-    numph = numstart:islash-1
+    intdigits = if whole == 0
+        ""
+    else
+        string(abs(whole) < 1e18 ? round(Int64, whole) : round(BigInt, whole))
+    end
+    numph = numstart:(islash - 1)
     if hasint && whole == 0 && num == 0
         intdigits = "0"                   # Excel shows the zero rather than nothing
     end
     slots = _int_slots(toks, intph, intdigits, false, for_width; lo)
-    for k in 1:numstart-1
+    for k in 1:(numstart - 1)
         t = toks[k]
-        t.kind == :digit ? print(io, slots[k]) : t.kind == :lit ? print(io, t.text) :
-        t.kind == :pad ? print(io, for_width ? t.text : " ") : nothing
+        if t.kind == :digit
+            print(io, slots[k])
+        elseif t.kind == :lit
+            print(io, t.text)
+        elseif t.kind == :pad
+            print(io, for_width ? t.text : " ")
+        else
+            nothing
+        end
     end
     if num == 0 && hasint
         # the fraction is shown as spaces of its width
         if lo     # each `?` as a figure space, the rest as spaces
             for t in (toks[numph]..., _FmtToken(:lit, "/"), dentoks...)
-                print(io, t.kind == :digit && t.text == "?" ? '\u2007' : t.kind == :lit ? " "^length(t.text) : ' ')
+                print(
+                    io,
+                    if t.kind == :digit && t.text == "?"
+                        '\u2007'
+                    elseif t.kind == :lit
+                        " "^length(t.text)
+                    else
+                        ' '
+                    end,
+                )
             end
         else
             print(io, " "^(length(numph) + 1 + length(dentoks)))
         end
     else
-        padc = for_width ? '0' : lo ? '\u2007' : ' '
+        padc = if for_width
+            '0'
+        elseif lo
+            '\u2007'
+        else
+            ' '
+        end
         print(io, lpad(string(num), length(numph), padc))
         print(io, '/')
         print(io, fixed ? string(den) : rpad(string(den), length(dentoks), padc))
     end
-    for k in denend+1:length(toks)
+    for k in (denend + 1):length(toks)
         t = toks[k]
         t.kind == :lit && print(io, t.text)
         t.kind == :pad && print(io, for_width ? t.text : " ")
@@ -652,17 +775,35 @@ end
 # Dates and times
 #
 
-const _MONTHS = ("January", "February", "March", "April", "May", "June", "July",
-                 "August", "September", "October", "November", "December")
-const _WEEKDAYS = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
+const _MONTHS = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
+const _WEEKDAYS = (
+    "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
+)
 
 # The year, month, day and weekday (1 for Sunday) of Excel's day number `days`. In the
 # 1900 system, day 0 is shown as 1900-01-00 and day 60 as 1900-02-29, as Excel shows
 # them: it takes 1900 to be a leap year.
-function _excel_ymd(days::Int, date1904::Bool, epoch::Union{Nothing,Dates.Date}=nothing; julian::Bool=false)
+function _excel_ymd(
+    days::Int, date1904::Bool, epoch::Union{Nothing,Dates.Date}=nothing; julian::Bool=false
+)
     if epoch !== nothing      # a plain Gregorian count from the epoch (ODF table:null-date)
         d = epoch + Dates.Day(days)
-        julian && d < Dates.Date(1582, 10, 15) && return (_julian_ymd(d)..., Dates.dayofweek(d) % 7 + 1)
+        julian &&
+            d < Dates.Date(1582, 10, 15) &&
+            return (_julian_ymd(d)..., Dates.dayofweek(d) % 7 + 1)
         return Dates.year(d), Dates.month(d), Dates.day(d), Dates.dayofweek(d) % 7 + 1
     end
     if date1904
@@ -686,17 +827,32 @@ function _julian_ymd(d::Dates.Date)
     return dd - 4800 + m ÷ 10, m + 3 - 12 * (m ÷ 10), e - (153m + 2) ÷ 5 + 1
 end
 
-function _render_date(toks::Vector{_FmtToken}, x::Float64, date1904::Bool, for_width::Bool;
-                      epoch::Union{Nothing,Dates.Date}=nothing, lo::Bool=false)::String
+function _render_date(
+    toks::Vector{_FmtToken},
+    x::Float64,
+    date1904::Bool,
+    for_width::Bool;
+    epoch::Union{Nothing,Dates.Date}=nothing,
+    lo::Bool=false,
+)::String
     # Excel can't show a negative date or time, or one after 9999-12-31 (from XLSX.jl, after
     # 0.13.4). With an `epoch` (ODF's null date) or as LibreOffice, neither limit applies.
-    epoch === nothing && !lo && (x < 0 || x >= (date1904 ? 2957004 : 2958466)) && return "#"^11
+    epoch === nothing &&
+        !lo &&
+        (x < 0 || x >= (date1904 ? 2957004 : 2958466)) &&
+        return "#"^11
     x < 0 && epoch === nothing && return "#"^11
     # LibreOffice shows a negative elapsed time (a duration) with its sign in front
-    lo && x < 0 && any(t -> t.kind == :elapsed, toks) && return "-" * _render_date(toks, -x, date1904, for_width; epoch, lo)
+    lo &&
+        x < 0 &&
+        any(t -> t.kind == :elapsed, toks) &&
+        return "-" * _render_date(toks, -x, date1904, for_width; epoch, lo)
     # The digits of a second shown: up to 9 in LibreOffice, 3 in Excel (whose further
     # digits show as zeros)
-    nfrac = min(maximum((parse(Int, t.text) for t in toks if t.kind == :fracsec); init=0), lo ? 9 : 3)
+    nfrac = min(
+        maximum((parse(Int, t.text) for t in toks if t.kind == :fracsec); init=0),
+        lo ? 9 : 3,
+    )
     per = Int64(10)^nfrac
     units = if lo
         # LibreOffice: the seconds of the day are first rounded to as many
@@ -706,10 +862,12 @@ function _render_date(toks::Vector{_FmtToken}, x::Float64, date1904::Bool, for_w
         # never carries.
         days = floor(Int64, x)
         keep = abs(x) >= 1 ? clamp(10 - ndigits(days), 2, 9) : 9
-        sec = round((x - days) * 86400; digits = keep)
+        sec = round((x - days) * 86400; digits=keep)
         whole = floor(Int64, sec)
         f = round(Int64, (sec - whole) * per, RoundNearestTiesUp)
-        days * 86400 * per + whole * per + (any(t -> t.kind == :elapsed, toks) ? f : min(f, per - 1))
+        days * 86400 * per +
+        whole * per +
+        (any(t -> t.kind == :elapsed, toks) ? f : min(f, per - 1))
     else
         # The time to the millisecond, then to the digits shown, a half rounding down: the
         # rule that best matches Excel 365 (in all but 2 of 15 halves tried; Excel's own
@@ -723,7 +881,7 @@ function _render_date(toks::Vector{_FmtToken}, x::Float64, date1904::Bool, for_w
     days, secofday = fldmod(totalsec, 86400)
     h, rest = divrem(secofday, 3600)
     mi, s = divrem(rest, 60)
-    y, mo, d, wd = _excel_ymd(Int(days), date1904, epoch; julian = lo)
+    y, mo, d, wd = _excel_ymd(Int(days), date1904, epoch; julian=lo)
     ampm = any(t -> t.kind == :ampm, toks)
     io = IOBuffer()
     for t in toks
@@ -739,10 +897,33 @@ function _render_date(toks::Vector{_FmtToken}, x::Float64, date1904::Bool, for_w
             elseif c == 'e'
                 print(io, lo ? lpad(mod(y, 100), 2, '0') : string(y))   # LibreOffice: the era's 2-digit year
             elseif c == 'm'
-                print(io, n == 1 ? string(mo) : n == 2 ? lpad(mo, 2, '0') : n == 3 ? _MONTHS[mo][1:3] :
-                          n == 5 ? _MONTHS[mo][1:1] : _MONTHS[mo])
+                print(
+                    io,
+                    if n == 1
+                        string(mo)
+                    elseif n == 2
+                        lpad(mo, 2, '0')
+                    elseif n == 3
+                        _MONTHS[mo][1:3]
+                    elseif n == 5
+                        _MONTHS[mo][1:1]
+                    else
+                        _MONTHS[mo]
+                    end,
+                )
             elseif c == 'd'
-                print(io, n == 1 ? string(d) : n == 2 ? lpad(d, 2, '0') : n == 3 ? _WEEKDAYS[wd][1:3] : _WEEKDAYS[wd])
+                print(
+                    io,
+                    if n == 1
+                        string(d)
+                    elseif n == 2
+                        lpad(d, 2, '0')
+                    elseif n == 3
+                        _WEEKDAYS[wd][1:3]
+                    else
+                        _WEEKDAYS[wd]
+                    end,
+                )
             elseif c == 'h'
                 hh = ampm ? (mod(h, 12) == 0 ? 12 : mod(h, 12)) : h
                 print(io, n == 1 ? string(hh) : lpad(hh, 2, '0'))
@@ -752,7 +933,13 @@ function _render_date(toks::Vector{_FmtToken}, x::Float64, date1904::Bool, for_w
         elseif k == :minute
             print(io, length(s_) == 1 ? string(mi) : lpad(mi, 2, '0'))
         elseif k == :elapsed
-            total = s_[1] == 'h' ? totalsec ÷ 3600 : s_[1] == 'm' ? totalsec ÷ 60 : totalsec
+            total = if s_[1] == 'h'
+                totalsec ÷ 3600
+            elseif s_[1] == 'm'
+                totalsec ÷ 60
+            else
+                totalsec
+            end
             print(io, lpad(total, length(s_), '0'))
         elseif k == :fracsec
             n = parse(Int, s_)
@@ -760,7 +947,11 @@ function _render_date(toks::Vector{_FmtToken}, x::Float64, date1904::Bool, for_w
             print(io, '.', rpad(first(digits, n), n, '0'))
         elseif k == :ampm
             am = h < 12
-            text = length(s_) == 5 ? (am ? s_[1:2] : string(s_[4], s_[5])) : (am ? s_[1:1] : s_[3:3])
+            text = if length(s_) == 5
+                (am ? s_[1:2] : string(s_[4], s_[5]))
+            else
+                (am ? s_[1:1] : s_[3:3])
+            end
             print(io, lo && length(s_) == 3 ? lowercase(text) : text)   # LibreOffice's A/P is lower case
         elseif k == :lit || k == :digit || k == :point || k == :comma
             print(io, s_)

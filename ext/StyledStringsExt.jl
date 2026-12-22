@@ -16,17 +16,23 @@
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors.
 module StyledStringsExt
 
-using OpenDocumentSpreadsheets: OpenDocumentSpreadsheets, RichTextString, RichTextRun, Worksheet, StreamSheet
+using OpenDocumentSpreadsheets:
+    OpenDocumentSpreadsheets, RichTextString, RichTextRun, Worksheet, StreamSheet
 using StyledStrings: StyledStrings, AnnotatedString, Face, SimpleColor, annotations
 
 const O = OpenDocumentSpreadsheets
 
-const _Styled = Union{AnnotatedString, SubString{<:AnnotatedString}}
+const _Styled = Union{AnnotatedString,SubString{<:AnnotatedString}}
 
 O._rich(s::_Styled) = _rich_string(s)
-O._set_cell!(ws::Worksheet, row::Int, col::Int, s::_Styled) = O._set_cell!(ws, row, col, _rich_string(s))
-O._stream_cell!(io::IOBuffer, sh::StreamSheet, s::_Styled, colstyle::Int32 = Int32(0)) =
-    O._stream_cell!(io, sh, String(s), colstyle)        # a streamed sheet keeps no runs: its text
+function O._set_cell!(ws::Worksheet, row::Int, col::Int, s::_Styled)
+    return O._set_cell!(ws, row, col, _rich_string(s))
+end
+function O._stream_cell!(
+    io::IOBuffer, sh::StreamSheet, s::_Styled, colstyle::Int32=Int32(0)
+)
+    return O._stream_cell!(io, sh, String(s), colstyle)
+end        # a streamed sheet keeps no runs: its text
 
 # A styled string's runs: one per region, with what its faces change. An empty one is "".
 function _rich_string(s::_Styled)
@@ -46,12 +52,15 @@ end
 function _regions(s::_Styled)
     str = String(s)
     n = ncodeunits(str)
-    anns = [(r, v) for (r, l, v) in (_annotation(x) for x in annotations(s)) if l === :face && !isempty(r) && 1 <= first(r) && last(r) <= n]
+    anns = [
+        (r, v) for (r, l, v) in (_annotation(x) for x in annotations(s)) if
+        l === :face && !isempty(r) && 1 <= first(r) && last(r) <= n
+    ]
     ends = [nextind(str, last(r)) for (r, _) in anns]
     cuts = sort!(unique!([1; n + 1; [first(r) for (r, _) in anns]; ends]))
     out = Tuple{String,Vector{Any}}[]
-    for k in 1:length(cuts)-1
-        a, b = cuts[k], cuts[k+1]
+    for k in 1:(length(cuts) - 1)
+        a, b = cuts[k], cuts[k + 1]
         faces = Any[v for (i, (r, v)) in enumerate(anns) if first(r) <= a && b <= ends[i]]
         push!(out, (String(SubString(str, a, prevind(str, b))), faces))
     end
@@ -64,7 +73,13 @@ _annotation(x::Tuple) = (x[1], first(x[2]), last(x[2]))
 _annotation(x) = (x.region, x.label, x.value)
 
 # StyledStrings' underline styles as LibreOffice's underlines.
-const _UNDERLINE = Dict(:straight => "single", :double => "double", :curly => "wavy", :dotted => "dotted", :dashed => "dash")
+const _UNDERLINE = Dict(
+    :straight => "single",
+    :double => "double",
+    :curly => "wavy",
+    :dotted => "dotted",
+    :dashed => "dash",
+)
 const _BOLD = (:semibold, :bold, :extrabold, :black)          # 600 and heavier, as LibreOffice reads a weight
 
 # The run attributes of face `f`: what differs from the default face `base`, of what LibreOffice can
@@ -74,9 +89,13 @@ function _face_atts(f::Face, base::Face)
     a = Pair{Symbol,Any}[]
     f.font === nothing || f.font == base.font || push!(a, :name => f.font)
     h = f.height isa Float64 ? round(Int, f.height * base.height) : f.height
-    h === nothing || h == base.height || push!(a, :size => h % 10 == 0 ? Int64(h ÷ 10) : h / 10)
+    h === nothing ||
+        h == base.height ||
+        push!(a, :size => h % 10 == 0 ? Int64(h ÷ 10) : h / 10)
     f.weight in _BOLD && !(base.weight in _BOLD) && push!(a, :bold => true)
-    f.slant in (:italic, :oblique) && !(base.slant in (:italic, :oblique)) && push!(a, :italic => true)
+    f.slant in (:italic, :oblique) &&
+        !(base.slant in (:italic, :oblique)) &&
+        push!(a, :italic => true)
     fg = f.foreground
     if !(fg === nothing || _isdefault(fg) || fg == base.foreground)
         c = _rgb(fg)
@@ -84,7 +103,13 @@ function _face_atts(f::Face, base::Face)
     end
     u = f.underline
     if !(u === nothing || u === false || u == base.underline)
-        c, st = u isa Tuple ? u : u isa SimpleColor ? (u, :straight) : (nothing, :straight)
+        c, st = if u isa Tuple
+            u
+        elseif u isa SimpleColor
+            (u, :straight)
+        else
+            (nothing, :straight)
+        end
         name = get(_UNDERLINE, st, "single")                  # a style LibreOffice lacks: a plain underline
         push!(a, :under => name == "single" ? true : name)
         if !(c === nothing || _isdefault(c))
@@ -99,7 +124,7 @@ end
 # The default foreground or background colour: the text's own, so no colour of the run's.
 _isdefault(c::SimpleColor) = c.value in (:default, :foreground, :background)
 
-_hex(r, g, b) = "#" * join(string(x; base = 16, pad = 2) for x in (r, g, b))
+_hex(r, g, b) = "#" * join(string(x; base=16, pad=2) for x in (r, g, b))
 
 # A colour as "#rrggbb", a named one as StyledStrings draws it, through the faces of that name; or
 # `nothing` for a name with no colour (unknown, or faces that name each other). `rgbcolor` gives an
@@ -112,7 +137,7 @@ _hex(r, g, b) = "#" * join(string(x; base = 16, pad = 2) for x in (r, g, b))
         return _hex(t.r, t.g, t.b)
     end
 else
-    function _rgb(c::SimpleColor, depth::Int = 0)
+    function _rgb(c::SimpleColor, depth::Int=0)
         v = c.value
         v isa Symbol || return _hex(v.r, v.g, v.b)
         depth > 16 && return nothing

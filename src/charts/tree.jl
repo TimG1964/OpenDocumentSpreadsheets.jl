@@ -7,8 +7,19 @@
 const _Path = Vector{Int}
 
 _isel(n) = XML.nodetype(n) === XML.Element
-_tattr(n, k::AbstractString) = (a = XML.attributes(n); a === nothing ? nothing : get(a, k, nothing))
-_tpairs(n) = (a = XML.attributes(n); a === nothing ? Pair{String,String}[] : Pair{String,String}[String(k) => String(v) for (k, v) in a])
+function _tattr(n, k::AbstractString)
+    return (a=XML.attributes(n); a === nothing ? nothing : get(a, k, nothing))
+end
+function _tpairs(n)
+    return (
+        a=XML.attributes(n);
+        if a === nothing
+            Pair{String,String}[]
+        else
+            Pair{String,String}[String(k) => String(v) for (k, v) in a]
+        end
+    )
+end
 
 function _tnode(o, p::_Path)
     n = _tree!(o)
@@ -23,14 +34,18 @@ _ttag(o, p::_Path) = XML.tag(_tnode(o, p))
 # Every element (with `tag`, and for which `pred` holds) under `within`, in document order.
 # (Both walk with one path, copied only for an element found: a path made at each element was most
 # of the time a setter took.)
-function _tall(o, tag::Union{Nothing,AbstractString} = nothing; within::_Path = Int[], pred = nothing)
+function _tall(
+    o, tag::Union{Nothing,AbstractString}=nothing; within::_Path=Int[], pred=nothing
+)
     out = _Path[]
     p = copy(within)
     function walk(n)
         for (i, c) in enumerate(XML.children(n))
             _isel(c) || continue
             push!(p, i)
-            (tag === nothing || XML.tag(c) == tag) && (pred === nothing || pred(c)) && push!(out, copy(p))
+            (tag === nothing || XML.tag(c) == tag) &&
+                (pred === nothing || pred(c)) &&
+                push!(out, copy(p))
             walk(c)
             pop!(p)
         end
@@ -39,7 +54,7 @@ function _tall(o, tag::Union{Nothing,AbstractString} = nothing; within::_Path = 
     return out
 end
 # The first such element, or nothing.
-function _tfirst(o, tag::AbstractString; within::_Path = Int[], pred = nothing)
+function _tfirst(o, tag::AbstractString; within::_Path=Int[], pred=nothing)
     p = copy(within)
     function walk(n)
         for (i, c) in enumerate(XML.children(n))
@@ -55,24 +70,31 @@ function _tfirst(o, tag::AbstractString; within::_Path = Int[], pred = nothing)
 end
 # Calls `f` on every element of the tree, in document order, without making paths.
 function _teach(f, o)
-    walk(n) = for c in XML.children(n)
-        _isel(c) || continue
-        f(c)
-        walk(c)
-    end
+    walk(n) =
+        for c in XML.children(n)
+            _isel(c) || continue
+            f(c)
+            walk(c)
+        end
     walk(_tree!(o))
     return nothing
 end
 
 # The element children of `p` with `tag` (any: `nothing`), as paths.
-_tkids(o, p::_Path, tag = nothing) = [[p; i] for (i, c) in enumerate(XML.children(_tnode(o, p)))
-                                      if _isel(c) && (tag === nothing || XML.tag(c) == tag)]
+function _tkids(o, p::_Path, tag=nothing)
+    return [
+        [p; i] for (i, c) in enumerate(XML.children(_tnode(o, p))) if
+        _isel(c) && (tag === nothing || XML.tag(c) == tag)
+    ]
+end
 
 # An element with other attributes or children (in the same order as before otherwise).
-_telement(n, attrs::Vector{Pair{String,String}}, kids) = XML.Element(XML.tag(n), kids...; (Symbol(k) => v for (k, v) in attrs)...)
+function _telement(n, attrs::Vector{Pair{String,String}}, kids)
+    return XML.Element(XML.tag(n), kids...; (Symbol(k) => v for (k, v) in attrs)...)
+end
 
 function _treplace!(o, p::_Path, new)
-    parent = _tnode(o, p[1:end-1])
+    parent = _tnode(o, p[1:(end - 1)])
     parent[p[end]] = new
     _tree_edited!(o)
     return new
@@ -96,7 +118,11 @@ function _tset!(o, p::_Path, attrs)
             i === nothing || deleteat!(a, i)
         else
             _check_xml_text(v)
-            i === nothing ? push!(a, String(k) => String(v)) : (a[i] = String(k) => String(v))
+            if i === nothing
+                push!(a, String(k) => String(v))
+            else
+                (a[i] = String(k) => String(v))
+            end
         end
     end
     return _treplace!(o, p, _telement(n, a, XML.children(n)))
@@ -115,16 +141,18 @@ function _tinsert!(o, p::_Path, i::Integer, nodes...)
         return n
     end
     i = min(i, length(kids) + 1)
-    return _treplace!(o, p, _telement(n, _tpairs(n), vcat(kids[1:i-1], collect(nodes), kids[i:end])))
+    return _treplace!(
+        o, p, _telement(n, _tpairs(n), vcat(kids[1:(i - 1)], collect(nodes), kids[i:end]))
+    )
 end
 _tappend!(o, p::_Path, nodes...) = _tinsert!(o, p, typemax(Int), nodes...)
 
 # Removes the element at `p` (`pred` of its parent's children: all those it holds for).
 function _tdelete!(o, p::_Path)
-    parent = _tnode(o, p[1:end-1])
+    parent = _tnode(o, p[1:(end - 1)])
     kids = collect(XML.children(parent))
     deleteat!(kids, p[end])
-    _treplace!(o, p[1:end-1], _telement(parent, _tpairs(parent), kids))
+    _treplace!(o, p[1:(end - 1)], _telement(parent, _tpairs(parent), kids))
     return nothing
 end
 function _tdelete_kids!(o, p::_Path, pred)
@@ -137,7 +165,11 @@ function _tdelete_kids!(o, p::_Path, pred)
 end
 
 # The nodes an XML fragment (text, as the setters build it) holds.
-_tfrag(xml::AbstractString) = collect(XML.children(only(XML.children(parse(XML.Node, "<_x>" * xml * "</_x>")))))
+function _tfrag(xml::AbstractString)
+    return collect(
+        XML.children(only(XML.children(parse(XML.Node, "<_x>" * xml * "</_x>"))))
+    )
+end
 _tfrag1(xml::AbstractString) = only(n for n in _tfrag(xml) if _isel(n))
 
 # An element's copy, sharing nothing with it (`node["k"] = v` changes a node in place).
@@ -157,7 +189,10 @@ function _style_el(o, name::AbstractString)
     a = _tfirst(o, "office:automatic-styles")
     a === nothing && return nothing
     for (i, c) in enumerate(XML.children(_tnode(o, a)))       # read in place: a path only for the one found
-        _isel(c) && XML.tag(c) == "style:style" && _tattr(c, "style:name") == name && return [a; i]
+        _isel(c) &&
+            XML.tag(c) == "style:style" &&
+            _tattr(c, "style:name") == name &&
+            return [a; i]
     end
     return nothing
 end

@@ -89,10 +89,10 @@ r.cellref                              # B2
 SheetCellRef("Data", CellRef("A1"))    # Data.A1
 ```
 """
-const SheetCellRef       = SheetCore.SheetCellRef{ODFStyle}
-const SheetCellRange     = SheetCore.SheetCellRange{ODFStyle}
-const SheetColumnRange   = SheetCore.SheetColumnRange{ODFStyle}
-const SheetRowRange      = SheetCore.SheetRowRange{ODFStyle}
+const SheetCellRef = SheetCore.SheetCellRef{ODFStyle}
+const SheetCellRange = SheetCore.SheetCellRange{ODFStyle}
+const SheetColumnRange = SheetCore.SheetColumnRange{ODFStyle}
+const SheetRowRange = SheetCore.SheetRowRange{ODFStyle}
 const NonContiguousRange = SheetCore.NonContiguousRange{ODFStyle}
 parse_sheet_ref(s::AbstractString) = SheetCore.parse_sheet_ref(ODFStyle, s)
 

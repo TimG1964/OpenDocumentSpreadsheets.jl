@@ -32,21 +32,21 @@ function _spark_state(ws::Worksheet)
             c = XML.Cursor(ws.entry.node)
             XML.next!(c)
             XML.for_each_child!(c) do ch
-                XML.nodetype(ch) === XML.Element || return
+                XML.nodetype(ch) === XML.Element || return nothing
                 tg = XML.tag(ch)
                 if tg in _SPARK_TAGS
                     st.span = XML.sourcespan(XML.LazyNode(ch))
                 elseif st.at == 0 && isempty(st.span) && tg == "office:event-listeners"
                     st.at = first(XML.sourcespan(XML.LazyNode(ch)))
                 end
-                XML.skip_element!(ch)
+                return XML.skip_element!(ch)
             end
             if !isempty(st.span)
                 src = parent(XML.sourcetext(ws.entry.node))
                 x = String(SubString(src, first(st.span), last(st.span)))
                 x = replace(x, "loext:sparkline" => "calcext:sparkline")        # an older LibreOffice's prefix
                 xf = get_odsfile(ws)
-                ops = ws.copied ? xf.ops[ws.opstart+1:end] : xf.ops
+                ops = ws.copied ? xf.ops[(ws.opstart + 1):end] : xf.ops
                 st.list = _spark_split(_cf_rewritten(x, ops, ws.entry.name))
             end
         end
@@ -56,9 +56,23 @@ function _spark_state(ws::Worksheet)
 end
 
 _spark_edited(ws::Worksheet) = ws.sparks !== nothing && ws.sparks.edited
-_has_sparks(xf::ODSFile) = any(ws -> ws.sparks !== nothing && (ws.sparks.edited || ws.entry === nothing) && !isempty(ws.sparks.list), _sheets(xf))
+function _has_sparks(xf::ODSFile)
+    return any(
+        ws ->
+            ws.sparks !== nothing &&
+            (ws.sparks.edited || ws.entry === nothing) &&
+            !isempty(ws.sparks.list),
+        _sheets(xf),
+    )
+end
 
-_spark_element(st::SparkState) = isempty(st.list) ? "" : "<calcext:sparkline-groups>" * join(st.list) * "</calcext:sparkline-groups>"
+function _spark_element(st::SparkState)
+    return if isempty(st.list)
+        ""
+    else
+        "<calcext:sparkline-groups>" * join(st.list) * "</calcext:sparkline-groups>"
+    end
+end
 
 # The splice of a sheet's source text for its edited sparklines (or none), for the patched writers:
 # after its conditional formats', before the table's end.
@@ -80,13 +94,20 @@ function _rewrite_spark_refs!(xf::ODSFile, op)
         (st === nothing || isempty(st.list)) && continue
         st.list = _spark_split(_cf_rewritten(join(st.list), RefOp[op], ws.name))
     end
-    return
+    return nothing
 end
 
 # A copy's sparklines (`copysheet!` of a sheet made here): the source's, rewritten by the copy (their
 # cells on the copy, their data where it was, as LibreOffice's copies keep it).
 function _copy_sparks!(new::Worksheet, ws::Worksheet, op)
-    (ws.sparks === nothing || isempty(ws.sparks.list)) && return
-    new.sparks = SparkState(_spark_split(_cf_rewritten(join(ws.sparks.list), RefOp[op], ws.name; withcopy = true)), true, 0:-1, 0)
-    return
+    (ws.sparks === nothing || isempty(ws.sparks.list)) && return nothing
+    new.sparks = SparkState(
+        _spark_split(
+            _cf_rewritten(join(ws.sparks.list), RefOp[op], ws.name; withcopy=true)
+        ),
+        true,
+        0:-1,
+        0,
+    )
+    return nothing
 end

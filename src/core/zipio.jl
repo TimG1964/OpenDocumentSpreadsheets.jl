@@ -7,7 +7,8 @@
 # A part's size from the zip directory, as an `Int` (past `typemax(Int)` no `String` can hold it)
 function _entry_size(zr::ZipArchives.ZipReader, i::Integer, name::AbstractString)::Int
     n = ZipArchives.zip_uncompressed_size(zr, i)
-    n <= typemax(Int) || throw(ArgumentError("part $(repr(name)) is too large to read ($n bytes)"))
+    n <= typemax(Int) ||
+        throw(ArgumentError("part $(repr(name)) is too large to read ($n bytes)"))
     return Int(n)
 end
 
@@ -15,8 +16,15 @@ end
 # directory can claim any size, so no more than deflate can make of the compressed bytes (at
 # most 1032 times as many). That bound is never below a real part's size, so a real part is
 # allocated once, at its size (a fixed cap made large parts grow by doubling: 3× the memory).
-_size_hint(zr::ZipArchives.ZipReader, i::Integer, n::Int) =
-    Int(min(n, 1032 * min(ZipArchives.zip_compressed_size(zr, i), typemax(Int) ÷ 2064) + (1 << 16)))
+function _size_hint(zr::ZipArchives.ZipReader, i::Integer, n::Int)
+    return Int(
+        min(
+            n,
+            1032 * min(ZipArchives.zip_compressed_size(zr, i), typemax(Int) ÷ 2064) +
+            (1 << 16),
+        ),
+    )
+end
 
 """
     readentry_string(zr::ZipArchives.ZipReader, name::AbstractString) -> String
@@ -32,15 +40,16 @@ function readentry_string(zr::ZipArchives.ZipReader, name::AbstractString)::Stri
     n = _entry_size(zr, i, name)
     # `String(take!(buf))` takes over the buffer's memory instead of copying it. The hint is
     # capped, as the size is the zip directory's word: the buffer grows past it as data comes.
-    buf = IOBuffer(; sizehint = _size_hint(zr, i, n))
+    buf = IOBuffer(; sizehint=_size_hint(zr, i, n))
     chunk = Vector{UInt8}(undef, clamp(n, 1, 1 << 16))
     crc = UInt32(0)
     io = ZipArchives.zip_openentry(zr, i)
     try
         while !eof(io)
             nr = readbytes!(io, chunk)
-            position(buf) + nr <= n ||
-                throw(ArgumentError("part $(repr(name)) is longer than the zip directory says"))
+            position(buf) + nr <= n || throw(
+                ArgumentError("part $(repr(name)) is longer than the zip directory says"),
+            )
             block = view(chunk, 1:nr)
             crc = ZipArchives.zip_crc32(block, crc)
             write(buf, block)
@@ -79,10 +88,13 @@ function readentry_prefix(stop, zr::ZipArchives.ZipReader, name::AbstractString)
     try
         while !eof(io)
             nr = readbytes!(io, chunk)
-            pos + nr <= n || throw(ArgumentError("part $(repr(name)) is longer than the zip directory says"))
+            pos + nr <= n || throw(
+                ArgumentError("part $(repr(name)) is longer than the zip directory says"),
+            )
             block = view(chunk, 1:nr)
             crc = ZipArchives.zip_crc32(block, crc)
-            pos + nr > length(data) && resize!(data, min(n, max(2 * length(data), pos + nr)))
+            pos + nr > length(data) &&
+                resize!(data, min(n, max(2 * length(data), pos + nr)))
             copyto!(data, pos + 1, chunk, 1, nr)
             pos += nr
             keep = stop(data, pos)
@@ -94,7 +106,9 @@ function readentry_prefix(stop, zr::ZipArchives.ZipReader, name::AbstractString)
     finally
         close(io)
     end
-    pos == n || throw(ArgumentError("part $(repr(name)) is shorter than the zip directory says"))
-    crc == ZipArchives.zip_stored_crc32(zr, i) || throw(ArgumentError("CRC mismatch in part $(repr(name))"))
+    pos == n ||
+        throw(ArgumentError("part $(repr(name)) is shorter than the zip directory says"))
+    crc == ZipArchives.zip_stored_crc32(zr, i) ||
+        throw(ArgumentError("CRC mismatch in part $(repr(name))"))
     return String(data)
 end

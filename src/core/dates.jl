@@ -13,13 +13,14 @@
 
 const EXCEL_DATE_OFFSET_1904 = 695056
 const EXCEL_DATE_OFFSET_1900 = 693594
-const NANOSECONDS_PER_DAY    = Int64(86_400) * Int64(1_000_000_000)
+const NANOSECONDS_PER_DAY = Int64(86_400) * Int64(1_000_000_000)
 
 # Converts Excel number to Time.
 # x must be in [0, 1), where 1 represents one full day.
 # The decimal part of a floating point number represents the time fraction of a day.
 function excel_value_to_time(x::Float64)::Dates.Time
-    0.0 <= x < 1.0 || throw(SpreadsheetError("A value must be in [0, 1) to be converted to time. Got $x"))
+    0.0 <= x < 1.0 ||
+        throw(SpreadsheetError("A value must be in [0, 1) to be converted to time. Got $x"))
     return Dates.Time(Dates.Nanosecond(round(Int64, x * NANOSECONDS_PER_DAY)))
 end
 
@@ -71,9 +72,9 @@ const DEFAULT_NULL_DATE = Dates.Date(1899, 12, 30)
 
 The number of days from `epoch` to `d`, and back. Negative before the epoch.
 """
-date_to_serial(d::Dates.Date, epoch::Dates.Date = DEFAULT_NULL_DATE)::Int64 =
+date_to_serial(d::Dates.Date, epoch::Dates.Date=DEFAULT_NULL_DATE)::Int64 =
     Dates.value(d - epoch)
-serial_to_date(n::Integer, epoch::Dates.Date = DEFAULT_NULL_DATE)::Dates.Date =
+serial_to_date(n::Integer, epoch::Dates.Date=DEFAULT_NULL_DATE)::Dates.Date =
     epoch + Dates.Day(n)
 
 """
@@ -84,12 +85,14 @@ A date and time as days from `epoch` with the time as a fraction of a day, and b
 The time is rounded to the nearest millisecond (DateTime's resolution); a value that
 rounds up to midnight moves on to the next day.
 """
-function datetime_to_serial(dt::Dates.DateTime, epoch::Dates.Date = DEFAULT_NULL_DATE)::Float64
+function datetime_to_serial(
+    dt::Dates.DateTime, epoch::Dates.Date=DEFAULT_NULL_DATE
+)::Float64
     ms = Dates.value(dt - Dates.DateTime(epoch))          # milliseconds, may be negative
     return ms / 86_400_000
 end
 
-function serial_to_datetime(x::Real, epoch::Dates.Date = DEFAULT_NULL_DATE)::Dates.DateTime
+function serial_to_datetime(x::Real, epoch::Dates.Date=DEFAULT_NULL_DATE)::Dates.DateTime
     isfinite(x) || throw(SpreadsheetError("Cannot convert $x to a date and time."))
     return Dates.DateTime(epoch) + Dates.Millisecond(round(Int64, Float64(x) * 86_400_000))
 end

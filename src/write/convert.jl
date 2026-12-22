@@ -16,8 +16,16 @@
 # What a flat file has no place for is dropped, as LibreOffice drops it; when that is the user's (a
 # dialog, a toolbar, a signature, a part from another program) a warning names it (the user's ruling).
 
-const _FLAT_ORDER = ("office:meta", "office:settings", "office:scripts", "office:font-face-decls", "office:styles",
-                     "office:automatic-styles", "office:master-styles", "office:body")
+const _FLAT_ORDER = (
+    "office:meta",
+    "office:settings",
+    "office:scripts",
+    "office:font-face-decls",
+    "office:styles",
+    "office:automatic-styles",
+    "office:master-styles",
+    "office:body",
+)
 
 # A document's root: its start tag, its span and its children's (tag, span), in order. `src` is the
 # text the spans index.
@@ -26,23 +34,28 @@ function _root_children(xml::String)
     while XML.next!(c) !== nothing
         XML.nodetype(c) === XML.Element && break
     end
-    XML.nodetype(c) === XML.Element || throw(ODSError("A part of the file has no root element."))
+    XML.nodetype(c) === XML.Element ||
+        throw(ODSError("A part of the file has no root element."))
     root = XML.LazyNode(c)
     src = parent(XML.sourcetext(root))
     rs = XML.sourcespan(root)
     tag = String(XML.tag(c))
     kids = Tuple{String,UnitRange{Int}}[]
     XML.for_each_child!(c) do ch
-        XML.nodetype(ch) === XML.Element || return
+        XML.nodetype(ch) === XML.Element || return nothing
         push!(kids, (String(XML.tag(ch)), XML.sourcespan(XML.LazyNode(ch))))
-        XML.skip_element!(ch)
+        return XML.skip_element!(ch)
     end
-    start = SubString(src, first(rs), first(rs) - 1 + _start_tag_end(SubString(src, first(rs), last(rs))))
-    return (; src, tag, span = rs, start, kids)
+    start = SubString(
+        src, first(rs), first(rs) - 1 + _start_tag_end(SubString(src, first(rs), last(rs)))
+    )
+    return (; src, tag, span=rs, start, kids)
 end
 
 # The namespace declarations of a start tag, as written (` xmlns:p="uri"` each).
-_ns_decls(start::AbstractString) = [(k, v) for (k, v) in _raw_attrs(start) if startswith(k, "xmlns")]
+function _ns_decls(start::AbstractString)
+    return [(k, v) for (k, v) in _raw_attrs(start) if startswith(k, "xmlns")]
+end
 
 # The children of an element's text (`<x>…</x>`): (tag, text) each, in order.
 function _element_children(text::AbstractString)
@@ -62,8 +75,13 @@ end
 # An automatic style's kind and name, for clashes: style:style by family, data styles together.
 function _style_key(tag::AbstractString, text::AbstractString)
     name = something(_tag_attr(text, "style:name"), "")
-    kind = tag == "style:style" ? "style:" * something(_tag_attr(text, "style:family"), "") :
-           startswith(tag, "number:") ? "data" : String(tag)
+    kind = if tag == "style:style"
+        "style:" * something(_tag_attr(text, "style:family"), "")
+    elseif startswith(tag, "number:")
+        "data"
+    else
+        String(tag)
+    end
     return (kind, name)
 end
 
@@ -78,17 +96,23 @@ function _renamed_refs(text::AbstractString, renames::Dict{Tuple{String,String},
     for ((kind, old), new) in renames
         push!(get!(byname, old, Pair{String,String}[]), kind => new)
     end
-    return replace(text, _STYLE_REF_RX => function (m)
-        mm = match(_STYLE_REF_RX, m)
-        attr, v = mm.captures[1], XML.unescape(mm.captures[2])
-        for (kind, new) in get(byname, v, Pair{String,String}[])
-            ok = attr == "style:data-style-name" ? kind == "data" :
-                 attr == "style:page-layout-name" ? kind == "style:page-layout" :
-                 !(kind in ("data", "style:page-layout"))
-            ok && return attr * "=\"" * _escape_attr(new) * "\""
+    return replace(
+        text, _STYLE_REF_RX => function (m)
+            mm = match(_STYLE_REF_RX, m)
+            attr, v = mm.captures[1], XML.unescape(mm.captures[2])
+            for (kind, new) in get(byname, v, Pair{String,String}[])
+                ok = if attr == "style:data-style-name"
+                    kind == "data"
+                elseif attr == "style:page-layout-name"
+                    kind == "style:page-layout"
+                else
+                    !(kind in ("data", "style:page-layout"))
+                end
+                ok && return attr * "=\"" * _escape_attr(new) * "\""
+            end
+            return m
         end
-        return m
-    end)
+    )
 end
 
 #
@@ -111,13 +135,20 @@ _pkg_raw(p::_Pkg, name) = String(copy(p.data[name]))
 # styles.xml, meta.xml, settings.xml), written to `io`: the main document, or an embedded object.
 # `scripts`: Basic, in the form office:scripts holds it. `hrefs`: what is done with the text outside the
 # objects (the main document's links and parts).
-function _write_merged(io::IO, docs::Vector{Pair{Symbol,String}}, rootattrs::AbstractString;
-                       scripts::AbstractString = "", hrefs::Union{Nothing,Function} = nothing)
+function _write_merged(
+    io::IO,
+    docs::Vector{Pair{Symbol,String}},
+    rootattrs::AbstractString;
+    scripts::AbstractString="",
+    hrefs::Union{Nothing,Function}=nothing,
+)
     roots = [role => _root_children(t) for (role, t) in docs]
     # namespaces: every part's, content.xml's first
     decls = Pair{String,String}[]
     seen = Set{String}()
-    for (_, r) in sort(roots; by = x -> x.first === :content ? 0 : 1), (k, v) in _ns_decls(r.start)
+    for (_, r) in sort(roots; by=x -> x.first === :content ? 0 : 1),
+        (k, v) in _ns_decls(r.start)
+
         k in seen || (push!(decls, k => v); push!(seen, k))
     end
     if !isempty(scripts)
@@ -131,12 +162,22 @@ function _write_merged(io::IO, docs::Vector{Pair{Symbol,String}}, rootattrs::Abs
         print(io, " ", k, "=", v)
     end
     print(io, rootattrs, ">")
-    elems(role) = (i = findfirst(x -> x.first === role, roots); i === nothing ? Tuple{String,SubString{String}}[] :
-                   (r = roots[i].second; [(t, SubString(r.src, first(sp), last(sp))) for (t, sp) in r.kids]))
+    elems(role) = (
+        i=findfirst(x -> x.first === role, roots);
+        if i === nothing
+            Tuple{String,SubString{String}}[]
+        else
+            (
+                r=roots[i].second;
+                [(t, SubString(r.src, first(sp), last(sp))) for (t, sp) in r.kids]
+            )
+        end
+    )
     c, s, m, st = elems(:content), elems(:styles), elems(:meta), elems(:settings)
-    find(v, tag) = (i = findfirst(x -> x[1] == tag, v); i === nothing ? nothing : v[i][2])
+    find(v, tag) = (i=findfirst(x -> x[1] == tag, v); i === nothing ? nothing : v[i][2])
     # automatic styles: styles.xml's renamed where content.xml has the name
-    ca = find(c, "office:automatic-styles"); sa = find(s, "office:automatic-styles")
+    ca = find(c, "office:automatic-styles")
+    sa = find(s, "office:automatic-styles")
     cstyles = ca === nothing ? Tuple{String,SubString{String}}[] : _element_children(ca)
     sstyles = sa === nothing ? Tuple{String,SubString{String}}[] : _element_children(sa)
     taken = Set(_style_key(t, x) for (t, x) in cstyles)
@@ -147,7 +188,9 @@ function _write_merged(io::IO, docs::Vector{Pair{Symbol,String}}, rootattrs::Abs
         key = _style_key(t, x)
         key in ckeys || continue
         k = 1
-        while (key[1], key[2] * "_S$k") in taken; k += 1; end
+        while (key[1], key[2] * "_S$k") in taken
+            k += 1
+        end
         push!(taken, (key[1], key[2] * "_S$k"))
         renames[key] = key[2] * "_S$k"
     end
@@ -156,36 +199,58 @@ function _write_merged(io::IO, docs::Vector{Pair{Symbol,String}}, rootattrs::Abs
         key = _style_key(t, x)
         haskey(renames, key) || return sren(x)
         e = _start_tag_end(x)
-        return _set_attrs(SubString(x, 1, e), Pair{String,Union{Nothing,String}}["style:name" => _escape_attr(renames[key])]) *
-               sren(SubString(x, nextind(x, e)))
+        return _set_attrs(
+            SubString(x, 1, e),
+            Pair{String,Union{Nothing,String}}["style:name" => _escape_attr(renames[key])],
+        ) * sren(SubString(x, nextind(x, e)))
     end
     out(x) = hrefs === nothing ? print(io, x) : hrefs(io, x)
     for tag in _FLAT_ORDER
         if tag == "office:meta"
-            x = something(find(m, tag), find(c, tag), Some(nothing)); x === nothing || print(io, x)
+            x = something(find(m, tag), find(c, tag), Some(nothing))
+            x === nothing || print(io, x)
         elseif tag == "office:settings"
-            x = something(find(st, tag), find(c, tag), Some(nothing)); x === nothing || print(io, x)
+            x = something(find(st, tag), find(c, tag), Some(nothing))
+            x === nothing || print(io, x)
         elseif tag == "office:scripts"
             x = find(c, tag)
             if x === nothing
-                isempty(scripts) || print(io, "<office:scripts>", scripts, "</office:scripts>")
+                isempty(scripts) ||
+                    print(io, "<office:scripts>", scripts, "</office:scripts>")
             elseif isempty(scripts)
                 out(x)
             else
                 inner = _element_inner(x)
-                print(io, "<office:scripts>", scripts); out(inner); print(io, "</office:scripts>")
+                print(io, "<office:scripts>", scripts)
+                out(inner)
+                print(io, "</office:scripts>")
             end
         elseif tag == "office:font-face-decls"
             fs, fc = find(s, tag), find(c, tag)
             base = something(fs, fc, Some(nothing))
             base === nothing && continue
-            names = Set(something(_tag_attr(x, "style:name"), "") for (_, x) in _element_children(base))
-            more = fs === nothing || fc === nothing ? "" :
-                   join(x for (_, x) in _element_children(fc) if !(something(_tag_attr(x, "style:name"), "") in names))
+            names = Set(
+                something(_tag_attr(x, "style:name"), "") for
+                (_, x) in _element_children(base)
+            )
+            more = if fs === nothing || fc === nothing
+                ""
+            else
+                join(
+                    x for (_, x) in _element_children(fc) if
+                    !(something(_tag_attr(x, "style:name"), "") in names)
+                )
+            end
             if isempty(more)
                 print(io, base)
             else
-                print(io, "<office:font-face-decls>", _element_inner(base), more, "</office:font-face-decls>")
+                print(
+                    io,
+                    "<office:font-face-decls>",
+                    _element_inner(base),
+                    more,
+                    "</office:font-face-decls>",
+                )
             end
         elseif tag == "office:automatic-styles"
             (ca === nothing && sa === nothing) && continue
@@ -195,12 +260,14 @@ function _write_merged(io::IO, docs::Vector{Pair{Symbol,String}}, rootattrs::Abs
             foreach(((t, x),) -> out(renamed_def(t, x)), sstyles)
             print(io, "</office:automatic-styles>")
         elseif tag == "office:styles" || tag == "office:master-styles"
-            x = something(find(s, tag), find(c, tag), Some(nothing)); x === nothing || out(sren(x))
+            x = something(find(s, tag), find(c, tag), Some(nothing))
+            x === nothing || out(sren(x))
         else    # the body, after any other element content.xml has
             for (t, x) in c
                 (t in _FLAT_ORDER) || out(x)
             end
-            x = find(c, tag); x === nothing || out(x)
+            x = find(c, tag)
+            x === nothing || out(x)
         end
     end
     print(io, "</office:document>")
@@ -224,20 +291,27 @@ function _inline_part_object(p::_Pkg, dir::AbstractString)
         _pkg_has(p, name) && (push!(docs, role => _pkg_raw(p, name)); push!(p.used, name))
     end
     v = _tag_attr(r.start, "office:version")
-    attrs = (v === nothing ? "" : " office:version=\"" * _escape_attr(v) * "\"") *
-            " office:mimetype=\"" * _escape_attr(get(p.mt, dir * "/", "")) * "\""
+    attrs =
+        (v === nothing ? "" : " office:version=\"" * _escape_attr(v) * "\"") *
+        " office:mimetype=\"" *
+        _escape_attr(get(p.mt, dir * "/", "")) *
+        "\""
     io = IOBuffer()
     _write_merged(io, docs, attrs)
     s = String(take!(io))
-    return s[ncodeunits(_XMLDECL)+1:end]
+    return s[(ncodeunits(_XMLDECL) + 1):end]
 end
 
 # A relative href (no scheme, not absolute, not internal), as both forms hold them.
-_relative_href(h::AbstractString) = !isempty(h) && !startswith(h, '#') && !startswith(h, '/') &&
-    match(r"^[A-Za-z][A-Za-z0-9+.-]*:", h) === nothing
+function _relative_href(h::AbstractString)
+    return !isempty(h) &&
+           !startswith(h, '#') &&
+           !startswith(h, '/') &&
+           match(r"^[A-Za-z][A-Za-z0-9+.-]*:", h) === nothing
+end
 
 # The start tag `tag` without its xlink attributes (`close`: as a start tag, not self-closing).
-function _without_xlink(tag::AbstractString; close::Bool = true)
+function _without_xlink(tag::AbstractString; close::Bool=true)
     attrs = [(k, v) for (k, v) in _raw_attrs(tag) if !startswith(k, "xlink:")]
     name = match(r"^<([^\s/>]+)", tag).captures[1]
     return string("<", name, join(" $k=$v" for (k, v) in attrs), close ? ">" : "/>")
@@ -269,15 +343,26 @@ function _flat_hrefs(io::IO, text::AbstractString, p::_Pkg, objdirs::Set{String}
                     i = nextind(text, e)
                 else
                     z = findnext("</draw:object>", text, e)
-                    print(io, SubString(text, nextind(text, e), prevind(text, first(z))), inl, "</draw:object>")
+                    print(
+                        io,
+                        SubString(text, nextind(text, e), prevind(text, first(z))),
+                        inl,
+                        "</draw:object>",
+                    )
                     i = nextind(text, last(z))
                 end
                 continue
             end
         elseif _pkg_has(p, target) && !endswith(target, "/")
             push!(p.used, target)
-            print(io, SubString(text, i, prevind(text, a)), _without_xlink(tag), "<office:binary-data>",
-                  base64encode(p.data[target]), "</office:binary-data>")
+            print(
+                io,
+                SubString(text, i, prevind(text, a)),
+                _without_xlink(tag),
+                "<office:binary-data>",
+                base64encode(p.data[target]),
+                "</office:binary-data>",
+            )
             selfclosing && print(io, "</", name, ">")
             i = nextind(text, e)
             continue
@@ -305,15 +390,28 @@ function _basic_flat(p::_Pkg)
     for (_, lib) in _element_children(_pkg_text(p, lc))
         name = something(_tag_attr(lib, "library:name"), "")
         if _tag_attr(lib, "library:link") == "true"
-            print(io, "<ooo:library-linked ooo:name=\"", _escape_attr(name), "\" xlink:href=\"",
-                  _escape_attr(something(_tag_attr(lib, "xlink:href"), "")), "\" xlink:type=\"simple\"",
-                  _tag_attr(lib, "library:readonly") == "true" ? " ooo:read-only=\"true\"" : "", "/>")
+            print(
+                io,
+                "<ooo:library-linked ooo:name=\"",
+                _escape_attr(name),
+                "\" xlink:href=\"",
+                _escape_attr(something(_tag_attr(lib, "xlink:href"), "")),
+                "\" xlink:type=\"simple\"",
+                if _tag_attr(lib, "library:readonly") == "true"
+                    " ooo:read-only=\"true\""
+                else
+                    ""
+                end,
+                "/>",
+            )
             continue
         end
         lb = "Basic/" * name * "/script-lb.xml"
         _pkg_has(p, lb) || continue
         lbt = _pkg_text(p, lb)
-        _tag_attr(lbt[findfirst("<library:library", lbt)[1]:end], "library:passwordprotected") == "true" && continue
+        _tag_attr(
+            lbt[findfirst("<library:library", lbt)[1]:end], "library:passwordprotected"
+        ) == "true" && continue
         push!(p.used, lb)
         print(io, "<ooo:library-embedded ooo:name=\"", _escape_attr(name), "\">")
         for (_, el) in _element_children(lbt)
@@ -325,21 +423,35 @@ function _basic_flat(p::_Pkg)
             k = findfirst("<script:module", mt)
             k === nothing && continue
             src = _element_inner(SubString(mt, first(k)))
-            print(io, "<ooo:module ooo:name=\"", _escape_attr(m), "\"><ooo:source-code>", src, "</ooo:source-code></ooo:module>")
+            print(
+                io,
+                "<ooo:module ooo:name=\"",
+                _escape_attr(m),
+                "\"><ooo:source-code>",
+                src,
+                "</ooo:source-code></ooo:module>",
+            )
         end
         print(io, "</ooo:library-embedded>")
     end
     libs = String(take!(io))
     isempty(libs) && return ""
-    return "<office:script script:language=\"ooo:Basic\"><ooo:libraries xmlns:ooo=\"" * _URI_OF_PREFIX["ooo"] *
-           "\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">" * libs * "</ooo:libraries></office:script>"
+    return "<office:script script:language=\"ooo:Basic\"><ooo:libraries xmlns:ooo=\"" *
+           _URI_OF_PREFIX["ooo"] *
+           "\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">" *
+           libs *
+           "</ooo:libraries></office:script>"
 end
 
 # What LibreOffice's flat file has no place for, without a warning: the package's own files, the
 # thumbnail and what LibreOffice regenerates.
-_silently_dropped(name::AbstractString) =
-    endswith(name, "/") || name in ("mimetype", "META-INF/manifest.xml", "manifest.rdf", "layout-cache") ||
-    startswith(name, "Thumbnails/") || startswith(name, "Pictures/") || startswith(name, "ObjectReplacements/")
+function _silently_dropped(name::AbstractString)
+    return endswith(name, "/") ||
+           name in ("mimetype", "META-INF/manifest.xml", "manifest.rdf", "layout-cache") ||
+           startswith(name, "Thumbnails/") ||
+           startswith(name, "Pictures/") ||
+           startswith(name, "ObjectReplacements/")
+end
 
 """
     _write_flat_from_parts(io, parts, mediatype, version)
@@ -347,27 +459,47 @@ _silently_dropped(name::AbstractString) =
 A zipped package's parts (`(name, data, media type)`, as `_materialize` gives them) written to `io` as
 one flat document. Returns the names of the parts dropped that hold the user's content.
 """
-function _write_flat_from_parts(io::IO, parts, mediatype::AbstractString, version::AbstractString)
-    p = _Pkg(Dict{String,Union{Nothing,Vector{UInt8}}}(), Dict{String,String}(), Set{String}())
+function _write_flat_from_parts(
+    io::IO, parts, mediatype::AbstractString, version::AbstractString
+)
+    p = _Pkg(
+        Dict{String,Union{Nothing,Vector{UInt8}}}(), Dict{String,String}(), Set{String}()
+    )
     for (name, data, mt) in parts
         p.data[name] = data
         p.mt[name] = mt
     end
-    objdirs = Set(String(chop(n)) for (n, mt) in p.mt if endswith(n, "/") && startswith(mt, "application/vnd.oasis.opendocument."))
+    objdirs = Set(
+        String(chop(n)) for (n, mt) in p.mt if
+        endswith(n, "/") && startswith(mt, "application/vnd.oasis.opendocument.")
+    )
     # OLE objects (not ODF): a part the manifest lists with their type, inlined as binary data
     docs = Pair{Symbol,String}[]
-    for (role, n) in ((:content, "content.xml"), (:styles, "styles.xml"), (:meta, "meta.xml"), (:settings, "settings.xml"))
+    for (role, n) in (
+        (:content, "content.xml"),
+        (:styles, "styles.xml"),
+        (:meta, "meta.xml"),
+        (:settings, "settings.xml"),
+    )
         _pkg_has(p, n) && (push!(docs, role => _pkg_text(p, n)); push!(p.used, n))
     end
     scripts = _basic_flat(p)
-    attrs = " office:version=\"" * _escape_attr(version) * "\" office:mimetype=\"" * _escape_attr(mediatype) * "\""
-    _write_merged(io, docs, attrs; scripts, hrefs = (o, x) -> _flat_hrefs(o, x, p, objdirs))
+    attrs =
+        " office:version=\"" *
+        _escape_attr(version) *
+        "\" office:mimetype=\"" *
+        _escape_attr(mediatype) *
+        "\""
+    _write_merged(io, docs, attrs; scripts, hrefs=(o, x) -> _flat_hrefs(o, x, p, objdirs))
     # an object's settings (a formula's) are LibreOffice's to regenerate
     lost = String[]
     for (name, data, _) in parts
         (name in p.used || data === nothing || _silently_dropped(name)) && continue
         i = findfirst('/', name)
-        i !== nothing && name[1:prevind(name, i)] in objdirs && endswith(name, "/settings.xml") && continue
+        i !== nothing &&
+            name[1:prevind(name, i)] in objdirs &&
+            endswith(name, "/settings.xml") &&
+            continue
         push!(lost, name)
     end
     return lost
@@ -406,9 +538,19 @@ function _element_end(text::AbstractString, a::Int, tag::AbstractString)
 end
 
 const _OBJ_REPL_MT = "application/x-openoffice-gdimetafile;windows_formatname=\"GDIMetaFile\""
-const _PIC_EXT = Dict("image/png" => ".png", "image/jpeg" => ".jpg", "image/gif" => ".gif", "image/svg+xml" => ".svg",
-                      "image/bmp" => ".bmp", "image/tiff" => ".tif", "image/webp" => ".webp", "image/x-emf" => ".emf",
-                      "image/x-wmf" => ".wmf", "image/emf" => ".emf", "image/wmf" => ".wmf")
+const _PIC_EXT = Dict(
+    "image/png" => ".png",
+    "image/jpeg" => ".jpg",
+    "image/gif" => ".gif",
+    "image/svg+xml" => ".svg",
+    "image/bmp" => ".bmp",
+    "image/tiff" => ".tif",
+    "image/webp" => ".webp",
+    "image/x-emf" => ".emf",
+    "image/x-wmf" => ".wmf",
+    "image/emf" => ".emf",
+    "image/wmf" => ".wmf",
+)
 
 _decode_b64(s::AbstractString) = base64decode(filter(c -> !isspace(c), s))
 
@@ -428,7 +570,9 @@ end
 
 # A flat document's objects, pictures and links in a package's form (pass 1: objects and replacement
 # pictures, and relative links between them; pass 2: other binary data), and the parts they make.
-function _package_hrefs(text::String, parts::Vector{PackagePart}, lost::Vector{String}, pics::Set{String})
+function _package_hrefs(
+    text::String, parts::Vector{PackagePart}, lost::Vector{String}, pics::Set{String}
+)
     return _binary_data_parts(_linked_objects(text, parts, lost), parts, pics)
 end
 
@@ -451,7 +595,11 @@ function _linked_objects(text::String, parts::Vector{PackagePart}, lost::Vector{
             continue
         end
         a = first(m)
-        tagname = startswith(SubString(text, a), "<draw:object-ole") ? "draw:object-ole" : "draw:object"
+        tagname = if startswith(SubString(text, a), "<draw:object-ole")
+            "draw:object-ole"
+        else
+            "draw:object"
+        end
         z = _element_end(text, a, tagname)
         e = a - 1 + _start_tag_end(SubString(text, a))
         whole = SubString(text, a, z)
@@ -463,15 +611,27 @@ function _linked_objects(text::String, parts::Vector{PackagePart}, lost::Vector{
             continue
         end
         obj = "Object $(k + 1)"
-        rest = tagname == "draw:object-ole" ? _ole_part!(parts, obj, whole, e - a + 1) : _inline_object_parts!(parts, obj, whole)
+        rest = if tagname == "draw:object-ole"
+            _ole_part!(parts, obj, whole, e - a + 1)
+        else
+            _inline_object_parts!(parts, obj, whole)
+        end
         if rest === nothing
             push!(lost, "an object in a frame")
             continue
         end
         k += 1
-        print(io, _without_xlink(starttag)[1:end-1],
-              " xlink:href=\"./", _escape_attr(obj), "\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\">",
-              rest, "</", tagname, ">")
+        print(
+            io,
+            _without_xlink(starttag)[1:(end - 1)],
+            " xlink:href=\"./",
+            _escape_attr(obj),
+            "\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\">",
+            rest,
+            "</",
+            tagname,
+            ">",
+        )
         # its replacement picture, the next element
         j = i
         while j <= n && text[j] in (' ', '\n', '\r', '\t')
@@ -479,7 +639,9 @@ function _linked_objects(text::String, parts::Vector{PackagePart}, lost::Vector{
         end
         if startswith(SubString(text, min(j, n + 1)), "<draw:image")
             ze = _element_end(text, j, "draw:image")
-            if _replacement_part!(io, parts, obj, SubString(text, i, prevind(text, j)), SubString(text, j, ze))
+            if _replacement_part!(
+                io, parts, obj, SubString(text, i, prevind(text, j)), SubString(text, j, ze)
+            )
                 i = nextind(text, ze)
             end
         end
@@ -494,33 +656,68 @@ function _ole_part!(parts::Vector{PackagePart}, obj::String, whole::AbstractStri
     bd = findfirst("<office:binary-data>", whole)
     bd === nothing && return nothing
     be = findnext("</office:binary-data>", whole, last(bd))
-    push!(parts, PackagePart(obj, _decode_b64(SubString(whole, last(bd) + 1, prevind(whole, first(be)))),
-                             "application/vnd.sun.star.oleobject", true, nothing))
-    return SubString(whole, nextind(whole, e), prevind(whole, first(bd))) *
-           SubString(whole, nextind(whole, last(be)), prevind(whole, findlast("</", whole)[1]))
+    push!(
+        parts,
+        PackagePart(
+            obj,
+            _decode_b64(SubString(whole, last(bd) + 1, prevind(whole, first(be)))),
+            "application/vnd.sun.star.oleobject",
+            true,
+            nothing,
+        ),
+    )
+    return SubString(whole, nextind(whole, e), prevind(whole, first(bd))) * SubString(
+        whole, nextind(whole, last(be)), prevind(whole, findlast("</", whole)[1])
+    )
 end
 
 # The parts of the document in `whole`, a `draw:object`: what else the element holds, or `nothing` if
 # it holds no document that can be a part.
-function _inline_object_parts!(parts::Vector{PackagePart}, obj::String, whole::AbstractString)
+function _inline_object_parts!(
+    parts::Vector{PackagePart}, obj::String, whole::AbstractString
+)
     kids = _element_children(whole)
-    j = findfirst(((tag, _),) -> !(tag in ("loext:p", "text:p", "svg:title", "svg:desc")), kids)
-    (j === nothing || !_object_parts!(parts, obj, String(kids[j][2]), kids[j][1])) && return nothing
+    j = findfirst(
+        ((tag, _),) -> !(tag in ("loext:p", "text:p", "svg:title", "svg:desc")), kids
+    )
+    (j === nothing || !_object_parts!(parts, obj, String(kids[j][2]), kids[j][1])) &&
+        return nothing
     return join(xml for (q, (_, xml)) in enumerate(kids) if q != j)
 end
 
 # Writes an object's replacement picture, the `draw:image` in `img`, as a link to a part, after the
 # space before it: whether it held the picture's data.
-function _replacement_part!(io::IO, parts::Vector{PackagePart}, obj::String, space::AbstractString, img::AbstractString)
+function _replacement_part!(
+    io::IO,
+    parts::Vector{PackagePart},
+    obj::String,
+    space::AbstractString,
+    img::AbstractString,
+)
     bd = findfirst("<office:binary-data>", img)
     bd === nothing && return false
     be = findnext("</office:binary-data>", img, last(bd))
-    push!(parts, PackagePart("ObjectReplacements/" * obj, _decode_b64(SubString(img, last(bd) + 1, prevind(img, first(be)))),
-                             _OBJ_REPL_MT, true, nothing))
+    push!(
+        parts,
+        PackagePart(
+            "ObjectReplacements/" * obj,
+            _decode_b64(SubString(img, last(bd) + 1, prevind(img, first(be)))),
+            _OBJ_REPL_MT,
+            true,
+            nothing,
+        ),
+    )
     e = _start_tag_end(img)
-    print(io, space, _without_xlink(SubString(img, 1, e))[1:end-1], " xlink:href=\"./ObjectReplacements/", _escape_attr(obj),
-          "\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\">",
-          SubString(img, nextind(img, e), prevind(img, first(bd))), SubString(img, nextind(img, last(be))))
+    print(
+        io,
+        space,
+        _without_xlink(SubString(img, 1, e))[1:(end - 1)],
+        " xlink:href=\"./ObjectReplacements/",
+        _escape_attr(obj),
+        "\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\">",
+        SubString(img, nextind(img, e), prevind(img, first(bd))),
+        SubString(img, nextind(img, last(be))),
+    )
     return true
 end
 
@@ -532,7 +729,8 @@ function _binary_data_parts(text::String, parts::Vector{PackagePart}, pics::Set{
     n = ncodeunits(text)
     while (bd = findnext("<office:binary-data>", text, i)) !== nothing
         a = findprev('<', text, prevind(text, first(bd)))
-        (a === nothing || text[nextind(text, a)] == '/') && throw(ODSError("Malformed XML: binary data outside an element."))
+        (a === nothing || text[nextind(text, a)] == '/') &&
+            throw(ODSError("Malformed XML: binary data outside an element."))
         e = a - 1 + _start_tag_end(SubString(text, a))
         be = findnext("</office:binary-data>", text, last(bd))
         b = _decode_b64(SubString(text, last(bd) + 1, prevind(text, first(be))))
@@ -541,12 +739,33 @@ function _binary_data_parts(text::String, parts::Vector{PackagePart}, pics::Set{
         name = _flat_picture_name(b, mime)
         if !(name in pics)
             push!(pics, name)
-            push!(parts, PackagePart(name, b, something(mime, guess_mediatype(name)), !_already_compressed(name), nothing))
+            push!(
+                parts,
+                PackagePart(
+                    name,
+                    b,
+                    something(mime, guess_mediatype(name)),
+                    !_already_compressed(name),
+                    nothing,
+                ),
+            )
         end
-        show = match(r"^<([^\s/>]+)", starttag).captures[1] == "draw:image" ? " xlink:show=\"embed\"" : ""
-        print(io, SubString(text, i, prevind(text, a)), SubString(text, a, prevind(text, e)),
-              " xlink:href=\"", _escape_attr(name), "\" xlink:type=\"simple\"", show, " xlink:actuate=\"onLoad\">",
-              SubString(text, nextind(text, e), prevind(text, first(bd))))
+        show = if match(r"^<([^\s/>]+)", starttag).captures[1] == "draw:image"
+            " xlink:show=\"embed\""
+        else
+            ""
+        end
+        print(
+            io,
+            SubString(text, i, prevind(text, a)),
+            SubString(text, a, prevind(text, e)),
+            " xlink:href=\"",
+            _escape_attr(name),
+            "\" xlink:type=\"simple\"",
+            show,
+            " xlink:actuate=\"onLoad\">",
+            SubString(text, nextind(text, e), prevind(text, first(bd))),
+        )
         i = nextind(text, last(be))
     end
     i <= n && print(io, SubString(text, i, n))
@@ -555,26 +774,46 @@ end
 
 # A linked object's hrefs, relative to the package.
 function _write_relative_up(io::IO, x::AbstractString)
-    print(io, replace(x, r"xlink:href=\"([^\"]*)\"" => function (m)
-        h = XML.unescape(match(r"xlink:href=\"([^\"]*)\"", m).captures[1])
-        _relative_href(h) ? "xlink:href=\"" * _escape_attr("../" * h) * "\"" : m
-    end))
+    return print(
+        io,
+        replace(
+            x,
+            r"xlink:href=\"([^\"]*)\"" => function (m)
+                h = XML.unescape(match(r"xlink:href=\"([^\"]*)\"", m).captures[1])
+                return if _relative_href(h)
+                    "xlink:href=\"" * _escape_attr("../" * h) * "\""
+                else
+                    m
+                end
+            end,
+        ),
+    )
 end
 
 # The parts of an inline object (`x`, an element `tag`) as `obj/`; whether it could be made.
-function _object_parts!(parts::Vector{PackagePart}, obj::String, x::String, tag::AbstractString)
+function _object_parts!(
+    parts::Vector{PackagePart}, obj::String, x::String, tag::AbstractString
+)
     if tag == "office:document"
         r = _root_children(x)
-        mt = something(_tag_attr(r.start, "office:mimetype"), "application/vnd.oasis.opendocument.chart")
+        mt = something(
+            _tag_attr(r.start, "office:mimetype"),
+            "application/vnd.oasis.opendocument.chart",
+        )
         v = _tag_attr(r.start, "office:version")
-        for (name, data) in _split_flat(x, v; objects = false)
+        for (name, data) in _split_flat(x, v; objects=false)
             push!(parts, PackagePart(obj * "/" * name, data, "text/xml", true, nothing))
         end
         push!(parts, manifest_entry(obj * "/", mt))
         return true
     elseif tag == "math" || endswith(tag, ":math")
-        push!(parts, PackagePart(obj * "/content.xml", _XMLDECL * x, "text/xml", true, nothing))
-        push!(parts, manifest_entry(obj * "/", "application/vnd.oasis.opendocument.formula"))
+        push!(
+            parts,
+            PackagePart(obj * "/content.xml", _XMLDECL * x, "text/xml", true, nothing),
+        )
+        push!(
+            parts, manifest_entry(obj * "/", "application/vnd.oasis.opendocument.formula")
+        )
         return true
     end
     return false
@@ -585,36 +824,84 @@ function _basic_parts(script::AbstractString)
     parts = PackagePart[]
     libs = IOBuffer()
     hdr = """<?xml version="1.0" encoding="UTF-8"?>\n"""
-    for m in eachmatch(r"<ooo:library-(embedded|linked)\b[^>]*?(?:/>|>.*?</ooo:library-embedded>)"s, script)
+    for m in eachmatch(
+        r"<ooo:library-(embedded|linked)\b[^>]*?(?:/>|>.*?</ooo:library-embedded>)"s, script
+    )
         x = m.match
         name = something(_tag_attr(x, "ooo:name"), "")
         if m.captures[1] == "linked"
-            print(libs, " <library:library library:name=\"", _escape_attr(name), "\" xlink:href=\"",
-                  _escape_attr(something(_tag_attr(x, "xlink:href"), "")), "\" xlink:type=\"simple\" library:link=\"true\" library:readonly=\"",
-                  _tag_attr(x, "ooo:read-only") == "true" ? "true" : "false", "\"/>\n")
+            print(
+                libs,
+                " <library:library library:name=\"",
+                _escape_attr(name),
+                "\" xlink:href=\"",
+                _escape_attr(something(_tag_attr(x, "xlink:href"), "")),
+                "\" xlink:type=\"simple\" library:link=\"true\" library:readonly=\"",
+                _tag_attr(x, "ooo:read-only") == "true" ? "true" : "false",
+                "\"/>\n",
+            )
             continue
         end
-        print(libs, " <library:library library:name=\"", _escape_attr(name), "\" library:link=\"false\"/>\n")
+        print(
+            libs,
+            " <library:library library:name=\"",
+            _escape_attr(name),
+            "\" library:link=\"false\"/>\n",
+        )
         lb = IOBuffer()
-        for mm in eachmatch(r"<ooo:module\b[^>]*>\s*<ooo:source-code>(.*?)</ooo:source-code>"s, x)
+        for mm in
+            eachmatch(r"<ooo:module\b[^>]*>\s*<ooo:source-code>(.*?)</ooo:source-code>"s, x)
             mn = something(_tag_attr(mm.match, "ooo:name"), "")
             print(lb, " <library:element library:name=\"", _escape_attr(mn), "\"/>\n")
-            push!(parts, PackagePart("Basic/$name/$mn.xml",
-                hdr * """<!DOCTYPE script:module PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "module.dtd">\n""" *
-                "<script:module xmlns:script=\"http://openoffice.org/2000/script\" script:name=\"" * _escape_attr(mn) *
-                "\" script:language=\"StarBasic\">" * mm.captures[1] * "</script:module>", "text/xml", true, nothing))
+            push!(
+                parts,
+                PackagePart(
+                    "Basic/$name/$mn.xml",
+                    hdr *
+                    """<!DOCTYPE script:module PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "module.dtd">\n""" *
+                    "<script:module xmlns:script=\"http://openoffice.org/2000/script\" script:name=\"" *
+                    _escape_attr(mn) *
+                    "\" script:language=\"StarBasic\">" *
+                    mm.captures[1] *
+                    "</script:module>",
+                    "text/xml",
+                    true,
+                    nothing,
+                ),
+            )
         end
-        push!(parts, PackagePart("Basic/$name/script-lb.xml",
-            hdr * """<!DOCTYPE library:library PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "library.dtd">\n""" *
-            "<library:library xmlns:library=\"http://openoffice.org/2000/library\" library:name=\"" * _escape_attr(name) *
-            "\" library:readonly=\"false\" library:passwordprotected=\"false\">\n" * String(take!(lb)) * "</library:library>\n",
-            "text/xml", true, nothing))
+        push!(
+            parts,
+            PackagePart(
+                "Basic/$name/script-lb.xml",
+                hdr *
+                """<!DOCTYPE library:library PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "library.dtd">\n""" *
+                "<library:library xmlns:library=\"http://openoffice.org/2000/library\" library:name=\"" *
+                _escape_attr(name) *
+                "\" library:readonly=\"false\" library:passwordprotected=\"false\">\n" *
+                String(take!(lb)) *
+                "</library:library>\n",
+                "text/xml",
+                true,
+                nothing,
+            ),
+        )
     end
     isempty(parts) && return parts
-    pushfirst!(parts, PackagePart("Basic/script-lc.xml",
-        hdr * """<!DOCTYPE library:libraries PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "libraries.dtd">\n""" *
-        "<library:libraries xmlns:library=\"http://openoffice.org/2000/library\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">\n" *
-        String(take!(libs)) * "</library:libraries>\n", "text/xml", true, nothing))
+    pushfirst!(
+        parts,
+        PackagePart(
+            "Basic/script-lc.xml",
+            hdr *
+            """<!DOCTYPE library:libraries PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "libraries.dtd">\n""" *
+            "<library:libraries xmlns:library=\"http://openoffice.org/2000/library\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">\n" *
+            String(take!(libs)) *
+            "</library:libraries>\n",
+            "text/xml",
+            true,
+            nothing,
+        ),
+    )
     return parts
 end
 
@@ -640,7 +927,9 @@ end
 
 # The automatic styles (`defs`' names) that `text`'s attributes `…style-name` and `…page-layout-name` refer
 # to, pushed to `out`: a scan for `-name="`, as a body has one at nearly every cell (no regex, no copy).
-function _style_refs!(out::Vector{String}, text::AbstractString, defs::Dict{String,Vector{String}})
+function _style_refs!(
+    out::Vector{String}, text::AbstractString, defs::Dict{String,Vector{String}}
+)
     i = 1
     while (r = findnext("-name=\"", text, i)) !== nothing
         a = first(r)
@@ -648,7 +937,9 @@ function _style_refs!(out::Vector{String}, text::AbstractString, defs::Dict{Stri
         q === nothing && break
         i = q + 1
         b = a - 1
-        while b >= 1 && codeunit(text, b) != UInt8(':') && codeunit(text, b) > 0x20; b -= 1; end
+        while b >= 1 && codeunit(text, b) != UInt8(':') && codeunit(text, b) > 0x20
+            b -= 1
+        end
         attr = SubString(text, b + 1, a - 1)                  # `style` of `table:style-name`, `page-layout`, …
         (endswith(attr, "style") || endswith(attr, "page-layout")) || continue
         v = SubString(text, last(r) + 1, q - 1)
@@ -665,12 +956,16 @@ end
 A flat document's parts: content.xml, styles.xml, and meta.xml and settings.xml when it has them. Each
 part declares the document's namespaces and gives its version.
 """
-function _split_flat(text::String, version; objects::Bool = true)
+function _split_flat(text::String, version; objects::Bool=true)
     r = _root_children(text)
     decls = join(" $k=$v" for (k, v) in _ns_decls(r.start))
     vattr = version === nothing ? "" : " office:version=\"" * _escape_attr(version) * "\""
-    kid(tag) = (i = findfirst(x -> x[1] == tag, r.kids); i === nothing ? "" : SubString(r.src, first(r.kids[i][2]), last(r.kids[i][2])))
-    root(tag, body...) = string(_XMLDECL, "<", tag, decls, vattr, ">", body..., "</", tag, ">")      # one copy of each piece
+    kid(tag) = (
+        i=findfirst(x -> x[1] == tag, r.kids);
+        i === nothing ? "" : SubString(r.src, first(r.kids[i][2]), last(r.kids[i][2]))
+    )
+    root(tag, body...) =
+        string(_XMLDECL, "<", tag, decls, vattr, ">", body..., "</", tag, ">")      # one copy of each piece
     out = Tuple{String,String}[]
     autos = _element_children(kid("office:automatic-styles"))
     defs = Dict{String,Vector{String}}()
@@ -679,7 +974,9 @@ function _split_flat(text::String, version; objects::Bool = true)
     end
     instyles = _style_closure((kid("office:styles"), kid("office:master-styles")), defs)
     body = kid("office:body")
-    others = join(SubString(r.src, first(sp), last(sp)) for (t, sp) in r.kids if !(t in _FLAT_ORDER))
+    others = join(
+        SubString(r.src, first(sp), last(sp)) for (t, sp) in r.kids if !(t in _FLAT_ORDER)
+    )
     incontent = _style_closure((kid("office:scripts"), others, body), defs)
     nm(x) = something(_tag_attr(x, "style:name"), "")
     sautos = join(x for (_, x) in autos if nm(x) in instyles)
@@ -687,13 +984,39 @@ function _split_flat(text::String, version; objects::Bool = true)
     cautos = join(x for (_, x) in autos if nm(x) in incontent || !(nm(x) in instyles))
     faces = kid("office:font-face-decls")
     wrap(tag, x) = isempty(x) ? "<$tag/>" : "<$tag>$x</$tag>"
-    push!(out, ("content.xml", root("office:document-content",
-        kid("office:scripts"), faces, wrap("office:automatic-styles", cautos), others, body)))
-    st = kid("office:styles"); ms = kid("office:master-styles")
-    (objects || !isempty(st) || !isempty(sautos) || !isempty(ms)) &&
-        push!(out, ("styles.xml", root("office:document-styles", faces, st, wrap("office:automatic-styles", sautos), ms)))
-    m = kid("office:meta"); isempty(m) || push!(out, ("meta.xml", root("office:document-meta", m)))
-    s = kid("office:settings"); isempty(s) || push!(out, ("settings.xml", root("office:document-settings", s)))
+    push!(
+        out,
+        (
+            "content.xml",
+            root(
+                "office:document-content",
+                kid("office:scripts"),
+                faces,
+                wrap("office:automatic-styles", cautos),
+                others,
+                body,
+            ),
+        ),
+    )
+    st = kid("office:styles")
+    ms = kid("office:master-styles")
+    (objects || !isempty(st) || !isempty(sautos) || !isempty(ms)) && push!(
+        out,
+        (
+            "styles.xml",
+            root(
+                "office:document-styles",
+                faces,
+                st,
+                wrap("office:automatic-styles", sautos),
+                ms,
+            ),
+        ),
+    )
+    m = kid("office:meta")
+    isempty(m) || push!(out, ("meta.xml", root("office:document-meta", m)))
+    s = kid("office:settings")
+    isempty(s) || push!(out, ("settings.xml", root("office:document-settings", s)))
     return out
 end
 
@@ -714,8 +1037,13 @@ function _parts_from_flat(text::String, version)
         z = _element_end(t, first(k), "office:script")
         append!(parts, _basic_parts(SubString(t, first(k), z)))
         t = t[1:prevind(t, first(k))] * t[nextind(t, z):end]
-        t = replace(t, r"<office:scripts>\s*</office:scripts>" => "<office:scripts/>"; count = 1)
+        t = replace(
+            t, r"<office:scripts>\s*</office:scripts>" => "<office:scripts/>"; count=1
+        )
     end
-    doc = [PackagePart(name, x, "text/xml", true, nothing) for (name, x) in _split_flat(t, version)]
+    doc = [
+        PackagePart(name, x, "text/xml", true, nothing) for
+        (name, x) in _split_flat(t, version)
+    ]
     return vcat(doc, parts), lost
 end
