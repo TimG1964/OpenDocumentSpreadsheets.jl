@@ -9,7 +9,8 @@
 #
 # The Excel functions are copied from XLSX.jl 0.13.4 (src/cell.jl),
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors.
-# Changes: XLSXError → SpreadsheetError. The epoch functions are new.
+# Changes: XLSXError → SpreadsheetError; from XLSX.jl after 0.13.5, the days before Excel's
+# 29 February 1900. The epoch functions are new.
 
 const EXCEL_DATE_OFFSET_1904 = 695056
 const EXCEL_DATE_OFFSET_1900 = 693594
@@ -26,15 +27,23 @@ end
 
 time_to_excel_value(x::Dates.Time)::Float64 = Dates.value(x) / NANOSECONDS_PER_DAY
 
+# In the 1900 system Excel counts a 29 February 1900, day 60, which never was. So the days
+# before it, numbered from 1 for 1 January 1900, are a day nearer the later ones than their
+# numbers say. Day 60 itself reads as 28 February, as day 59 does.
+const EXCEL_LEAP_DAY_1900 = 60
+
 # Converts Excel number to Date.
 function excel_value_to_date(x::Integer, is1904::Bool)::Dates.Date
-    offset = is1904 ? EXCEL_DATE_OFFSET_1904 : EXCEL_DATE_OFFSET_1900
-    return Dates.Date(Dates.rata2datetime(x + offset))
+    is1904 && return Dates.Date(Dates.rata2datetime(x + EXCEL_DATE_OFFSET_1904))
+    x < EXCEL_LEAP_DAY_1900 && (x += 1)
+    return Dates.Date(Dates.rata2datetime(x + EXCEL_DATE_OFFSET_1900))
 end
 
+# The inverse. It is negative for a date before Excel's first, which only a comparison may use.
 function date_to_excel_value(date::Dates.Date, is1904::Bool)::Int64
-    offset = is1904 ? EXCEL_DATE_OFFSET_1904 : EXCEL_DATE_OFFSET_1900
-    return Dates.datetime2rata(date) - offset
+    is1904 && return Dates.datetime2rata(date) - EXCEL_DATE_OFFSET_1904
+    x = Dates.datetime2rata(date) - EXCEL_DATE_OFFSET_1900
+    return x <= EXCEL_LEAP_DAY_1900 ? x - 1 : x
 end
 
 # Converts Excel number to DateTime.
@@ -42,7 +51,9 @@ end
 function excel_value_to_datetime(x::Float64, is1904::Bool)::Dates.DateTime
     x >= 0 || throw(SpreadsheetError("Cannot have a datetime value < 0. Got $x"))
     dt_part = trunc(Int64, x)
-    # Round to nearest second to absorb float precision drift. Added as a period, not
+    # Round to the nearest second, as Excel shows a date-time (`NOW()` typed in Excel
+    # keeps fractions of a second it doesn't show), which also absorbs float drift.
+    # Milliseconds written from a `DateTime` are lost by this. Added as a period, not
     # a `Time`, so a value that rounds up to midnight moves on to the next day.
     secs = round(Int64, (x - dt_part) * 86_400)
     return Dates.DateTime(excel_value_to_date(dt_part, is1904)) + Dates.Second(secs)

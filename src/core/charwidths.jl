@@ -4,14 +4,14 @@
 # Adapted from XLSX.jl 0.13.4 (src/cellformats/autofit.jl, the font-independent parts,
 # and src/data/charwidths.tsv, copied unchanged to core/data/),
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors.
-# See records/provenance.md. Changes from XLSX.jl:
+# Changes from XLSX.jl:
 #   - left out: `_style_font` and `autofitColumns`, which read XLSX styles and set widths
 #   - XLSXError → SpreadsheetError
 #
 # The widths were measured from Excel 365 (Windows, 144 dpi). Turning a text width into a
 # column width is the back end's job: Excel counts columns in widths of the default
 # font's widest digit (plus 0.29 of one, measured), while ODF gives column widths as lengths.
-# LibreOffice's optimal width is these widths plus its own padding (styles/layout.jl).
+# LibreOffice's optimal width is these widths plus its own padding.
 
 const _CHAR_WIDTHS_PATH = joinpath(@__DIR__, "data", "charwidths.tsv")
 include_dependency(_CHAR_WIDTHS_PATH)

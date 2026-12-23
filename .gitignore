@@ -16,3 +16,6 @@ lo-profile/
 
 # The docs' screenshot generator's working files (docs/screenshots/README.md)
 /docs/screenshots/work/
+
+# What the tests save when SAVE_FILES is true (test/runtests.jl)
+/test/data/output_files/

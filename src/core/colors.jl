@@ -4,7 +4,7 @@
 #
 # Adapted from XLSX.jl 0.13.4 (src/xlsx-colors.jl: `get_colorant`, `get_color`),
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors.
-# See records/provenance.md. Changes from XLSX.jl:
+# Changes from XLSX.jl:
 #   - XLSXError → SpreadsheetError; the error message no longer offers theme colours, which
 #     are Excel's (XLSX.jl keeps its `SchemeColor` handling on its side)
 #   - new: `odf_color` and `parse_odf_color`

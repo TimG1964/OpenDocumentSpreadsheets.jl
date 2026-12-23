@@ -75,7 +75,7 @@ XLSX deleteThreadedComment
 XLSX deletesheet!
 XLSX deletetable!
 XLSX deletetotals!
-XLSX eachtablerow
+XLSX eachtablerow column_labels first_row header keep_empty_rows missing_strings normalizenames sheetname stop_in_empty_row stop_in_row_function
 XLSX freezePanes ncols nrows
 XLSX getAlignment
 XLSX getAllDefinedNames include_system

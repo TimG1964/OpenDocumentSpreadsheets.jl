@@ -4,7 +4,7 @@
 # `writetable` (sheet specs, conversion to columns, shape checks).
 #
 # Adapted from XLSX.jl 0.13.4 (src/types.jl, src/table.jl, src/tables_interface.jl and
-# src/writetable.jl; line ranges in records/provenance.md),
+# src/writetable.jl),
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors.
 # Changes from XLSX.jl:
 #   - XLSXError → SpreadsheetError; EXCEL_MAX_ROWS/EXCEL_MAX_COLS → MAX_ROWS/MAX_COLS

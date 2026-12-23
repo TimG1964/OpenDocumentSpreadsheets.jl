@@ -120,9 +120,12 @@ end
     @test SheetCore.date_to_serial(Date(2026, 11, 18)) == 46344
     # before it, Excel's leap-year bug makes them differ; the epoch count does not have it
     @test SheetCore.date_to_serial(Date(1900, 2, 28)) == 60
-    # XLSX.jl's conversion (kept as is) also gives 60, though Excel itself numbers this day
-    # 59: it counts a 1900-02-29 that never was. Recorded in core-migration.md.
-    @test SheetCore.date_to_excel_value(Date(1900, 2, 28), false) == 60
+    # and it numbers from 1 for 1900-01-01, as Excel does
+    @test SheetCore.date_to_excel_value(Date(1900, 2, 28), false) == 59
+    @test SheetCore.date_to_excel_value(Date(1900, 1, 1), false) == 1
+    @test SheetCore.excel_value_to_date(1, false) == Date(1900, 1, 1)
+    @test SheetCore.excel_value_to_date(59, false) == Date(1900, 2, 28)
+    @test SheetCore.excel_value_to_date(61, false) == Date(1900, 3, 1)
     @test SheetCore.serial_to_date(-1) == Date(1899, 12, 29)
     @test SheetCore.date_to_serial(Date(1800, 1, 1)) < 0
     # another null date (as a document may set), e.g. 1904-01-01

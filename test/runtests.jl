@@ -4,6 +4,19 @@ using Test
 const SheetCore = OpenDocumentSpreadsheets.SheetCore
 const DATA = joinpath(@__DIR__, "data")
 
+# If SAVE_FILES is true, every testset that makes a workbook in memory, or writes a file with this
+# package, has a file created in `outdir` (`save_files.jl`), as in XLSX.jl's tests. LibreOffice has
+# stricter rules than this package, so opening them all in it shows whether any file is one it
+# rejects: `julia test/open_in_libreoffice.jl` does so.
+# If true, about 1,200 files are created in `outdir`.
+# For local use only: **never** leave it as true for CI.
+const SAVE_FILES = false
+const outdir = joinpath(DATA, "output_files")
+if SAVE_FILES
+    mkpath(outdir)
+    foreach(f -> rm(f; force=true), filter(isfile, readdir(outdir; join=true)))
+end
+
 # What several files use, here so that any group can run on its own (`test_args`).
 using Dates
 using Tables: Tables
@@ -101,6 +114,7 @@ function lo_convert(
     return outdir
 end
 
+include("save_files.jl")
 include("oracle_refs.jl")      # the oracle helpers several files share
 
 # The suite, in groups by function (issue #2). Each group is a top-level testset, so its summary (with a
@@ -146,7 +160,7 @@ macro testfile(name, file)
         "Test file name `$name` is longer than $(_NAME_WIDTH - 2) characters: widen `_NAME_WIDTH`.",
     )
     return esc(:(@testset $name begin
-        include($file)
+        SAVE_FILES ? include(saving, $file) : include($file)
     end))
 end
 
@@ -172,6 +186,7 @@ _group("core", "SheetCore") do
     @testfile "reference styles" "core/test_refstyles.jl"
     @testfile "number formats" "core/test_numfmt.jl"
     @testfile "tables, colours, widths" "core/test_misc.jl"
+    @testfile "the copy in XLSX.jl" "core/test_shared_copy.jl"
 end
 _group("container", "container") do
     @testfile "reading and writing packages" "test_container.jl"
@@ -265,6 +280,12 @@ end
 # The shared empty run list (`_runs_of`) is read, never changed, by every group that ran.
 isempty(OpenDocumentSpreadsheets._NO_RUNS) ||
     push!(_FAILED, "the shared `_NO_RUNS` was changed")
+
+if SAVE_FILES
+    @info "$(outfile_counter[]) files saved in $outdir"
+    isempty(failed_saves) ||
+        @warn "Workbooks that could not be saved:\n" * join(failed_saves, "\n")
+end
 
 isempty(_FAILED) ||
     error("Test groups with failures or errors: " * join(_FAILED, ", ") * ".")

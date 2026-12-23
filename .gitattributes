@@ -1,0 +1,2 @@
+# The shared core is byte for byte the same in XLSX.jl, so its line endings are fixed.
+src/core/** text eol=lf

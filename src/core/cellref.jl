@@ -5,7 +5,7 @@
 # Adapted from XLSX.jl 0.13.4 (src/types.jl lines 1-45 and 399-505, src/cellref.jl,
 # and quoteit/unquoteit from src/workbook.jl),
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors.
-# See records/provenance.md. Changes from XLSX.jl:
+# Changes from XLSX.jl:
 #   - XLSXError → SpreadsheetError; EXCEL_MAX_ROWS/EXCEL_MAX_COLS → MAX_ROWS/MAX_COLS
 #   - dropped: the `==` methods for XLSX formula types, and
 #     `NonContiguousRange(::Worksheet, ...)` (both need XLSX types)

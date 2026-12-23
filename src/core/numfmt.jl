@@ -5,7 +5,7 @@
 # Adapted from XLSX.jl 0.13.4 (src/cellformats/displaytext.jl lines 1-676, and
 # `is_valid_format` from src/cellformat-helpers.jl),
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors.
-# See records/provenance.md. Changes from XLSX.jl:
+# Changes from XLSX.jl:
 #   - `_display_text`, `_render_section` and `_render_date` take an `epoch` keyword
 #     (and `_render_date` uses `fldmod` where it used `divrem`, the same for values >= 0):
 #     a day-0 `Dates.Date` (the ODF `table:null-date`, 1899-12-30 by default) for a

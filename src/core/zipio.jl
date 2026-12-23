@@ -2,7 +2,6 @@
 #
 # `readentry_string` is adapted from XLSX.jl's `_readentry_string` (src/read.jl, XLSX.jl 0.13.4),
 # MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other contributors.
-# See records/provenance.md. Part of the shared core (records/core-migration.md).
 
 # A part's size from the zip directory, as an `Int` (past `typemax(Int)` no `String` can hold it)
 function _entry_size(zr::ZipArchives.ZipReader, i::Integer, name::AbstractString)::Int
