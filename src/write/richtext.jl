@@ -240,6 +240,7 @@ function _paragraph_runs(paras::AbstractString, styles)
         else
             push!(runs, (t, a))
         end
+        return nothing
     end
     attrs(c) = something(XML.attributes(c), Dict{String,String}())
     function walk(n, a)
@@ -267,6 +268,7 @@ function _paragraph_runs(paras::AbstractString, styles)
                 end
             end
         end
+        return nothing
     end
     first = true
     for p in XML.children(root)

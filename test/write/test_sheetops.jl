@@ -44,6 +44,7 @@ function apply_sheetop!(xf, name)
         name == "insert_first" && movesheet!(new; before=1)
         name == "insert_mid" && movesheet!(new; before="My Sheet")
     end
+    return nothing
 end
 
 const SHEETOP_ORDERS = Dict(
@@ -453,4 +454,12 @@ end
     f = O._named_element(doc, "style:font-face", "A+B (x)")
     @test f !== nothing && occursin("Fam One", f)
     @test O._named_element(doc, "style:font-face", "AB") === nothing
+end
+
+@testset "sheets that aren't the workbook's" begin
+    xf, other = newods("S"), newods("O")
+    addsheet!(xf, "S2")
+    @test_throws "has no sheet named `Nope`" deletesheet!(xf, "Nope")
+    @test_throws "is not in" movesheet!(xf, other["O"]; before="S")
+    @test sheetnames(xf) == ["S", "S2"]
 end

@@ -172,7 +172,7 @@ end
 function _index_next!(xf::ODSFile)
     s = xf.scanner
     (s === nothing || s.done) && return false
-    lock(xf.lock) do
+    return lock(xf.lock) do
         while (item = next_body_item!(s)) !== nothing
             kind, node, name = item
             if kind === :table
@@ -460,7 +460,7 @@ const _AFTER_NAMES = (
 # too, or, if it has none, where they would go: before the first element that follows them, or
 # the table's end tag (only those few elements' spans are taken: the rows are skipped).
 function _local_names(ws::Worksheet)
-    lock(ws.lock) do
+    return lock(ws.lock) do
         ws.localnames === nothing || return ws.localnames
         found = NameDef[]
         ws.entry === nothing && (ws.localnames=found; return found)
@@ -496,7 +496,7 @@ end
 function _cached_store(ws::Worksheet)::SheetStore
     s = ws.store
     s === nothing || return s
-    lock(ws.lock) do
+    return lock(ws.lock) do
         if ws.store === nothing
             ws.store = if ws.entry === nothing
                 SheetStore()
@@ -752,6 +752,7 @@ function Base.show(io::IO, ws::Worksheet)
             hidden,
         )
     end
+    return nothing
 end
 
 function Base.show(io::IO, xf::ODSFile)
@@ -774,4 +775,5 @@ function Base.show(io::IO, xf::ODSFile)
         end
         s.visible || print(io, " (hidden)")
     end
+    return nothing
 end

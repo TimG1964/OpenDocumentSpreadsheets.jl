@@ -262,7 +262,7 @@ end
 # A new prefix for an unknown namespace whose own prefix is a usual one (it would otherwise
 # be read as ODF's).
 function _ns_alias!(w::_NsRewriter, uri::String)
-    get!(w.aliases, uri) do
+    return get!(w.aliases, uri) do
         k = 1
         while "ns$k" in w.taken || haskey(_URI_OF_PREFIX, "ns$k")
             k += 1

@@ -246,4 +246,5 @@ function Base.show(io::IO, ::MIME"text/plain", s::RichTextString)
         attxt = "[" * (isempty(a) ? " " : join((repr(p) for p in a), ", ")) * "]"
         print(io, "\n ", rpad(repr(r.text), 24), " ", attxt)
     end
+    return nothing
 end

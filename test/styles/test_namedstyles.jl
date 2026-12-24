@@ -174,6 +174,7 @@ end
         @test getText(s, "A1") == "3.50 kg"
         @test getFont(s, "A2").font["sz"]["val"] == "9" && getText(s, "A2") == "1.00 kg"   # inherited
         @test haskey(getFont(s, "B1").font, "i")
+        return nothing
     end
     check(s)
     p = writeods(ntmp("a.ods"), f)

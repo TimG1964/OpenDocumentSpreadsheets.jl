@@ -122,6 +122,7 @@ function _set_line_props!(ws::Worksheet, family::Int, a::Int, b::Int, changes::P
         )
         ws.entry === nothing || push!(f.rows_touched, a:b)
     end
+    return nothing
 end
 
 """

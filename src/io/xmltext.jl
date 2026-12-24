@@ -33,6 +33,7 @@ function _escape_text(io::IO, s::AbstractString)
             print(io, c)
         end
     end
+    return nothing
 end
 
 function _escape_attr(io::IO, s::AbstractString)
@@ -56,6 +57,7 @@ function _escape_attr(io::IO, s::AbstractString)
             print(io, c)
         end
     end
+    return nothing
 end
 _escape_attr(s::AbstractString) = sprint(_escape_attr, s)
 _xtext(s::AbstractString) = sprint(_escape_text, s)

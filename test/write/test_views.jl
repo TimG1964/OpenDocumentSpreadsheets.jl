@@ -314,3 +314,16 @@ end
     # an unedited file is unchanged
     @test read(writeods(joinpath(dir, "u.fods"), openods(src; mode="rw")), String) == orig
 end
+
+@testset "views: panes of columns only, cells that aren't, a second change" begin
+    xf = newods("S")
+    ws = xf["S"]
+    ws["A1:C3"] = 1
+    freezePanes(ws; nrows=0, ncols=2)
+    dir = mktempdir()
+    v = view_items(writeods(joinpath(dir, "cols.fods"), xf), "S")
+    @test v["HorizontalSplitPosition"] == "2" && v["ActiveSplitRange"] == "1"
+    @test_throws "must be a single cell" setSheetView(ws; activeCell="A1:B2")
+    @test_throws "must be a single cell" setSheetView(ws; topLeftCell=3)
+    @test_throws "A selection is made of cells" setSheetView(ws; selection="A1,nope")
+end

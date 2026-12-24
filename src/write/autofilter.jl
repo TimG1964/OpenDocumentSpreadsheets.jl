@@ -336,6 +336,7 @@ function _af_cond_xml(io::IO, k::_AFCond, cs::Bool)
         end
         print(io, "</table:filter-condition>")
     end
+    return nothing
 end
 
 # The `table:filter` of the criteria: the columns' criteria all hold, as LibreOffice stores it, in

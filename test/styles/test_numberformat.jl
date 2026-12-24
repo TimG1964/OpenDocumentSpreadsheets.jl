@@ -429,8 +429,7 @@ end
             "<number:$kind-style style:name=\"N\">$body</number:$kind-style>"
         ),
     )
-    text(position, s) =
-        "<number:embedded-text number:position=\"$position\">$s</number:embedded-text>"
+    text(position, s) = "<number:embedded-text number:position=\"$position\">$s</number:embedded-text>"
     number(digits, decimals, body) =
         "<number:number number:min-integer-digits=\"$digits\" number:decimal-places=\"$decimals\">" *
         "$body</number:number>"

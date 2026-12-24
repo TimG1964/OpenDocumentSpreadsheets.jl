@@ -575,6 +575,7 @@ function _warn_dropped(lost, form)
         join(first(lost, 10), ", ") *
         (length(lost) > 10 ? " and $(length(lost) - 10) more" : "")
     @warn "Saved as $form without what that form doesn't hold, as LibreOffice saves it: $shown. Save as the original form to keep them."
+    return nothing
 end
 
 """

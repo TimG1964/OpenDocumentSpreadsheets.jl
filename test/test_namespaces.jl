@@ -231,3 +231,15 @@ end
         end
     end
 end
+
+@testset "white space round an attribute's `=`, and prefixes in use" begin
+    # as XML allows, in a file whose prefixes aren't the usual ones
+    x = """<o:document-content xmlns:o="urn:oasis:names:tc:opendocument:xmlns:office:1.0" o:version  =  "1.3"/>"""
+    y = _ns_rewrite(x)
+    @test occursin("office:version", y) && occursin("\"1.3\"", y)
+    # unknown namespaces under usual prefixes get new ones, each free
+    z = _ns_rewrite(
+        """<a:document-content xmlns:a="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:office="urn:x-one" xmlns:table="urn:x-two" office:p="1" table:q="2"/>""",
+    )
+    @test occursin(r"ns1:\w+=\"1\"", z) && occursin(r"ns2:\w+=\"2\"", z)
+end

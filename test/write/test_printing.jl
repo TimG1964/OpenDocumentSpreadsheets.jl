@@ -473,3 +473,36 @@ end
         getHeaderFooter(p).footer.center == "页脚"
     @test getPageMargins(p).top ≈ 2.5
 end
+
+@testset "print areas of single cells, and header fonts of every kind" begin
+    xf = newods("S")
+    ws = xf["S"]
+    ws["A1:C3"] = 1
+    addDefinedName(ws, "Corner", "C3")
+    setPrintArea(ws, "Corner")
+    @test occursin("C3", replace(string(getPrintArea(ws)), '$' => ""))
+    setPrintArea(ws, "A1,B2:C3")
+    @test (
+        a=replace(string(getPrintArea(ws)), '$' => "");
+        occursin("A1", a) && occursin("B2:C3", a)
+    )
+    # one side of a custom size keeps the other
+    setPageSetup(ws; paperWidth=10, paperHeight=20)
+    setPageSetup(ws; paperWidth=12)
+    dir = mktempdir()
+    # what a header's codes say survives the file: bold italic, double underline, super- and subscript
+    left =
+        OpenDocumentSpreadsheets.headerFooterFont(; name="Arial", bold=true, italic=true) *
+        "both"
+    centre = "&Edouble&E plain"
+    right = "x&X2&X y&Y3"
+    setHeaderFooter(ws; header=(left=left, center=centre, right=right))
+    for ext in ("ods", "fods")
+        back = readods(writeods(joinpath(dir, "h." * ext), xf))["S"]
+        h = getHeaderFooter(back).header
+        @test (h.left, h.center, h.right) == (left, centre, right)
+        p = OpenDocumentSpreadsheets.getPageSetup(back)
+        @test p.paperWidth ≈ 12 && p.paperHeight ≈ 20
+        @test getPrintArea(back) == getPrintArea(ws)
+    end
+end

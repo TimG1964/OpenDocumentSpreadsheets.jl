@@ -318,6 +318,7 @@ function _del_complex!(o, st, kind)
     for p in reverse(_tall(o, "loext:" * kind * "-complex-color"; within=q))   # the last first: paths before it hold
         _tdelete!(o, p)
     end
+    return nothing
 end
 
 # XLSX.jl's dash names (and Excel's aliases) as LibreOffice's import writes them: dots and gaps in
@@ -499,6 +500,7 @@ function _style_line!(
             _set_style_attrs!(o, st, ["svg:stroke-linecap" => _CAPS_ODF[k]]; element=G)
         end
     end
+    return nothing
 end
 
 _series_style!(o, i) = _own_style!(o, _series_start(o, i))
@@ -611,7 +613,7 @@ function setSeriesLine(
     return c
 end
 function setSeriesLine(c::AbstractChart, i::Integer, v::Symbol)
-    if v === :none
+    return if v === :none
         setSeriesLine(c, i; color=:none)
     elseif v === :inherit
         setSeriesLine(c, i; color=:inherit, width=:inherit, dash=:inherit, cap=:inherit)
@@ -762,6 +764,7 @@ function _set_marker!(o, st, symbol, size)
             )
         end
     end
+    return nothing
 end
 
 function _check_marker_series(o, i)
@@ -965,6 +968,7 @@ function _style_text!(o, xf, st, field::Symbol, v)
     if field in (:fill, :color)
         _del_complex!(o, st, "char")
     end
+    return nothing
 end
 
 # The chart's element, and its title (a child of the chart, before the plot area), or nothing.
@@ -1501,7 +1505,7 @@ function setPlotAreaLine(c::AbstractChart; kw...)
     return c
 end
 function setPlotAreaLine(c::AbstractChart, v::Symbol)
-    if v === :none
+    return if v === :none
         setPlotAreaLine(c; color=:none)
     elseif v === :inherit
         setPlotAreaLine(c; color=:inherit, width=:inherit, dash=:inherit)
@@ -1880,7 +1884,7 @@ function setAxisLine(c::AbstractChart, ax; kw...)
     return (o=_editable(c); _style_line!(o, c.package, _axis_style!(o, c, ax); kw...); c)
 end
 function setAxisLine(c::AbstractChart, ax, v::Symbol)
-    if v === :none
+    return if v === :none
         setAxisLine(c, ax; color=:none)
     elseif v === :inherit
         setAxisLine(c, ax; color=:inherit, width=:inherit, dash=:inherit)

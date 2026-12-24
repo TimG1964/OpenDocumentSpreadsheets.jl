@@ -225,6 +225,7 @@ function apply_op!(xf, name)
             deleteColumns(ws, op.at:(op.at + n - 1))
         end
     end
+    return nothing
 end
 
 # What LibreOffice does that OpenDocumentSpreadsheets doesn't (yet): it drops validations no cell uses any more
@@ -587,4 +588,25 @@ end
         @test pivotlist(joinpath(dir, "lo", "moved.fods")) == pivotlist(mine) != ""
         @test pivotlist(joinpath(dir, "lo", "none.fods")) == ""
     end
+end
+
+@testset "rows and columns named by a cell or a defined name" begin
+    xf = newods("S")
+    ws = xf["S"]
+    for i in 1:12
+        ws[i, 1] = i
+    end
+    addDefinedName(ws, "OneCell", "A2")
+    addDefinedName(ws, "Block", "A4:B5")
+    addDefinedName(ws, "Pair", "A7,A9:B10")
+    hidden() = [i for i in 1:12 if OpenDocumentSpreadsheets.isRowHidden(ws, i)]
+    setRowHidden(ws, "C1")
+    @test hidden() == [1]
+    setRowHidden(ws, "OneCell")
+    @test hidden() == [1, 2]
+    setRowHidden(ws, "Block")
+    @test hidden() == [1, 2, 4, 5]
+    setRowHidden(ws, "Pair")
+    @test hidden() == [1, 2, 4, 5, 7, 9, 10]
+    @test_throws ODSError setRowHidden(ws, "NoSuchName")
 end

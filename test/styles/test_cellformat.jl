@@ -704,3 +704,40 @@ end
         @test sheet_of(xf).added_faces == faces && sheet_of(xf).code_styles == codes
     end
 end
+
+@testset "lengths, diagonals, distributed text and uniform borders" begin
+    len = OpenDocumentSpreadsheets._length_pt
+    for (s, pt) in (
+        "72pt" => 72,
+        "72" => 72,
+        "2.54cm" => 72,
+        "25.4mm" => 72,
+        "1in" => 72,
+        "6pc" => 72,
+        "96px" => 72,
+    )
+        @test len(s) ≈ pt
+    end
+    xf = newods()
+    s = xf[1]
+    diag(r) = (d=getBorder(s, r).border["diagonal"]; (d["direction"], d["style"]))
+    # a diagonal changed without its direction keeps it
+    for (ref, dir) in (("A1", "up"), ("A2", "down"), ("A3", "both"))
+        setBorder(s, ref; diagonal=["style" => "thin", "direction" => dir])
+        @test diag(ref) == (dir, "thin")
+        setBorder(s, ref; diagonal=["style" => "double"])
+        @test diag(ref) == (dir, "double")
+    end
+    for h in ("justify", "distributed")
+        setAlignment(s, "B1"; horizontal=h)
+        @test getAlignment(s, "B1").alignment["alignment"]["horizontal"] == "justify"
+    end
+    setAlignment(s, "B2"; vertical="distributed")
+    @test getAlignment(s, "B2").alignment["alignment"]["vertical"] in
+        ("justify", "distributed")
+    # each cell of a uniform border gets the first cell's sides
+    setUniformBorder(s, "D1:E2"; left=["style" => "thin"], bottom=["style" => "double"])
+    first_ = getBorder(s, "D1").border
+    @test first_["left"]["style"] == "thin" && first_["bottom"]["style"] == "double"
+    @test all(r -> getBorder(s, r).border == first_, ("E1", "D2", "E2"))
+end

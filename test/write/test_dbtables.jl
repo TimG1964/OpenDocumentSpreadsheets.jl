@@ -783,3 +783,46 @@ end
             [("S", "S", O_T.CellRange("A1:B3"), true, false, true)]
     end
 end
+
+# A table without a schema, for the sources that give none: columns, or rows only.
+struct _NoSchemaCols
+    cols::NamedTuple
+end
+Tables.istable(::Type{_NoSchemaCols}) = true
+Tables.columnaccess(::Type{_NoSchemaCols}) = true
+Tables.columns(t::_NoSchemaCols) = t.cols
+Tables.schema(::_NoSchemaCols) = nothing
+
+# Rows only.
+struct _NoSchemaRows
+    rows::Vector{NamedTuple}
+end
+Tables.istable(::Type{_NoSchemaRows}) = true
+Tables.rowaccess(::Type{_NoSchemaRows}) = true
+Tables.rows(t::_NoSchemaRows) = t.rows
+Tables.schema(::_NoSchemaRows) = nothing
+
+@testset "tables: rows from a source with no schema, several missing strings, names in use" begin
+    xf = newods("T")
+    _, ws = _tsheet(xf)
+    t = addtable!(ws, "A1:C5"; name="People")
+    n = size(ws["A2:A5"], 1)
+    t = appendtable!(t, _NoSchemaCols((Num=[7], Name=["Zoe"], When=[Date(2026, 1, 2)])))   # by name, in any order
+    @test O_T.row_number(t.ref.stop) == 6 && ws["A6"] == "Zoe" && ws["B6"] == 7
+    t = appendtable!(t, _NoSchemaRows([(Name="Al", Num=8, When=Date(2026, 1, 3))]))
+    @test ws["A7"] == "Al" && ws["B7"] == 8
+    x = gettable(t; missing_strings=["Zoe", "Al"])
+    @test all(ismissing, Tables.getcolumn(x, :Name)[(n + 1):end]) &&
+        !any(ismissing, Tables.getcolumn(x, :Name)[1:n])
+    # a totals cell holding a plain number is a custom total
+    settotals!(t; Num=:sum)
+    r = O_T.row_number(table(ws, "People").ref.stop)
+    ws[r, 1] = 12
+    @test gettotals(table(ws, "People")).Name.setting === :custom
+    # copies of copies: each table's name is new
+    copysheet!(ws, "T2")
+    copysheet!(ws, "T3")
+    copysheet!(ws, "T4")
+    names_ = [x.name for s in ("T", "T2", "T3", "T4") for x in tables(xf[s])]
+    @test length(names_) == 4 && allunique(names_)
+end

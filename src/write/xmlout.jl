@@ -25,6 +25,7 @@ function _write_paragraphs(io::IO, s::AbstractString)
         _write_line(io, line, true, true)
         print(io, "</text:p>")
     end
+    return nothing
 end
 
 # Text within a paragraph, as ODF keeps it: a run of several spaces, or one space at the start
@@ -68,6 +69,7 @@ function _write_line(io::IO, line::AbstractString, atstart::Bool, atend::Bool)
             i += 1
         end
     end
+    return nothing
 end
 
 # A text that is one paragraph with no tab, no run of spaces and no space at either end.
@@ -221,6 +223,7 @@ function _write_value_attr(io::IO, buf::Vector{UInt8}, d::CellData, pool::TextPo
     elseif k === CK_BOOL
         print(io, " office:boolean-value=\"", d.bits != 0 ? "true" : "false", '"')
     end
+    return nothing
 end
 
 """
@@ -453,6 +456,7 @@ function _write_empty_rows(io::IO, n::Integer)
             "\"><table:table-cell/></table:table-row>",
         )
     end
+    return nothing
 end
 
 """
@@ -599,6 +603,7 @@ function write_columns(io::IO, cols::Vector{ColFormat}, styles::StyleIndex, a::I
         c += n
         i += 1
     end
+    return nothing
 end
 
 """

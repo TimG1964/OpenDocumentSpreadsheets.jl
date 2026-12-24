@@ -114,6 +114,7 @@ function _apply_map!(m::Function, ws::Worksheet, blocks::Vector{FormatBlock})
             restyle_columns!(m, ws, b.cols)
         end
     end
+    return nothing
 end
 
 function _result(targets::FormatTargets)
@@ -191,6 +192,7 @@ function _font_prop!(ch::_Changes, k::String, v::Union{Nothing,String})
     for t in get(_FONT_TWINS, k, ())
         push!(ch, t => v)
     end
+    return nothing
 end
 
 function _font_transform(
@@ -1266,6 +1268,7 @@ function _show_cell_format(io::IO, x, multiline::Bool)
     else
         print(io, isempty(items) ? "nothing set" : join(items, ", "), ")")
     end
+    return nothing
 end
 function Base.show(io::IO, x::Union{CellFont,CellFill,CellBorder,CellAlignment})
     return _show_cell_format(io, x, false)

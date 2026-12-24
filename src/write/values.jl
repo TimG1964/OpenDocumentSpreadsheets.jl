@@ -220,6 +220,7 @@ function _check_xml_text(s::AbstractString)
             )
         end
     end
+    return nothing
 end
 _check_xml_text(::Nothing) = nothing
 

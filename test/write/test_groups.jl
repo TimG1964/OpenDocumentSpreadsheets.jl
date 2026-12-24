@@ -180,6 +180,7 @@ function apply_lo_groups!(xf, sheet)
         insertRows(s, 14; count=2)
         insertRows(s, 3; count=2)
     end
+    return nothing
 end
 
 function lo_groups_file()
