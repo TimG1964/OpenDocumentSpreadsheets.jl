@@ -25,10 +25,12 @@ mutable struct TextPool
     base::Int        # its length when last read or compacted (see `_maybe_compact!`)
     indexed::Bool    # whether `index` holds every string (it is dropped after a read: `_drop_index!`)
 end
-TextPool(; dedup::Bool = true) = TextPool(String[], Dict{String,UInt32}(), dedup, 0, true)
+TextPool(; dedup::Bool=true) = TextPool(String[], Dict{String,UInt32}(), dedup, 0, true)
 
 Base.length(p::TextPool) = length(p.strings)
-Base.copy(p::TextPool) = TextPool(copy(p.strings), copy(p.index), p.dedup, p.base, p.indexed)
+function Base.copy(p::TextPool)
+    return TextPool(copy(p.strings), copy(p.index), p.dedup, p.base, p.indexed)
+end
 Base.show(io::IO, p::TextPool) = print(io, "TextPool(", length(p.strings), " strings)")
 
 @inline pooltext(p::TextPool, i::UInt32) = i == NO_TEXT ? nothing : @inbounds p.strings[i]
@@ -41,7 +43,8 @@ function intern!(p::TextPool, s::AbstractString)::UInt32
         i = get(p.index, s, NO_TEXT)
         i == NO_TEXT || return i
     end
-    length(p.strings) >= typemax(UInt32) - 1 && throw(ODSError("A sheet holds too many different texts."))
+    length(p.strings) >= typemax(UInt32) - 1 &&
+        throw(ODSError("A sheet holds too many different texts."))
     t = s isa String ? s : String(s)
     push!(p.strings, t)
     i = UInt32(length(p.strings))
@@ -51,23 +54,27 @@ end
 
 # A read sheet's pool keeps only its strings: the lookup table costs about as much again for
 # text that is all different, and is needed only when an edit adds text. It is rebuilt then.
-_drop_index!(p::TextPool) = (p.index = Dict{String,UInt32}(); p.indexed = false; p)
+_drop_index!(p::TextPool) = (p.index=Dict{String,UInt32}(); p.indexed=false; p)
 function _rebuild_index!(p::TextPool)
     d = Dict{String,UInt32}()
     sizehint!(d, length(p.strings))
     for (i, s) in enumerate(p.strings)
         get!(d, s, UInt32(i))
     end
-    p.index = d; p.indexed = true
+    p.index = d
+    p.indexed = true
     return p
 end
 
 # Empties a scratch pool.
 function _reset!(p::TextPool)
-    empty!(p.strings); empty!(p.index); p.indexed = true
+    empty!(p.strings)
+    empty!(p.index)
+    p.indexed = true
     return p
 end
 
 # The index of text `i` of pool `from` in pool `to`.
-@inline _move_text(to::TextPool, from::TextPool, i::UInt32) = to === from ? i : intern!(to, pooltext(from, i))
+@inline _move_text(to::TextPool, from::TextPool, i::UInt32) =
+    to === from ? i : intern!(to, pooltext(from, i))
 const _NO_POOL = TextPool()    # for writing cells that hold no text

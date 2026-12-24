@@ -22,8 +22,9 @@ function _sort_keys(ws::Worksheet, r1::Int, c1::Int, c2::Int, sort)
     out = _SortKey[]
     for k in keys
         col, order = k isa Pair ? (first(k), last(k)) : (k, :ascending)
-        order in (:ascending, :descending) ||
-            throw(ODSError("A sort order is :ascending or :descending. Found `$(repr(order))`."))
+        order in (:ascending, :descending) || throw(
+            ODSError("A sort order is :ascending or :descending. Found `$(repr(order))`."),
+        )
         push!(out, _SortKey(_af_column(ws, r1, c1, c2, col), order === :descending))
     end
     return out
@@ -35,15 +36,27 @@ const _SortText = Union{Nothing,Vector{_CollElem},_NatKey}
 # Cell a against cell b (with their text keys): LibreOffice's order. Numbers (logicals
 # among them), then text, then errors, which are all equal; descending reverses that; empty cells
 # are last either way.
-function _sort_cmp(a::_AFCell, ka::_SortText, b::_AFCell, kb::_SortText, desc::Bool, cs::Bool)
+function _sort_cmp(
+    a::_AFCell, ka::_SortText, b::_AFCell, kb::_SortText, desc::Bool, cs::Bool
+)
     a.kind == 0x00 && return b.kind == 0x00 ? 0 : 1
     b.kind == 0x00 && return -1
     r = if a.kind != b.kind
         a.kind < b.kind ? -1 : 1
     elseif a.kind == 0x01
-        a.num == b.num ? 0 : a.num < b.num ? -1 : 1
+        if a.num == b.num
+            0
+        elseif a.num < b.num
+            -1
+        else
+            1
+        end
     elseif a.kind == 0x02
-        ka isa _NatKey ? _lo_nat_cmp(ka, kb::_NatKey, cs) : _lo_key_cmp(ka::Vector{_CollElem}, kb::Vector{_CollElem}, cs)
+        if ka isa _NatKey
+            _lo_nat_cmp(ka, kb::_NatKey, cs)
+        else
+            _lo_key_cmp(ka::Vector{_CollElem}, kb::Vector{_CollElem}, cs)
+        end
     else
         0
     end
@@ -57,7 +70,8 @@ function _lo_quicksort!(a::Vector{Int}, lo::Int, hi::Int, cmp)
         cmp(a[lo], a[hi]) > 0 && ((a[lo], a[hi]) = (a[hi], a[lo]))
         return a
     end
-    ni = lo; nj = hi
+    ni = lo
+    nj = hi
     while true
         while ni <= hi && cmp(a[ni], a[lo]) < 0
             ni += 1
@@ -67,7 +81,8 @@ function _lo_quicksort!(a::Vector{Int}, lo::Int, hi::Int, cmp)
         end
         if ni <= nj
             ni != nj && ((a[ni], a[nj]) = (a[nj], a[ni]))
-            ni += 1; nj -= 1
+            ni += 1
+            nj -= 1
         end
         ni < nj || break
     end
@@ -93,17 +108,29 @@ function _sort_check(ws::Worksheet, a::Int, c1::Int, b::Int, c2::Int, formats::B
     area = string(_db_cell(a, c1), ':', _db_cell(b, c2))
     if formats
         for mg in something(getMergedCells(ws), CellRange[])
-            (_overlaps(row_number(mg.start), row_number(mg.stop), a, b) && _overlaps(column_number(mg.start), column_number(mg.stop), c1, c2)) &&
-                throw(ODSError("Cannot sort `$area`: it has merged cells (`$mg`). LibreOffice sorts merged cells only " *
-                               "without their formats: give `includeFormats=false`."))
+            (
+                _overlaps(row_number(mg.start), row_number(mg.stop), a, b) &&
+                _overlaps(column_number(mg.start), column_number(mg.stop), c1, c2)
+            ) && throw(
+                ODSError(
+                    "Cannot sort `$area`: it has merged cells (`$mg`). LibreOffice sorts merged cells only " *
+                    "without their formats: give `includeFormats=false`.",
+                ),
+            )
         end
     end
     for m in _cached_store(ws).arrays           # the sheet's array formulas
         r, c = row_number(m.start), column_number(m.start)
-        (_overlaps(r, row_number(m.stop), a, b) && _overlaps(c, column_number(m.stop), c1, c2)) &&
-            throw(ODSError("Cannot sort `$area`: cell $(_db_cell(r, c)) holds an array formula, which a sort can't move."))
+        (
+            _overlaps(r, row_number(m.stop), a, b) &&
+            _overlaps(c, column_number(m.stop), c1, c2)
+        ) && throw(
+            ODSError(
+                "Cannot sort `$area`: cell $(_db_cell(r, c)) holds an array formula, which a sort can't move.",
+            ),
+        )
     end
-    return
+    return nothing
 end
 
 #
@@ -120,7 +147,8 @@ function _rows_singles!(rows::Vector{RowData}, a::Int, b::Int)
     out = RowData[]
     sizehint!(out, length(rows) + (b - a + 1))
     for rd in rows
-        lo = Int(rd.row); hi = _lastrow(rd)
+        lo = Int(rd.row)
+        hi = _lastrow(rd)
         if rd.count == 1 || hi < a || lo > b
             push!(out, rd)
             continue
@@ -131,7 +159,8 @@ function _rows_singles!(rows::Vector{RowData}, a::Int, b::Int)
         end
         hi > b && push!(out, RowData(b + 1, hi - b, copy(rd.runs)))
     end
-    empty!(rows); append!(rows, out)
+    empty!(rows)
+    append!(rows, out)
     return rows
 end
 
@@ -139,16 +168,20 @@ end
 function _shift_end_cell(x::String, d::Int, sheet::String)
     v = _tag_attr(x, "table:end-cell-address")
     v === nothing && return x
-    nv = rewrite_address(v, CopyMove(d, 0), RefContext(sheet; marked = false))
+    nv = rewrite_address(v, CopyMove(d, 0), RefContext(sheet; marked=false))
     (nv === nothing || nv == v) && return x
-    return _set_attrs(x, Pair{String,Union{Nothing,String}}["table:end-cell-address" => _escape_attr(nv)])
+    return _set_attrs(
+        x, Pair{String,Union{Nothing,String}}["table:end-cell-address" => _escape_attr(nv)]
+    )
 end
 
-_sort_cleared(ws::Worksheet, r::Int, c::Int) = (sc = ws.sortclear; sc !== nothing && (r, c) in sc)
+function _sort_cleared(ws::Worksheet, r::Int, c::Int)
+    return (sc=ws.sortclear; sc !== nothing && (r, c) in sc)
+end
 
 # The cells a sort filled from others, moved with inserted or deleted lines; those of deleted cells go.
 function _shift_sortclear!(ws::Worksheet, axis::Int, at::Int, n::Int)
-    ws.sortclear === nothing && return
+    ws.sortclear === nothing && return nothing
     max = axis == 1 ? SheetCore.MAX_ROWS : SheetCore.MAX_COLS
     new = Set{Tuple{Int,Int}}()
     for (r, c) in ws.sortclear
@@ -156,26 +189,47 @@ function _shift_sortclear!(ws::Worksheet, axis::Int, at::Int, n::Int)
         0 < x <= max && push!(new, axis == 1 ? (x, c) : (r, x))
     end
     ws.sortclear = new
-    return
+    return nothing
 end
 
 # A cell's data moved from row `from` to row `to` (formats moving with it, or the destination's
 # `style`, covered state and spans kept): a formula as if copied, without its value; text with the
 # file's URL fields of its original (`link`: its paragraphs and first link) as the cell's own.
-function _moved_data(ws::Worksheet, d::CellData, from::Int, to::Int, c::Int, link, keep::Union{Nothing,Tuple{Int32,UInt8,Int32,Int32}})
-    style, cov, cs, rs = keep === nothing ? (d.style, d.flags & F_COVERED, d.colspan, d.rowspan) : keep
+function _moved_data(
+    ws::Worksheet,
+    d::CellData,
+    from::Int,
+    to::Int,
+    c::Int,
+    link,
+    keep::Union{Nothing,Tuple{Int32,UInt8,Int32,Int32}},
+)
+    style, cov, cs, rs =
+        keep === nothing ? (d.style, d.flags & F_COVERED, d.colspan, d.rowspan) : keep
     flags = (d.flags & ~F_COVERED) | cov
     if has_formula(d)
         pool = _cached_store(ws).pool
-        f = from == to ? d.formula :
-            intern!(pool, rewrite_formula(_formula_of(pool, d)::String, CopyMove(to - from, 0), RefContext(ws.name; row = to, col = c)))
+        f = if from == to
+            d.formula
+        else
+            intern!(
+                pool,
+                rewrite_formula(
+                    _formula_of(pool, d)::String,
+                    CopyMove(to - from, 0),
+                    RefContext(ws.name; row=to, col=c),
+                ),
+            )
+        end
         return CellData(CK_EMPTY, cov, style, UInt64(0), NO_TEXT, f, cs, rs)
     end
     if link !== nothing
         st = get_odsfile(ws).styles
         push!(st.rich, link[1])
         push!(st.richinfo, link[2])
-        return CellData(CK_STRING, cov | F_RICH, style, UInt64(length(st.rich)), d.text, NO_TEXT, cs, rs)
+        return CellData(
+            CK_STRING, cov | F_RICH, style, UInt64(length(st.rich)), d.text, NO_TEXT, cs, rs
+        )
     end
     return CellData(d.kind, flags, style, d.bits, d.text, d.formula, cs, rs)
 end
@@ -188,8 +242,18 @@ keep their order. Returns the formulas moved with a value, as a filter sees them
 they are saved without one (LibreOffice computes them), and a filter applied with the sort takes
 the value they had.
 """
-function _sort_rows!(ws::Worksheet, r1::Int, c1::Int, r2::Int, c2::Int, keys::Vector{_SortKey}, cs::Bool, nat::Bool, formats::Bool)
-    rows = r1+1:r2
+function _sort_rows!(
+    ws::Worksheet,
+    r1::Int,
+    c1::Int,
+    r2::Int,
+    c2::Int,
+    keys::Vector{_SortKey},
+    cs::Bool,
+    nat::Bool,
+    formats::Bool,
+)
+    rows = (r1 + 1):r2
     n = length(rows)
     over = Dict{Tuple{Int,Int},_AFCell}()
     n < 2 && return over
@@ -209,14 +273,23 @@ function _sort_rows!(ws::Worksheet, r1::Int, c1::Int, r2::Int, c2::Int, keys::Ve
     get_odsfile(ws).changed = true
     _all_or_nothing(get_odsfile(ws), "sorting `$(ws.name)`") do
         _sort_move_cells!(ws, s, f, rows, c1, c2, perm, moved, formats, now)
-        _sort_move_objects!(ws, rows, r1, c1, c2, perm, inv, moved, now)
+        return _sort_move_objects!(ws, rows, r1, c1, c2, perm, inv, moved, now)
     end
     _maybe_compact!(s)                             # the moved formulas' old text goes
     return over
 end
 
 # The order of the rows by `keys`: `perm[i]` is the row (of `rows`, counted from 1) that goes to the i-th.
-function _sort_perm(ws::Worksheet, s::SheetStore, rows::UnitRange{Int}, c1::Int, keys::Vector{_SortKey}, cs::Bool, nat::Bool, cache)
+function _sort_perm(
+    ws::Worksheet,
+    s::SheetStore,
+    rows::UnitRange{Int},
+    c1::Int,
+    keys::Vector{_SortKey},
+    cs::Bool,
+    nat::Bool,
+    cache,
+)
     n = length(rows)
     cells = Dict{Int,Vector{_AFCell}}()
     texts = Dict{Int,Vector{_SortText}}()
@@ -224,11 +297,15 @@ function _sort_perm(ws::Worksheet, s::SheetStore, rows::UnitRange{Int}, c1::Int,
         haskey(cells, k.field) && continue
         v = _af_cells(ws, s, rows, c1 + k.field, cache)
         cells[k.field] = v
-        texts[k.field] = _SortText[x.kind == 0x02 ? (nat ? _lo_nat_key(x.text) : _lo_coll_key(x.text)) : nothing for x in v]
+        texts[k.field] = _SortText[
+            x.kind == 0x02 ? (nat ? _lo_nat_key(x.text) : _lo_coll_key(x.text)) : nothing
+            for x in v
+        ]
     end
     cmpij(i, j) = begin
         for k in keys
-            a = cells[k.field]; t = texts[k.field]
+            a = cells[k.field]
+            t = texts[k.field]
             r = _sort_cmp(a[i], t[i], a[j], t[j], k.desc, cs)
             r == 0 || return r
         end
@@ -239,17 +316,32 @@ function _sort_perm(ws::Worksheet, s::SheetStore, rows::UnitRange{Int}, c1::Int,
         # sort, with its test for sorted rows, gives its order. Its pivot makes nearly sorted rows
         # quadratic, so longer ranges are sorted stably (the same order wherever comparisons are transitive)
         p = collect(1:n)
-        all(i -> cmpij(i, i + 1) <= 0, 1:n-1) || _lo_quicksort!(p, 1, n, (x, y) -> (r = cmpij(x, y); r != 0 ? r : cmp(x, y)))
+        all(i -> cmpij(i, i + 1) <= 0, 1:(n - 1)) ||
+            _lo_quicksort!(p, 1, n, (x, y) -> (r=cmpij(x, y); r != 0 ? r : cmp(x, y)))
         p
     else
-        sortperm(collect(1:n); lt = (i, j) -> cmpij(i, j) < 0, alg = MergeSort)   # stable: equal rows keep their order
+        sortperm(collect(1:n); lt=(i, j) -> cmpij(i, j) < 0, alg=MergeSort)   # stable: equal rows keep their order
     end
 end
 
 # What each moved cell holds now, and what goes with it: values, formats, notes, links, validations,
 # shapes and row visibility, as a NamedTuple. Adds the formulas moved with a value to `over`.
-function _sort_now(ws::Worksheet, s::SheetStore, f::SheetFormats, rows::UnitRange{Int}, r1::Int, r2::Int, c1::Int, c2::Int,
-                   perm::Vector{Int}, inv::Vector{Int}, moved::Vector{Bool}, formats::Bool, cache, over::Dict)
+function _sort_now(
+    ws::Worksheet,
+    s::SheetStore,
+    f::SheetFormats,
+    rows::UnitRange{Int},
+    r1::Int,
+    r2::Int,
+    c1::Int,
+    c2::Int,
+    perm::Vector{Int},
+    inv::Vector{Int},
+    moved::Vector{Bool},
+    formats::Bool,
+    cache,
+    over::Dict,
+)
     n = length(rows)
     xf = get_odsfile(ws)
     file = ws.entry !== nothing
@@ -262,11 +354,15 @@ function _sort_now(ws::Worksheet, s::SheetStore, f::SheetFormats, rows::UnitRang
         fmts[i, j] = _fmt_cell(f, rows[i], c1 + j - 1)
         d = vals[i, j]
         if d !== nothing && has_formula(d) && d.kind !== CK_EMPTY
-            over[(rows[inv[i]], c1 + j - 1)] = only(_af_cells(ws, s, rows[i]:rows[i], c1 + j - 1, cache))
+            over[(rows[inv[i]], c1 + j - 1)] = only(
+                _af_cells(ws, s, rows[i]:rows[i], c1 + j - 1, cache)
+            )
         end
     end
     inb(r, c) = r1 < r <= r2 && c1 <= c <= c2
-    notes = Dict{Tuple{Int,Int},NoteData}(k => nd for (k, nd) in _all_notes(ws) if inb(k...))
+    notes = Dict{Tuple{Int,Int},NoteData}(
+        k => nd for (k, nd) in _all_notes(ws) if inb(k...)
+    )
     links = Dict{Tuple{Int,Int},Tuple{String,Tuple{String,String}}}()
     if file
         for i in 1:n, j in 1:m
@@ -274,7 +370,9 @@ function _sort_now(ws::Worksheet, s::SheetStore, f::SheetFormats, rows::UnitRang
             d = vals[i, j]
             (d === nothing || d.kind !== CK_STRING) && continue
             run = _file_link_at(ws, rows[i], c1 + j - 1)
-            run !== nothing && _fields_kept(d, run, s.pool) && !isempty(run.paras) &&
+            run !== nothing &&
+                _fields_kept(d, run, s.pool) &&
+                !isempty(run.paras) &&
                 (links[(rows[i], c1 + j - 1)] = (run.paras, first(run.links)))
         end
     end
@@ -291,11 +389,16 @@ function _sort_now(ws::Worksheet, s::SheetStore, f::SheetFormats, rows::UnitRang
     if file
         for ff in _file_frames(ws)
             ff.row == 0 && continue
-            r = _current_line(ws.rowmap, ff.row); c = _current_line(ws.colmap, ff.col)
-            (r == 0 || c == 0 || !inb(r, c) || !moved[r - r1] || _sort_cleared(ws, r, c)) && continue
+            r = _current_line(ws.rowmap, ff.row)
+            c = _current_line(ws.colmap, ff.col)
+            (r == 0 || c == 0 || !inb(r, c) || !moved[r - r1] || _sort_cleared(ws, r, c)) &&
+                continue
             fe = ws.frames === nothing ? nothing : get(ws.frames, (r, c), nothing)
             fe !== nothing && ff.k > 0 && ff.k in fe.removed && continue
-            push!(get!(Vector{Union{Pair{String,Int},ImageData}}, shapes, (r, c)), _moved_now(ws, ff.xml => ws.opstart) => nops)
+            push!(
+                get!(Vector{Union{Pair{String,Int},ImageData}}, shapes, (r, c)),
+                _moved_now(ws, ff.xml => ws.opstart) => nops,
+            )
         end
     end
     if ws.frames !== nothing
@@ -306,39 +409,81 @@ function _sort_now(ws::Worksheet, s::SheetStore, f::SheetFormats, rows::UnitRang
             append!(v, fe.added)
         end
     end
-    vis = [(x = _fmt_at(f.rows, r); x === nothing ? _VISIBLE : x.visibility) for r in rows]
+    vis = [(x=_fmt_at(f.rows, r); x === nothing ? _VISIBLE : x.visibility) for r in rows]
 
     return (; vals, fmts, notes, links, valnames, shapes, vis, file, m)
 end
 
 # Moves the cells of the sorted rows (values, and formats if `formats`).
-function _sort_move_cells!(ws::Worksheet, s::SheetStore, f::SheetFormats, rows::UnitRange{Int}, c1::Int, c2::Int,
-                           perm::Vector{Int}, moved::Vector{Bool}, formats::Bool, now)
+function _sort_move_cells!(
+    ws::Worksheet,
+    s::SheetStore,
+    f::SheetFormats,
+    rows::UnitRange{Int},
+    c1::Int,
+    c2::Int,
+    perm::Vector{Int},
+    moved::Vector{Bool},
+    formats::Bool,
+    now,
+)
     n = length(rows)
     (; vals, fmts, links, file, m) = now
     _rows_singles!(s.rows, first(rows), last(rows))
     _rows_singles!(f.cells, first(rows), last(rows))
     for i in 1:n
         moved[i] || continue
-        r = rows[i]; o = rows[perm[i]]
+        r = rows[i]
+        o = rows[perm[i]]
         for j in 1:m
             c = c1 + j - 1
             d = vals[perm[i], j]
             if formats
-                nd = d === nothing ? nothing : _moved_data(ws, d, o, r, c, get(links, (o, c), nothing), nothing)
+                nd = if d === nothing
+                    nothing
+                else
+                    _moved_data(ws, d, o, r, c, get(links, (o, c), nothing), nothing)
+                end
                 fm = fmts[perm[i], j]
             else
-                own = vals[i, j]; ownf = fmts[i, j]
-                style = own !== nothing ? own.style : (ownf !== nothing && ownf.style >= 0) ? ownf.style : _inherited_style(f, r, c)
+                own = vals[i, j]
+                ownf = fmts[i, j]
+                style = if own !== nothing
+                    own.style
+                elseif (ownf !== nothing && ownf.style >= 0)
+                    ownf.style
+                else
+                    _inherited_style(f, r, c)
+                end
                 base = own !== nothing ? own : ownf
-                cov = base === nothing ? (0x00, Int32(1), Int32(1)) : (base.flags & F_COVERED, base.colspan, base.rowspan)
-                nd = d === nothing ? nothing : _moved_data(ws, d, o, r, c, get(links, (o, c), nothing), (style, cov...))
+                cov = if base === nothing
+                    (0x00, Int32(1), Int32(1))
+                else
+                    (base.flags & F_COVERED, base.colspan, base.rowspan)
+                end
+                nd = if d === nothing
+                    nothing
+                else
+                    _moved_data(ws, d, o, r, c, get(links, (o, c), nothing), (style, cov...))
+                end
                 fm = if nd !== nothing
                     nothing
                 elseif ownf !== nothing
                     ownf
-                elseif style != _inherited_style(f, r, c) || cov[1] != 0 || cov[2] > 1 || cov[3] > 1
-                    CellData(CK_EMPTY, cov[1], style, UInt64(0), NO_TEXT, NO_TEXT, cov[2], cov[3])
+                elseif style != _inherited_style(f, r, c) ||
+                    cov[1] != 0 ||
+                    cov[2] > 1 ||
+                    cov[3] > 1
+                    CellData(
+                        CK_EMPTY,
+                        cov[1],
+                        style,
+                        UInt64(0),
+                        NO_TEXT,
+                        NO_TEXT,
+                        cov[2],
+                        cov[3],
+                    )
                 else
                     nothing
                 end
@@ -350,25 +495,37 @@ function _sort_move_cells!(ws::Worksheet, s::SheetStore, f::SheetFormats, rows::
     s.stale = true
     if file
         push!(f.rects, (rows, c1:c2))
-        sc = ws.sortclear === nothing ? (ws.sortclear = Set{Tuple{Int,Int}}()) : ws.sortclear
+        sc =
+            ws.sortclear === nothing ? (ws.sortclear = Set{Tuple{Int,Int}}()) : ws.sortclear
         for i in 1:n, c in c1:c2
             moved[i] && push!(sc, (rows[i], c))
         end
     end
 
-    return
+    return nothing
 end
 
 # Moves the notes, validations and shapes with their cells, and the rows' visibility with the rows.
-function _sort_move_objects!(ws::Worksheet, rows::UnitRange{Int}, r1::Int, c1::Int, c2::Int, perm::Vector{Int}, inv::Vector{Int},
-                             moved::Vector{Bool}, now)
+function _sort_move_objects!(
+    ws::Worksheet,
+    rows::UnitRange{Int},
+    r1::Int,
+    c1::Int,
+    c2::Int,
+    perm::Vector{Int},
+    inv::Vector{Int},
+    moved::Vector{Bool},
+    now,
+)
     n = length(rows)
     (; notes, valnames, shapes, vis, m) = now
     for i in 1:n
         moved[i] || continue
-        r = rows[i]; o = rows[perm[i]]
+        r = rows[i]
+        o = rows[perm[i]]
         for c in c1:c2
-            new = get(notes, (o, c), nothing); old = get(notes, (r, c), nothing)
+            new = get(notes, (o, c), nothing)
+            old = get(notes, (r, c), nothing)
             new === old || _set_note!(ws, r, c, new)
         end
     end
@@ -378,11 +535,15 @@ function _sort_move_objects!(ws::Worksheet, rows::UnitRange{Int}, r1::Int, c1::I
             i = 1
             while i <= n
                 if !moved[i] || valnames[perm[i], j] == valnames[i, j]
-                    i += 1; continue
+                    i += 1
+                    continue
                 end
                 name = valnames[perm[i], j]
                 k = i
-                while k < n && moved[k+1] && valnames[perm[k+1], j] == name && valnames[perm[k+1], j] != valnames[k+1, j]
+                while k < n &&
+                      moved[k + 1] &&
+                      valnames[perm[k + 1], j] == name &&
+                      valnames[perm[k + 1], j] != valnames[k + 1, j]
                     k += 1
                 end
                 _set_val_blocks!(ws, _Area[(rows[i]:rows[k], c:c)], name)
@@ -413,9 +574,9 @@ function _sort_move_objects!(ws::Worksheet, rows::UnitRange{Int}, r1::Int, c1::I
     for i in 1:n
         moved[i] || continue
         v = vis[perm[i]]
-        v == vis[i] || set_row_formats!(ws, rows[i]:rows[i]; visibility = v)
+        v == vis[i] || set_row_formats!(ws, rows[i]:rows[i]; visibility=v)
     end
-    return
+    return nothing
 end
 
 #
@@ -445,10 +606,14 @@ const _DB_SORT_RX = r"<table:sort(?=[\s/>])(?:[^>]*?/>|.*?</table:sort>)"s
 function _db_with_sort(x::String, sx::String)
     isempty(x) && (x = "<table:database-range/>")
     a = findfirst(_DB_SORT_RX, x)
-    a === nothing || return string(SubString(x, 1, prevind(x, first(a))), sx, SubString(x, nextind(x, last(a))))
+    a === nothing || return string(
+        SubString(x, 1, prevind(x, first(a))), sx, SubString(x, nextind(x, last(a)))
+    )
     e = _start_tag_end(x)
     if x[prevind(x, e)] == '/'
-        return string(SubString(x, 1, prevind(x, prevind(x, e))), ">", sx, "</table:database-range>")
+        return string(
+            SubString(x, 1, prevind(x, prevind(x, e))), ">", sx, "</table:database-range>"
+        )
     end
     b = findnext(r"<table:subtotal-rules(?=[\s/>])", x, e)
     b === nothing && (b = findlast("</table:database-range>", x))

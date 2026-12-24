@@ -10,7 +10,9 @@
 #   - edited cells, restyled blocks and merges the operations changed are written from the model, as
 #     in an ordinary patched save
 
-_pieces(m::Union{Nothing,IndexMap}, o0::Int, n::Int) = m === nothing ? [(o0, n, o0)] : line_pieces(m, o0, o0 + n - 1)
+function _pieces(m::Union{Nothing,IndexMap}, o0::Int, n::Int)
+    return m === nothing ? [(o0, n, o0)] : line_pieces(m, o0, o0 + n - 1)
+end
 
 # The lines a row or column container covers in the original (repeats summed, nested ones too).
 function _count_lines(node::XML.LazyNode, cols::Bool)
@@ -21,7 +23,7 @@ function _count_lines(node::XML.LazyNode, cols::Bool)
     c = XML.Cursor(node)
     XML.next!(c)
     XML.for_each_child!(c) do ch
-        XML.nodetype(ch) === XML.Element || return
+        XML.nodetype(ch) === XML.Element || return nothing
         t = XML.tag(ch)
         if t == linetag
             k = 1
@@ -32,7 +34,7 @@ function _count_lines(node::XML.LazyNode, cols::Bool)
         elseif t in conts
             n += _count_lines(XML.LazyNode(ch), cols)
         end
-        XML.skip_element!(ch)
+        return XML.skip_element!(ch)
     end
     return n
 end
@@ -40,18 +42,30 @@ end
 # Rows a:b (current numbers) that have no original: from the model, with empty rows where it has
 # nothing.
 function _write_inserted_rows!(st::_PatchState, a::Int, b::Int)
-    a > b && return
-    write_model_rows(st.out, st.store, st.fmt, st.styles, a; display = st.display, upto = b, pad = true, ws = st.ws)
-    return
+    a > b && return nothing
+    write_model_rows(
+        st.out,
+        st.store,
+        st.fmt,
+        st.styles,
+        a;
+        display=st.display,
+        upto=b,
+        pad=true,
+        ws=st.ws,
+    )
+    return nothing
 end
 
 # After the last original row: the model's rows from there on.
 function _write_new_rows_mapped!(st::_PatchState, at::Function)
-    st.new_rows_written && return
+    st.new_rows_written && return nothing
     st.new_rows_written = true
     _copy_to!(st, at())
-    write_model_rows(st.out, st.store, st.fmt, st.styles, st.nextrow; display = st.display, ws = st.ws)
-    return
+    write_model_rows(
+        st.out, st.store, st.fmt, st.styles, st.nextrow; display=st.display, ws=st.ws
+    )
+    return nothing
 end
 
 function _walk_mapped!(st::_PatchState, node::XML.LazyNode, level::Symbol)
@@ -115,8 +129,11 @@ function _walk_mapped!(st::_PatchState, node::XML.LazyNode, level::Symbol)
             end
             cnt = max(1, min(orig[1], SheetCore.MAX_ROWS - st.orow))
             ps = _pieces(rm, st.orow + 1, cnt)
-            if cm === nothing && length(ps) == 1 && ps[1][2] == cnt && ps[1][3] == st.nextrow &&
-               !_any_edit(st, st.nextrow, st.nextrow + cnt - 1)
+            if cm === nothing &&
+                length(ps) == 1 &&
+                ps[1][2] == cnt &&
+                ps[1][3] == st.nextrow &&
+                !_any_edit(st, st.nextrow, st.nextrow + cnt - 1)
                 # a row that only moves: ODF rows carry no number, so it is copied with the gap (its
                 # formulas get their row from `posrow`)
                 st.orow += cnt
@@ -165,13 +182,15 @@ function _walk_mapped!(st::_PatchState, node::XML.LazyNode, level::Symbol)
         _before_rows!(st, () -> endtag)
         _write_new_rows_mapped!(st, () -> rows_end > 0 ? rows_end : endtag)
     end
-    return
+    return nothing
 end
 
 # When every original row from the one at `a` on keeps its place relative to the others (the last
 # segment of the row map reaches it, nothing is edited after it, none is pushed off the sheet):
 # (the number of those rows, where they end), found by bytes; else nothing.
-function _rest_only_moves(st::_PatchState, rm::Union{Nothing,IndexMap}, a::Int, node::XML.LazyNode)
+function _rest_only_moves(
+    st::_PatchState, rm::Union{Nothing,IndexMap}, a::Int, node::XML.LazyNode
+)
     rm === nothing && return nothing
     seg = rm.segs[end]
     o1 = st.orow + 1
@@ -187,7 +206,9 @@ function _rest_only_moves(st::_PatchState, rm::Union{Nothing,IndexMap}, a::Int, 
             z = nextind(src, z)
         end
         hit = false
-        for ct in ("</table:table-row-group>", "</table:table-header-rows>", "</table:table-rows>")
+        for ct in (
+            "</table:table-row-group>", "</table:table-header-rows>", "</table:table-rows>"
+        )
             if startswith(SubString(src, z, tend), ct)
                 z += ncodeunits(ct)
                 hit = true
@@ -204,7 +225,9 @@ function _rest_only_moves(st::_PatchState, rm::Union{Nothing,IndexMap}, a::Int, 
         nx = src[last(r) + 1]
         if nx == ' ' || nx == '>' || nx == '/'
             e = first(r) - 1 + _start_tag_end(SubString(src, first(r), z))
-            n += max(1, _attr_int(SubString(src, first(r), e), "table:number-rows-repeated", 1))
+            n += max(
+                1, _attr_int(SubString(src, first(r), e), "table:number-rows-repeated", 1)
+            )
             i = e + 1
         else
             i = last(r) + 1
@@ -216,38 +239,70 @@ end
 
 # Original rows o … o+n-1 (alike), now rows cr … cr+n-1: cut where the edits or the model change,
 # each part written by `_write_row_mapped!`.
-function _mapped_rows!(st::_PatchState, ln::XML.LazyNode, text::SubString{String}, o::Int, n::Int, cr::Int, orig)
-    r0 = cr; r1 = cr + n - 1
+function _mapped_rows!(
+    st::_PatchState,
+    ln::XML.LazyNode,
+    text::SubString{String},
+    o::Int,
+    n::Int,
+    cr::Int,
+    orig,
+)
+    r0 = cr
+    r1 = cr + n - 1
     f = st.fmt
     pts = _row_segments(st, r0, r1)
-    for k in 1:length(pts)-1
-        a = pts[k]; m = pts[k + 1] - a
+    for k in 1:(length(pts) - 1)
+        a = pts[k]
+        m = pts[k + 1] - a
         cols = _edited_cols(st, a)
         rf = _fmt_at(f.rows, a)
         changes = _line_changes(orig, something(rf, _blank(RowFormat, a, m)), st.styles)
         oa = o + (a - cr)
         if st.ws.colmap === nothing && isempty(cols) && isempty(changes)
             # the original row as it is: only its references (and its repeat count) may change
-            _emit(st, m == orig[1] ? text : _retag(text, "table:number-rows-repeated", m); row = oa, orig = _span(text))
+            _emit(
+                st,
+                m == orig[1] ? text : _retag(text, "table:number-rows-repeated", m);
+                row=oa,
+                orig=_span(text),
+            )
         else
             _write_row_mapped!(st, ln, text, oa, a, m, cols, changes)
         end
     end
-    return
+    return nothing
 end
 
 # Rows a … a+m-1 (alike; original row `orow`): the original cells at their new columns (through the
 # column map), edited and inserted columns from the model.
-function _write_row_mapped!(st::_PatchState, ln::XML.LazyNode, text::SubString{String}, orow::Int, a::Int, m::Int,
-                            cols::Vector{UnitRange{Int}}, changes::_AttrChanges)
+function _write_row_mapped!(
+    st::_PatchState,
+    ln::XML.LazyNode,
+    text::SubString{String},
+    orow::Int,
+    a::Int,
+    m::Int,
+    cols::Vector{UnitRange{Int}},
+    changes::_AttrChanges,
+)
     src = st.src
     out = st.out
     cm = st.ws.colmap
     e = _start_tag_end(text)
     selfclosing = text[prevind(text, e)] == '/'
     rf = _fmt_at(st.fmt.rows, a)
-    rowdefault = rf !== nothing ? rf.default >= 0 : any(((k, _),) -> k == "table:default-cell-style-name", _raw_attrs(text))
-    print(out, _set_attrs(_retag(text, "table:number-rows-repeated", m; open = true), changes; open = true))
+    rowdefault = if rf !== nothing
+        rf.default >= 0
+    else
+        any(((k, _),) -> k == "table:default-cell-style-name", _raw_attrs(text))
+    end
+    print(
+        out,
+        _set_attrs(
+            _retag(text, "table:number-rows-repeated", m; open=true), changes; open=true
+        ),
+    )
     ci = 1                     # the next edited range
     cur = 1                    # the next column to write (current numbers)
     ocol = 1                   # the original column of the next cell
@@ -272,8 +327,12 @@ function _write_row_mapped!(st::_PatchState, ln::XML.LazyNode, text::SubString{S
             # clipped or referring there): the columns inserted before it from the model, then the
             # rest as it is, end tag included
             tpc = lastseg === nothing ? 0 : lastseg[3] + (ocol - lastseg[1])
-            if lastseg !== nothing && noclip && lastseg[1] <= ocol && tpc >= cur &&
-               all(r -> last(r) < tpc, @view(cols[ci:end])) && (st.rw === nothing || !_has_hits(st.rw, first(csp), endidx))
+            if lastseg !== nothing &&
+                noclip &&
+                lastseg[1] <= ocol &&
+                tpc >= cur &&
+                all(r -> last(r) < tpc, @view(cols[ci:end])) &&
+                (st.rw === nothing || !_has_hits(st.rw, first(csp), endidx))
                 tpc > cur && _write_model_cols!(st, a, cur, tpc - 1, nothing, rowdefault)
                 print(out, SubString(src, first(csp), endidx))
                 done = true
@@ -283,9 +342,11 @@ function _write_row_mapped!(st::_PatchState, ln::XML.LazyNode, text::SubString{S
                 k = max(1, _attr_int(celltext, "table:number-columns-repeated", 1))
                 k = min(k, SheetCore.MAX_COLS - ocol + 1)
                 if k > 0
-                    ex = nothing; exread = false          # the cell's extras, read when an edit reaches it
+                    ex = nothing
+                    exread = false          # the cell's extras, read when an edit reaches it
                     for (po, plen, pc) in _pieces(cm, ocol, k)
-                        pc > cur && _write_model_cols!(st, a, cur, pc - 1, nothing, rowdefault)   # inserted columns
+                        pc > cur &&
+                            _write_model_cols!(st, a, cur, pc - 1, nothing, rowdefault)   # inserted columns
                         x = pc
                         y1 = pc + plen - 1
                         while x <= y1
@@ -295,19 +356,44 @@ function _write_row_mapped!(st::_PatchState, ln::XML.LazyNode, text::SubString{S
                             if ci <= length(cols) && first(cols[ci]) <= x
                                 y = min(last(cols[ci]), y1)
                                 if !exread
-                                    ex = _extras_possible(st) && _maybe_extras(celltext) ? _cell_extras(src, XML.LazyNode(ch), celltext) : nothing
+                                    ex = if _extras_possible(st) && _maybe_extras(celltext)
+                                        _cell_extras(src, XML.LazyNode(ch), celltext)
+                                    else
+                                        nothing
+                                    end
                                     exread = true
                                 end
                                 if ex === nothing
                                     _write_model_cols!(st, a, x, y, celltext, rowdefault)
                                 else
-                                    _write_model_cols!(st, a, x, y, celltext, rowdefault, ex, orow, po + (x - pc))
+                                    _write_model_cols!(
+                                        st,
+                                        a,
+                                        x,
+                                        y,
+                                        celltext,
+                                        rowdefault,
+                                        ex,
+                                        orow,
+                                        po + (x - pc),
+                                    )
                                 end
                             else
                                 y = ci <= length(cols) ? min(first(cols[ci]) - 1, y1) : y1
                                 cnt = y - x + 1
-                                _emit(st, cnt == k ? celltext : _retag(celltext, "table:number-columns-repeated", cnt);
-                                      row = orow, col = po + (x - pc), orig = _span(celltext))
+                                _emit(
+                                    st,
+                                    if cnt == k
+                                        celltext
+                                    else
+                                        _retag(
+                                            celltext, "table:number-columns-repeated", cnt
+                                        )
+                                    end;
+                                    row=orow,
+                                    col=po + (x - pc),
+                                    orig=_span(celltext),
+                                )
                             end
                             x = y + 1
                         end
@@ -316,23 +402,28 @@ function _write_row_mapped!(st::_PatchState, ln::XML.LazyNode, text::SubString{S
                     ocol += k
                 end
             else
-                _emit(st, celltext; row = orow)
+                _emit(st, celltext; row=orow)
             end
             lpos = nextind(src, last(csp))
             XML.skip_element!(ch)
         end
     end
-    done && return                 # the rest, end tag included, was copied
+    done && return nothing                 # the rest, end tag included, was copied
     # beyond the original cells: the model's cells there (inserted or moved columns, edits)
-    lastm = max(_lastcol(_runs_of(st.store.rows, a)), _lastcol(_runs_of(st.fmt.cells, a)), rf === nothing ? 0 : Int(rf.ncells),
-                _val_lastcol(st.ws, a))
+    lastm = max(
+        _lastcol(_runs_of(st.store.rows, a)),
+        _lastcol(_runs_of(st.fmt.cells, a)),
+        rf === nothing ? 0 : Int(rf.ncells),
+        _val_lastcol(st.ws, a),
+    )
     if cm !== nothing
         lastm >= cur && _write_model_cols!(st, a, cur, lastm, nothing, rowdefault)
     else
         while ci <= length(cols)
-            x = max(first(cols[ci]), cur); y = min(last(cols[ci]), lastm)
+            x = max(first(cols[ci]), cur)
+            y = min(last(cols[ci]), lastm)
             if y >= x
-                x > cur && write_cell(out, nothing, st.styles; repeat = x - cur)
+                x > cur && write_cell(out, nothing, st.styles; repeat=x - cur)
                 _write_model_cols!(st, a, x, y, nothing, rowdefault)
                 cur = y + 1
             end
@@ -344,5 +435,5 @@ function _write_row_mapped!(st::_PatchState, ln::XML.LazyNode, text::SubString{S
     else
         print(out, SubString(src, lpos, off + lastindex(text)))
     end
-    return
+    return nothing
 end

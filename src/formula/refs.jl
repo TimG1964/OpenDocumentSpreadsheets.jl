@@ -122,7 +122,7 @@ function parse_ref_end(s::AbstractString)
         row > 10_000_000 && return nothing
         k += 1
     end
-    k == r0 && (row = 0; rabs && return nothing)
+    k == r0 && (row=0; rabs && return nothing)
     k <= n && return nothing                     # anything else after the address
     (col == 0 && row == 0) && return nothing
     col > SheetCore.MAX_COLS && return nothing
@@ -130,23 +130,39 @@ function parse_ref_end(s::AbstractString)
 end
 
 # The end with a new sheet, columns or rows; its text rebuilt. `quote` writes a new sheet name.
-function _with(e::RefEnd; sheet = e.sheet, sheet_text = e.sheet_text, col = e.col, row = e.row)
+function _with(e::RefEnd; sheet=e.sheet, sheet_text=e.sheet_text, col=e.col, row=e.row)
     io = IOBuffer()
     print(io, sheet_text)
     (e.dot || !isempty(sheet_text)) && print(io, '.')
     col > 0 && (e.col_abs && print(io, '$'); print(io, SheetCore.encode_column_number(col)))
     row > 0 && (e.row_abs && print(io, '$'); print(io, row))
-    return RefEnd(String(take!(io)), sheet, e.sheet_abs, sheet_text, e.dot || !isempty(sheet_text),
-                  col, e.col_abs, row, e.row_abs, e.err)
+    return RefEnd(
+        String(take!(io)),
+        sheet,
+        e.sheet_abs,
+        sheet_text,
+        e.dot || !isempty(sheet_text),
+        col,
+        e.col_abs,
+        row,
+        e.row_abs,
+        e.err,
+    )
 end
 
-_sheet_text(e::RefEnd, name::AbstractString) = (e.sheet_abs ? "\$" : "") * SheetCore.quoteit(name)
-_with_sheet(e::RefEnd, name::AbstractString) = _with(e; sheet = String(name), sheet_text = _sheet_text(e, name))
+function _sheet_text(e::RefEnd, name::AbstractString)
+    return (e.sheet_abs ? "\$" : "") * SheetCore.quoteit(name)
+end
+function _with_sheet(e::RefEnd, name::AbstractString)
+    return _with(e; sheet=String(name), sheet_text=_sheet_text(e, name))
+end
 
 # Sheet names match without regard to case, as LibreOffice's do: the one rule of model/workbook.jl.
 _same_sheet(a::AbstractString, b::AbstractString) = _same_sheetname(a, b)
 _same_sheet(::Nothing, ::AbstractString) = false
-_sheet_index(order::Vector{String}, name::AbstractString) = findfirst(s -> _same_sheet(s, name), order)
+function _sheet_index(order::Vector{String}, name::AbstractString)
+    return findfirst(s -> _same_sheet(s, name), order)
+end
 
 """
     parse_ref(inner) -> Union{Vector{RefEnd},Nothing}
@@ -162,7 +178,9 @@ function parse_ref(inner::AbstractString)
         while k <= lastindex(inner)
             if inner[k] == '\''
                 k2 = nextind(inner, k)
-                k2 <= lastindex(inner) && inner[k2] == '\'' && (k = nextind(inner, k2); continue)
+                k2 <= lastindex(inner) &&
+                    inner[k2] == '\'' &&
+                    (k=nextind(inner, k2); continue)
                 k2 <= lastindex(inner) && inner[k2] == '#' && return nothing
                 break
             end
@@ -255,9 +273,16 @@ struct RefContext
     marked::Bool
     expand::Bool
 end
-RefContext(sheet::AbstractString; row::Integer = 0, col::Integer = 0, names::Bool = false,
-           marked::Bool = true, expand::Bool = false) =
-    RefContext(String(sheet), row, col, names, marked, expand)
+function RefContext(
+    sheet::AbstractString;
+    row::Integer=0,
+    col::Integer=0,
+    names::Bool=false,
+    marked::Bool=true,
+    expand::Bool=false,
+)
+    return RefContext(String(sheet), row, col, names, marked, expand)
+end
 
 const _REFERR = :ref       # the result of an operation that leaves #REF!
 
@@ -281,12 +306,16 @@ function _shift(op::LineShift, ends::Vector{RefEnd}, ctx::RefContext)
     ax = op.axis
     if !_same_sheet(s1, s2)                          # 3-D: only a delete across it matters
         op.n > 0 && return nothing
-        i1 = _sheet_index(op.order, s1); i2 = _sheet_index(op.order, s2); io = _sheet_index(op.order, op.sheet)
+        i1 = _sheet_index(op.order, s1)
+        i2 = _sheet_index(op.order, s2)
+        io = _sheet_index(op.order, op.sheet)
         (i1 === nothing || i2 === nothing || io === nothing) && return nothing
         min(i1, i2) <= io <= max(i1, i2) || return nothing
-        v1 = _coord(ends[1], ax); v2 = _coord(ends[end], ax)
+        v1 = _coord(ends[1], ax)
+        v2 = _coord(ends[end], ax)
         (v1 == 0 || v2 == 0) && return nothing
-        d1 = op.at; d2 = op.at - op.n - 1
+        d1 = op.at
+        d2 = op.at - op.n - 1
         return min(v1, v2) <= d2 && max(v1, v2) >= d1 ? _REFERR : nothing
     end
     _same_sheet(s1, op.sheet) || return nothing
@@ -302,13 +331,16 @@ function _shift(op::LineShift, ends::Vector{RefEnd}, ctx::RefContext)
             v + op.n > MAX && return _REFERR
             return [_set(e, ax, v + op.n)]
         end
-        cnt = -op.n; d1 = op.at; d2 = op.at + cnt - 1
+        cnt = -op.n
+        d1 = op.at
+        d2 = op.at + cnt - 1
         v < d1 && return nothing
         v <= d2 && return _REFERR
         return [_set(e, ax, v - cnt)]
     end
     e1, e2 = ends
-    a = _coord(e1, ax); b = _coord(e2, ax)
+    a = _coord(e1, ax)
+    b = _coord(e2, ax)
     (a == 0 || b == 0) && return nothing               # a whole column for a row edit, or the reverse
     fix1 = ctx.names && !_isabs(e1, ax)                # names' relative parts are offsets
     fix2 = ctx.names && !_isabs(e2, ax)
@@ -321,12 +353,15 @@ function _shift(op::LineShift, ends::Vector{RefEnd}, ctx::RefContext)
             nlo > MAX && return _REFERR
             nhi = min(hi + op.n, MAX)
         elseif hi >= op.at || (ctx.expand && op.at == hi + 1)
-            nlo = lo; nhi = min(hi + op.n, MAX)
+            nlo = lo
+            nhi = min(hi + op.n, MAX)
         else
             return nothing
         end
     else
-        cnt = -op.n; d1 = op.at; d2 = op.at + cnt - 1
+        cnt = -op.n
+        d1 = op.at
+        d2 = op.at + cnt - 1
         if hi == MAX && d1 > lo
             # LibreOffice's end-of-sheet quirk: it leaves this reference un-updated, so its relative parts move
             # only as the formula's cell moves, and its absolute parts stay
@@ -349,7 +384,7 @@ function _shift(op::LineShift, ends::Vector{RefEnd}, ctx::RefContext)
     return [na == a ? e1 : _set(e1, ax, na), nb == b ? e2 : _set(e2, ax, nb)]
 end
 
-_set(e::RefEnd, axis::Int, v::Int) = axis == 1 ? _with(e; row = v) : _with(e; col = v)
+_set(e::RefEnd, axis::Int, v::Int) = axis == 1 ? _with(e; row=v) : _with(e; col=v)
 
 # A formula moved `rows` rows and `cols` columns as if copied, as LibreOffice's sort moves the formulas
 # it sorts: its relative rows and columns move with it, its absolute ones stay; a reference moved off
@@ -368,7 +403,8 @@ function _apply(op::CopyMove, ends::Vector{RefEnd}, ctx::RefContext)
             (d == 0 || _coord(e, ax) == 0 || _isabs(e, ax)) && continue
             v = _coord(e, ax) + d
             1 <= v <= _axis_max(ax) || return ctx.marked ? _REFERR : nothing
-            e = _set(e, ax, v); changed = true
+            e = _set(e, ax, v)
+            changed = true
         end
         push!(new, e)
     end
@@ -412,7 +448,8 @@ end
 function _apply(op::SheetDelete, ends::Vector{RefEnd}, ctx::RefContext)
     any(e -> e.err, ends) && return nothing
     s1, s2 = _ref_sheets(ends, ctx)
-    d1 = _same_sheet(s1, op.name); d2 = _same_sheet(s2, op.name)
+    d1 = _same_sheet(s1, op.name)
+    d2 = _same_sheet(s2, op.name)
     (d1 || d2) || return nothing
     if !ctx.marked
         # as LibreOffice: the sheet before the deleted one, or the new first sheet
@@ -420,12 +457,19 @@ function _apply(op::SheetDelete, ends::Vector{RefEnd}, ctx::RefContext)
         i === nothing && return nothing
         length(op.order) < 2 && return _REFERR
         target = i > 1 ? op.order[i - 1] : op.order[2]
-        new = [e.sheet !== nothing && _same_sheet(e.sheet, op.name) ? _with_sheet(e, target) : e for e in ends]
+        new = [
+            if e.sheet !== nothing && _same_sheet(e.sheet, op.name)
+                _with_sheet(e, target)
+            else
+                e
+            end for e in ends
+        ]
         return all(((x, y),) -> x === y, zip(new, ends)) ? nothing : new
     end
     _same_sheet(s1, s2) && return _REFERR
     # 3-D: the deleted end moves one sheet inward
-    i1 = _sheet_index(op.order, s1); i2 = _sheet_index(op.order, s2)
+    i1 = _sheet_index(op.order, s1)
+    i2 = _sheet_index(op.order, s2)
     (i1 === nothing || i2 === nothing) && return _REFERR
     step = i1 < i2 ? 1 : -1
     e1, e2 = ends[1], ends[end]
@@ -461,7 +505,7 @@ function rewrite_formula(text::AbstractString, op::RefOp, ctx::RefContext)
         ends === nothing && continue
         r = _apply(op, ends, ctx)
         r === nothing && continue
-        out === nothing && (out = IOBuffer(sizehint = ncodeunits(s) + 16))
+        out === nothing && (out = IOBuffer(; sizehint=ncodeunits(s) + 16))
         print(out, SubString(s, pos, prevind(s, a)))
         print(out, '[', r === _REFERR ? "#REF!" : render_ref(r), ']')
         pos = off + 1
@@ -472,7 +516,9 @@ function rewrite_formula(text::AbstractString, op::RefOp, ctx::RefContext)
 end
 
 # A bracketed reference's text without its brackets.
-_ref_inner(t::AbstractString) = SubString(t, nextind(t, firstindex(t)), prevind(t, lastindex(t)))
+function _ref_inner(t::AbstractString)
+    return SubString(t, nextind(t, firstindex(t)), prevind(t, lastindex(t)))
+end
 
 # The areas of a range list: (first, last) byte indices of each, split at spaces outside quotes.
 function _areas(s::String)
@@ -510,8 +556,10 @@ function rewrite_rangelist(text::AbstractString, op::RefOp, ctx::RefContext)
         ends === nothing && continue
         r = _apply(op, ends, ctx)
         r === nothing && continue
-        out === nothing && (out = IOBuffer(sizehint = ncodeunits(s) + 16))
-        print(out, SubString(s, pos, prevind(s, a)), r === _REFERR ? "#REF!" : render_ref(r))
+        out === nothing && (out = IOBuffer(; sizehint=ncodeunits(s) + 16))
+        print(
+            out, SubString(s, pos, prevind(s, a)), r === _REFERR ? "#REF!" : render_ref(r)
+        )
         pos = nextind(s, b)
     end
     out === nothing && return s
@@ -545,8 +593,13 @@ from `base` (`Data.A1`), on the cells of `target` (a range list, `Data.B5:Data.B
 Returns `(condition, base)`, or `nothing` when `op` changes nothing the condition means (the text is
 then kept as it is) or the target is gone.
 """
-function rebase_condition(cond::AbstractString, base::AbstractString, target::AbstractString, op::RefOp,
-                          sheet::AbstractString)
+function rebase_condition(
+    cond::AbstractString,
+    base::AbstractString,
+    target::AbstractString,
+    op::RefOp,
+    sheet::AbstractString,
+)
     b = parse_ref(base)
     (b === nothing || length(b) != 1) && return nothing
     b = b[1]
@@ -559,7 +612,7 @@ function rebase_condition(cond::AbstractString, base::AbstractString, target::Ab
     tlc, tlr = max(tl.col, 1), max(tl.row, 1)
     tsheet = something(tl.sheet, b.sheet, sheet)
     ctx = RefContext(tsheet)
-    newtarget = rewrite_rangelist(target, op, RefContext(tsheet; expand = true))
+    newtarget = rewrite_rangelist(target, op, RefContext(tsheet; expand=true))
     nareas = _areas(newtarget)
     (isempty(nareas) || SubString(newtarget, nareas[1]...) == "#REF!") && return nothing
     ntl = parse_ref(SubString(newtarget, nareas[1]...))
@@ -580,11 +633,21 @@ function rebase_condition(cond::AbstractString, base::AbstractString, target::Ab
             e.err && return e
             c = e.col > 0 && !e.col_abs ? tlc + (e.col - b.col) : e.col
             r = e.row > 0 && !e.row_abs ? tlr + (e.row - b.row) : e.row
-            (e.col > 0 && c < 1) || (e.row > 0 && r < 1) ? e : _with(e; col = c, row = r)
+            return (e.col > 0 && c < 1) || (e.row > 0 && r < 1) ? e : _with(e; col=c, row=r)
         end
         r = _apply(op, seen, ctx)
         r === nothing || (changed = true)
-        push!(pieces, (a, off, r === nothing ? render_ref(seen) : r === _REFERR ? "#REF!" : render_ref(r)))
+        push!(pieces, (
+            a,
+            off,
+            if r === nothing
+                render_ref(seen)
+            elseif r === _REFERR
+                "#REF!"
+            else
+                render_ref(r)
+            end,
+        ))
     end
     changed || return nothing
     out = IOBuffer()
@@ -594,7 +657,9 @@ function rebase_condition(cond::AbstractString, base::AbstractString, target::Ab
         pos = z + 1
     end
     pos <= ncodeunits(s) && print(out, SubString(s, pos))
-    newbase = (ntl.sheet === nothing ? "" : SheetCore.quoteit(ntl.sheet) * ".") *
-              SheetCore.encode_column_number(max(ntl.col, 1)) * string(max(ntl.row, 1))
+    newbase =
+        (ntl.sheet === nothing ? "" : SheetCore.quoteit(ntl.sheet) * ".") *
+        SheetCore.encode_column_number(max(ntl.col, 1)) *
+        string(max(ntl.row, 1))
     return String(take!(out)), newbase
 end

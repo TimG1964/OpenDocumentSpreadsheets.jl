@@ -22,18 +22,24 @@ function _in_sheet_maps(f::Function, s::String)
     return isempty(splices) ? s : _apply_splices(s, splices)
 end
 
-_entry_open(name) = "<config:config-item-map-entry config:name=\"" * _escape_attr(name) * "\">"
+function _entry_open(name)
+    return "<config:config-item-map-entry config:name=\"" * _escape_attr(name) * "\">"
+end
 
 # The span of the entry for `name` among a map's entries (`inner`, its content), or nothing.
 function _entry_span(inner::AbstractString, name::AbstractString)
-    e = _xfirst(inner, "config:config-item-map-entry", "config:name", name; depth = 1)
+    e = _xfirst(inner, "config:config-item-map-entry", "config:name", name; depth=1)
     return e === nothing ? nothing : e.span
 end
 
 # `text` (an entry) with its name `name`.
-_entry_named(text::AbstractString, name::AbstractString) =
-    _set_attrs(text, Pair{String,Union{Nothing,String}}["config:name" => _escape_attr(name)]; open = !endswith(text, "/>")) *
-    SubString(text, nextind(text, _start_tag_end(text)))
+function _entry_named(text::AbstractString, name::AbstractString)
+    return _set_attrs(
+        text,
+        Pair{String,Union{Nothing,String}}["config:name" => _escape_attr(name)];
+        open=!endswith(text, "/>"),
+    ) * SubString(text, nextind(text, _start_tag_end(text)))
+end
 
 # The settings with the active sheet's name `f(current)`.
 function _set_active(s::String, f::Function)
@@ -42,7 +48,8 @@ function _set_active(s::String, f::Function)
         (e.inner === nothing || _xattr(e, "config:type") != "string") && continue
         cur = XML.unescape(String(SubString(s, first(e.inner), last(e.inner))))
         new = f(cur)
-        new == cur || push!(splices, (first(e.inner), last(e.inner), sprint(_escape_text, new)))
+        new == cur ||
+            push!(splices, (first(e.inner), last(e.inner), sprint(_escape_text, new)))
     end
     return isempty(splices) ? s : _apply_splices(s, splices)
 end
@@ -51,7 +58,9 @@ function _settings_rename(s::String, old::String, new::String)
     s = _in_sheet_maps(s) do inner, _
         sp = _entry_span(inner, old)
         sp === nothing && return inner
-        return inner[1:prevind(inner, first(sp))] * _entry_named(inner[sp], new) * inner[nextind(inner, last(sp)):end]
+        return inner[1:prevind(inner, first(sp))] *
+               _entry_named(inner[sp], new) *
+               inner[nextind(inner, last(sp)):end]
     end
     return _set_active(s, cur -> _same_sheet(cur, old) ? new : cur)
 end
@@ -59,18 +68,31 @@ end
 function _settings_delete(s::String, name::String, order::Vector{String})
     s = _in_sheet_maps(s) do inner, _
         sp = _entry_span(inner, name)
-        sp === nothing ? inner : inner[1:prevind(inner, first(sp))] * inner[nextind(inner, last(sp)):end]
+        return if sp === nothing
+            inner
+        else
+            inner[1:prevind(inner, first(sp))] * inner[nextind(inner, last(sp)):end]
+        end
     end
     i = _sheet_index(order, name)
-    other = i === nothing || length(order) < 2 ? "" : i > 1 ? order[i - 1] : order[2]
+    other = if i === nothing || length(order) < 2
+        ""
+    elseif i > 1
+        order[i - 1]
+    else
+        order[2]
+    end
     return _set_active(s, cur -> _same_sheet(cur, name) ? other : cur)
 end
 
 function _settings_copy(s::String, src::String, dst::String)
     return _in_sheet_maps(s) do inner, m
         if m == "ScriptConfiguration"
-            inner * _entry_open(dst) * "<config:config-item config:name=\"CodeName\" config:type=\"string\">" *
-                sprint(_escape_text, dst) * "</config:config-item></config:config-item-map-entry>"
+            inner *
+            _entry_open(dst) *
+            "<config:config-item config:name=\"CodeName\" config:type=\"string\">" *
+            sprint(_escape_text, dst) *
+            "</config:config-item></config:config-item-map-entry>"
         else
             sp = _entry_span(inner, src)
             sp === nothing ? inner : inner * _entry_named(inner[sp], dst)
@@ -80,7 +102,11 @@ end
 
 # Whether settings.xml changes: after sheet operations, a change of a sheet's visibility, or view
 # settings set.
-_settings_edited(xf::ODSFile) = any(op -> !(op isa LineShift), xf.ops) || xf.tstyles.shown_changed || _views_edited(xf)
+function _settings_edited(xf::ODSFile)
+    return any(op -> !(op isa LineShift), xf.ops) ||
+           xf.tstyles.shown_changed ||
+           _views_edited(xf)
+end
 
 """
     patched_settings(ods, s) -> String

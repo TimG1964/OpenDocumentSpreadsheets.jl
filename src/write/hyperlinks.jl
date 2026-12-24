@@ -12,21 +12,38 @@
 # no tooltips (an error), no link over a range (a link per cell), and keeps a relative URL
 # relative to the package (`../report.pdf`).
 
-
-const HyperlinkInfo = NamedTuple{(:sheet, :ref, :url, :location, :display, :tooltip),
-    Tuple{String,String,Union{Nothing,String},Union{Nothing,String},Union{Nothing,String},Union{Nothing,String}}}
+const HyperlinkInfo = NamedTuple{
+    (:sheet, :ref, :url, :location, :display, :tooltip),
+    Tuple{
+        String,
+        String,
+        Union{Nothing,String},
+        Union{Nothing,String},
+        Union{Nothing,String},
+        Union{Nothing,String},
+    },
+}
 
 # Whether a patched content.xml must declare `xlink`: links were added, as fields or cell links.
-_needs_xlink(st::StyleIndex) = !isempty(st.rich) ||
-    (sh = st.sheet[1]; sh !== nothing && any(id -> occursin("xlink:", sh.cells[id + 1].cell.inner), sh.added))
+function _needs_xlink(st::StyleIndex)
+    return !isempty(st.rich) || (
+        sh=st.sheet[1];
+        sh !== nothing &&
+        any(id -> occursin("xlink:", sh.cells[id + 1].cell.inner), sh.added)
+    )
+end
 
 #
 # Targets: XLSX.jl's url and location, as LibreOffice's href, and back
 #
 
 # A URL with a scheme (`https:`, `mailto:`, `file:`; not a drive letter), or an absolute path.
-_absolute_url(u::AbstractString) = occursin(r"^[A-Za-z][A-Za-z0-9+.\-]+:", u) || startswith(u, '/') || startswith(u, '\\') ||
-                                   occursin(r"^[A-Za-z]:[\\/]", u)
+function _absolute_url(u::AbstractString)
+    return occursin(r"^[A-Za-z][A-Za-z0-9+.\-]+:", u) ||
+           startswith(u, '/') ||
+           startswith(u, '\\') ||
+           occursin(r"^[A-Za-z]:[\\/]", u)
+end
 # A link to a file relative to the document: not absolute, not a place in the workbook.
 _relative_url(h::AbstractString) = !startswith(h, '#') && !_absolute_url(h)
 
@@ -59,7 +76,9 @@ end
 
 # Whether the hrefs of a workbook's links are in a flat file's form: relative to the document's
 # folder (else a zipped package's: relative to the package, `../` for the document's folder).
-_links_flat(xf::ODSFile) = xf.container !== nothing ? xf.container.format === :fods : xf.styles.linkflat[1]
+function _links_flat(xf::ODSFile)
+    return xf.container !== nothing ? xf.container.format === :fods : xf.styles.linkflat[1]
+end
 
 function _link_href(xf::ODSFile, url, location)
     if url !== nothing
@@ -76,17 +95,44 @@ function _href_target(href::AbstractString, flat::Bool)
     return (String(href), nothing)
 end
 
-_link_info(ws::Worksheet, r::Int, c::Int, href::AbstractString, display) =
-    (t = _href_target(href, _links_flat(get_odsfile(ws)));
-     _info_row(HyperlinkInfo, (ws.name, string(SheetCore.encode_column_number(c), r), t[1], t[2], display, nothing)))
+function _link_info(ws::Worksheet, r::Int, c::Int, href::AbstractString, display)
+    return (
+        t=_href_target(href, _links_flat(get_odsfile(ws)));
+        _info_row(
+            HyperlinkInfo,
+            (
+                ws.name,
+                string(SheetCore.encode_column_number(c), r),
+                t[1],
+                t[2],
+                display,
+                nothing,
+            ),
+        )
+    )
+end
 
 # A new document's relative hrefs in a flat file's form or a zipped package's, for the file being
 # written. Its links are all OpenDocumentSpreadsheets's: its URL fields and added styles.
 function _set_link_base!(st::StyleIndex, flat::Bool)
-    st.linkflat[1] == flat && return
-    conv(h) = isempty(h) || !_relative_url(h) ? h : flat ? (startswith(h, "../") ? String(SubString(h, 4)) : h) : "../" * h
+    st.linkflat[1] == flat && return nothing
+    conv(h) =
+        if isempty(h) || !_relative_url(h)
+            h
+        elseif flat
+            (startswith(h, "../") ? String(SubString(h, 4)) : h)
+        else
+            "../" * h
+        end
     rx = r"xlink:href=\"([^\"]*)\""
-    swap(s) = replace(s, rx => m -> (h = XML.unescape(match(rx, m).captures[1]); "xlink:href=\"" * sprint(_escape_attr, conv(h)) * "\""))
+    swap(s) = replace(
+        s,
+        rx =>
+            m -> (
+                h=XML.unescape(match(rx, m).captures[1]);
+                "xlink:href=\"" * sprint(_escape_attr, conv(h)) * "\""
+            ),
+    )
     for i in eachindex(st.rich)
         st.rich[i] = swap(st.rich[i])
         h, t = st.richinfo[i]
@@ -104,7 +150,7 @@ function _set_link_base!(st::StyleIndex, flat::Bool)
         end
     end
     st.linkflat[1] = flat
-    return
+    return nothing
 end
 
 #
@@ -132,12 +178,14 @@ function _style_link(st::StyleIndex, id::Integer)
     return m === nothing ? nothing : XML.unescape(m.captures[1])
 end
 
-function _set_cell_links!(ws::Worksheet, blocks::Vector{FormatBlock}, href::Union{Nothing,String})
-    isempty(blocks) && return
+function _set_cell_links!(
+    ws::Worksheet, blocks::Vector{FormatBlock}, href::Union{Nothing,String}
+)
+    isempty(blocks) && return nothing
     st = get_odsfile(ws).styles
     href === nothing || (stylesheet(st).needs_loext = true)
     _apply_map!(_style_map(cs -> _with_cell_link(cs, href), st), ws, blocks)
-    return
+    return nothing
 end
 
 #
@@ -149,7 +197,9 @@ function _link_paragraphs(text::AbstractString, href::AbstractString)
     io = IOBuffer()
     _write_paragraphs(io, text)
     a = "<text:a xlink:href=\"$href\" xlink:type=\"simple\">"
-    return replace(String(take!(io)), "<text:p>" => "<text:p>" * a, "</text:p>" => "</text:a></text:p>")
+    return replace(
+        String(take!(io)), "<text:p>" => "<text:p>" * a, "</text:p>" => "</text:a></text:p>"
+    )
 end
 
 # Cell (r, c) as `text` with a URL field to `href` around it.
@@ -161,15 +211,27 @@ function _set_link_field!(ws::Worksheet, r::Int, c::Int, text::AbstractString, h
     t = _text_of(s.pool, d)::String
     push!(st.rich, _link_paragraphs(t, sprint(_escape_attr, href)))
     push!(st.richinfo, (href, t))
-    new = CellData(CK_STRING, (d.flags & F_COVERED) | F_RICH, d.style, UInt64(length(st.rich)), d.text, NO_TEXT, d.colspan, d.rowspan)
+    new = CellData(
+        CK_STRING,
+        (d.flags & F_COVERED) | F_RICH,
+        d.style,
+        UInt64(length(st.rich)),
+        d.text,
+        NO_TEXT,
+        d.colspan,
+        d.rowspan,
+    )
     store_set!(s, r, c, new)
     _after_cell_edit!(ws, r, c, d, new)
-    return
+    return nothing
 end
 
 # Whether a cell can hold a URL field: empty, or text that is not a formula's.
-_field_cell(d::Union{Nothing,CellData}) = d === nothing || (d.kind === CK_EMPTY && !has_formula(d)) ||
-                                           (d.kind === CK_STRING && !has_formula(d))
+function _field_cell(d::Union{Nothing,CellData})
+    return d === nothing ||
+           (d.kind === CK_EMPTY && !has_formula(d)) ||
+           (d.kind === CK_STRING && !has_formula(d))
+end
 
 #
 # The URL fields the file holds (read on first use)
@@ -183,12 +245,12 @@ function _cell_fields(cell::XML.LazyNode)
     c = XML.Cursor(cell)
     XML.next!(c)
     XML.for_each_child!(c) do ch
-        XML.nodetype(ch) === XML.Element || return
+        XML.nodetype(ch) === XML.Element || return nothing
         t = XML.tag(ch)
         if t == "text:p" || t == "text:h"
             n > 0 && write(buf, '\n')
             n += 1
-            _para_fields!(buf, links, ch)
+            _para_text!(buf, ch, links)
         else
             XML.skip_element!(ch)
         end
@@ -197,99 +259,27 @@ function _cell_fields(cell::XML.LazyNode)
     return links, text
 end
 
-# `_para_text!` (the reader's), noting each `text:a` with its text.
-function _para_fields!(buf::IOBuffer, links::Vector{Tuple{String,String}}, c)
-    XML.for_each_child!(c) do ch
-        nt = XML.nodetype(ch)
-        if nt === XML.Text || nt === XML.CData
-            v = XML.value(ch)
-            v === nothing || write(buf, v)
-        elseif nt === XML.Element
-            t = XML.tag(ch)
-            if t == "text:a"
-                href = ""
-                for (k, v) in XML.eachattribute!(ch)
-                    k == "xlink:href" && (href = String(v))
-                end
-                lb = IOBuffer()
-                _para_text!(lb, ch)
-                s = String(take!(lb))
-                write(buf, s)
-                push!(links, (href, s))
-            elseif t == "text:s"
-                n = 1
-                for (k, v) in XML.eachattribute!(ch)
-                    k == "text:c" && (n = _space_count(v))
-                end
-                for _ in 1:n
-                    write(buf, ' ')
-                end
-                XML.skip_element!(ch)
-            elseif t == "text:tab"
-                write(buf, '\t'); XML.skip_element!(ch)
-            elseif t == "text:line-break"
-                write(buf, '\n'); XML.skip_element!(ch)
-            elseif t == "office:annotation" || t == "text:note" || startswith(t, "draw:")
-                XML.skip_element!(ch)
-            else
-                _para_fields!(buf, links, ch)
-            end
-        end
-    end
-    return
-end
-
-function _repeat_attr(ch, key::String)
-    n = 1
-    for (k, v) in XML.eachattribute!(ch)
-        k == key && (n = _file_count(v, 1, 1, SheetCore.MAX_ROWS))
-    end
-    return n
-end
-
 # The sheet's original cells with URL fields, as runs (one walk of its table, on first use).
 function _file_links(ws::Worksheet)
     ws.links === nothing || return ws.links
     runs = FileLinkRun[]
     if ws.entry !== nothing
-        node = ws.entry.node
-        src = parent(XML.sourcetext(node))
-        row = Ref(0)
-        walk(n::XML.LazyNode) = begin
-            c = XML.Cursor(n)
-            XML.next!(c)
-            XML.for_each_child!(c) do ch
-                XML.nodetype(ch) === XML.Element || return
-                t = XML.tag(ch)
-                if t == "table:table-row"
-                    nrows = min(_repeat_attr(ch, "table:number-rows-repeated"), SheetCore.MAX_ROWS - row[])
-                    r0 = row[] + 1
-                    row[] += nrows
-                    ln = XML.LazyNode(ch)
-                    rc = XML.Cursor(ln)
-                    XML.next!(rc)
-                    col = 0
-                    XML.for_each_child!(rc) do cc
-                        XML.nodetype(cc) === XML.Element || return
-                        if XML.tag(cc) in ("table:table-cell", "table:covered-table-cell")
-                            k = _repeat_attr(cc, "table:number-columns-repeated")
-                            cl = XML.LazyNode(cc)
-                            sp = XML.sourcespan(cl)
-                            if occursin("text:a", SubString(src, first(sp), last(sp)))
-                                links, text = _cell_fields(cl)
-                                isempty(links) || push!(runs, FileLinkRun(r0, nrows, col + 1, k, links, text, _cell_paras(src, cl)))
-                            end
-                            col += k
-                        end
-                        XML.skip_element!(cc)
-                    end
-                elseif t in _ROW_CONTAINERS
-                    walk(XML.LazyNode(ch))
-                end
-                XML.skip_element!(ch)
-            end
+        _each_file_cell(ws.entry.node, "text:a") do cell, src, rows, cols
+            links, text = _cell_fields(cell)
+            isempty(links) && return nothing
+            return push!(
+                runs,
+                FileLinkRun(
+                    first(rows),
+                    length(rows),
+                    first(cols),
+                    length(cols),
+                    links,
+                    text,
+                    _cell_paras(src, cell),
+                ),
+            )
         end
-        walk(node)
     end
     ws.links = runs
     return runs
@@ -307,17 +297,18 @@ _current_line(m::Union{Nothing,IndexMap}, o::Int) = m === nothing ? o : current_
 
 # An original cell's paragraphs, first to last, as written.
 function _cell_paras(src::String, cell::XML.LazyNode)
-    a = 0; b = 0
+    a = 0
+    b = 0
     c = XML.Cursor(cell)
     XML.next!(c)
     XML.for_each_child!(c) do ch
-        XML.nodetype(ch) === XML.Element || return
+        XML.nodetype(ch) === XML.Element || return nothing
         if XML.tag(ch) in ("text:p", "text:h")
             sp = XML.sourcespan(XML.LazyNode(ch))
             a == 0 && (a = first(sp))
             b = last(sp)
         end
-        XML.skip_element!(ch)
+        return XML.skip_element!(ch)
     end
     return a == 0 ? "" : String(SubString(src, a, b))
 end
@@ -330,15 +321,22 @@ function _file_link_at(ws::Worksheet, r::Int, c::Int)
     p = _original_line(ws.colmap, c)
     (o == 0 || p == 0) && return nothing
     for run in _file_links(ws)
-        run.row <= o < run.row + run.nrows && run.col <= p < run.col + run.ncols && return run
+        run.row <= o < run.row + run.nrows &&
+            run.col <= p < run.col + run.ncols &&
+            return run
     end
     return nothing
 end
 
 # Whether the file's fields of a cell are still its own: they are kept on save while the cell's
 # text is the same and they were not removed (`F_PLAIN`).
-_fields_kept(d::Union{Nothing,CellData}, run::FileLinkRun, pool::TextPool) =
-    d !== nothing && d.kind === CK_STRING && !has_formula(d) && (d.flags & (F_RICH | F_PLAIN)) == 0 && _text_of(pool, d) == run.text
+function _fields_kept(d::Union{Nothing,CellData}, run::FileLinkRun, pool::TextPool)
+    return d !== nothing &&
+           d.kind === CK_STRING &&
+           !has_formula(d) &&
+           (d.flags & (F_RICH | F_PLAIN)) == 0 &&
+           _text_of(pool, d) == run.text
+end
 
 #
 # The links of one cell
@@ -370,15 +368,24 @@ end
 #
 
 function _link_block(ref::AbstractString)
-    is_valid_cellname(ref) && (x = CellRef(ref); return row_number(x):row_number(x), column_number(x):column_number(x))
+    is_valid_cellname(ref) && (
+        x=CellRef(ref);
+        return row_number(x):row_number(x), column_number(x):column_number(x)
+    )
     if is_valid_cellrange(ref)
         g = CellRange(ref)
-        return row_number(g.start):row_number(g.stop), column_number(g.start):column_number(g.stop)
+        return row_number(g.start):row_number(g.stop),
+        column_number(g.start):column_number(g.stop)
     end
-    throw(ODSError("Invalid cell or range reference: `$ref`."))
+    return throw(ODSError("Invalid cell or range reference: `$ref`."))
 end
-_link_block(ref::CellRef) = row_number(ref):row_number(ref), column_number(ref):column_number(ref)
-_link_block(g::CellRange) = row_number(g.start):row_number(g.stop), column_number(g.start):column_number(g.stop)
+function _link_block(ref::CellRef)
+    return row_number(ref):row_number(ref), column_number(ref):column_number(ref)
+end
+function _link_block(g::CellRange)
+    return row_number(g.start):row_number(g.stop),
+    column_number(g.start):column_number(g.stop)
+end
 
 #
 # The API
@@ -420,15 +427,28 @@ addHyperlink(sh, "D2"; location = "Data.A1", display = "To the data")
 addHyperlink(sh, "A1"; url = "report.pdf")                          # a number: the cell links
 ```
 """
-function addHyperlink(ws::Worksheet, ref::Union{AbstractString,CellRef,CellRange};
-                      url::Union{Nothing,AbstractString} = nothing, location::Union{Nothing,AbstractString} = nothing,
-                      display::Union{Nothing,AbstractString} = nothing, tooltip::Union{Nothing,AbstractString} = nothing)
+function addHyperlink(
+    ws::Worksheet,
+    ref::Union{AbstractString,CellRef,CellRange};
+    url::Union{Nothing,AbstractString}=nothing,
+    location::Union{Nothing,AbstractString}=nothing,
+    display::Union{Nothing,AbstractString}=nothing,
+    tooltip::Union{Nothing,AbstractString}=nothing,
+)
     _require_writable(ws, "add a hyperlink")
-    (url === nothing) == (location === nothing) &&
-        throw(ODSError("Give exactly one of `url` (an address outside the workbook) or `location` (a place in it)."))
+    (url === nothing) == (location === nothing) && throw(
+        ODSError(
+            "Give exactly one of `url` (an address outside the workbook) or `location` (a place in it).",
+        ),
+    )
     target = something(url, location)
-    _check_xml_text(target); _check_xml_text(display)
-    isempty(target) && throw(ODSError("A hyperlink's `$(url === nothing ? "location" : "url")` cannot be empty."))
+    _check_xml_text(target)
+    _check_xml_text(display)
+    isempty(target) && throw(
+        ODSError(
+            "A hyperlink's `$(url === nothing ? "location" : "url")` cannot be empty."
+        ),
+    )
     tooltip === nothing ||
         throw(ODSError("LibreOffice has no hyperlink tooltips: leave out `tooltip`."))
     rows, cols = _link_block(ref)
@@ -438,17 +458,23 @@ function addHyperlink(ws::Worksheet, ref::Union{AbstractString,CellRef,CellRange
     blocks = FormatBlock[]
     if _field_cell(cell_data(_cached_store(ws), r1, c1))
         d = cell_data(_cached_store(ws), r1, c1)
-        text = d === nothing || d.kind === CK_EMPTY ? something(display, target) : _text_of(_cached_store(ws).pool, d)::String
+        text = if d === nothing || d.kind === CK_EMPTY
+            something(display, target)
+        else
+            _text_of(_cached_store(ws).pool, d)::String
+        end
         _set_link_field!(ws, r1, c1, text, href)
-        length(cols) > 1 && push!(blocks, _cellblock(r1:r1, c1+1:last(cols)))
-        length(rows) > 1 && push!(blocks, _cellblock(r1+1:last(rows), cols))
+        length(cols) > 1 && push!(blocks, _cellblock(r1:r1, (c1 + 1):last(cols)))
+        length(rows) > 1 && push!(blocks, _cellblock((r1 + 1):last(rows), cols))
     else
         push!(blocks, _cellblock(rows, cols))
     end
     _set_cell_links!(ws, blocks, href)
     return first(_cell_links(ws, r1, c1))
 end
-addHyperlink(ws::Worksheet, row::Integer, col::Integer; kw...) = addHyperlink(ws, CellRef(row, col); kw...)
+function addHyperlink(ws::Worksheet, row::Integer, col::Integer; kw...)
+    return addHyperlink(ws, CellRef(row, col); kw...)
+end
 
 # Removes every link of the cells rows × cols; whether there was one.
 function _delete_links!(ws::Worksheet, rows::UnitRange{Int}, cols::UnitRange{Int})
@@ -459,14 +485,36 @@ function _delete_links!(ws::Worksheet, rows::UnitRange{Int}, cols::UnitRange{Int
     for r in rows, c in cols
         d = cell_data(s, r, c)
         if d !== nothing && (d.flags & F_RICH) != 0
-            new = CellData(CK_STRING, d.flags & ~F_RICH, d.style, UInt64(0), d.text, NO_TEXT, d.colspan, d.rowspan)
-            store_set!(s, r, c, new); _after_cell_edit!(ws, r, c, d, new); _mark_dirty!(ws, r, c)
+            new = CellData(
+                CK_STRING,
+                d.flags & ~F_RICH,
+                d.style,
+                UInt64(0),
+                d.text,
+                NO_TEXT,
+                d.colspan,
+                d.rowspan,
+            )
+            store_set!(s, r, c, new)
+            _after_cell_edit!(ws, r, c, d, new)
+            _mark_dirty!(ws, r, c)
             found = true
         else
             run = _file_link_at(ws, r, c)
             if run !== nothing && _fields_kept(d, run, s.pool)
-                new = CellData(d.kind, d.flags | F_PLAIN, d.style, d.bits, d.text, d.formula, d.colspan, d.rowspan)
-                store_set!(s, r, c, new); _after_cell_edit!(ws, r, c, d, new); _mark_dirty!(ws, r, c)
+                new = CellData(
+                    d.kind,
+                    d.flags | F_PLAIN,
+                    d.style,
+                    d.bits,
+                    d.text,
+                    d.formula,
+                    d.colspan,
+                    d.rowspan,
+                )
+                store_set!(s, r, c, new)
+                _after_cell_edit!(ws, r, c, d, new)
+                _mark_dirty!(ws, r, c)
                 found = true
             end
         end
@@ -491,7 +539,9 @@ function deleteHyperlink(ws::Worksheet, ref::Union{AbstractString,CellRef,CellRa
     rows, cols = _link_block(ref)
     return _delete_links!(ws, rows, cols)
 end
-deleteHyperlink(ws::Worksheet, row::Integer, col::Integer) = deleteHyperlink(ws, CellRef(row, col))
+function deleteHyperlink(ws::Worksheet, row::Integer, col::Integer)
+    return deleteHyperlink(ws, CellRef(row, col))
+end
 
 """
     getHyperlink(sheet, ref) -> Union{Nothing, NamedTuple}
@@ -505,12 +555,17 @@ link), and `tooltip` is always `nothing`: LibreOffice has none.
 """
 function getHyperlink(ws::Worksheet, ref::Union{AbstractString,CellRef})
     rows, cols = _link_block(ref)
-    (length(rows) == 1 && length(cols) == 1) ||
-        throw(ODSError("`getHyperlink` reads one cell, not a range: `$ref`. Use `getHyperlinks` for every link."))
+    (length(rows) == 1 && length(cols) == 1) || throw(
+        ODSError(
+            "`getHyperlink` reads one cell, not a range: `$ref`. Use `getHyperlinks` for every link.",
+        ),
+    )
     v = _cell_links(ws, first(rows), first(cols))
     return isempty(v) ? nothing : first(v)
 end
-getHyperlink(ws::Worksheet, row::Integer, col::Integer) = getHyperlink(ws, CellRef(row, col))
+function getHyperlink(ws::Worksheet, row::Integer, col::Integer)
+    return getHyperlink(ws, CellRef(row, col))
+end
 
 """
     getHyperlinks(sheet) -> Vector{NamedTuple}
@@ -528,7 +583,7 @@ function getHyperlinks(ws::Worksheet)
         for rd in rows, run in rd.runs
             d = run.data
             (haslink(d.style) || (fields && (d.flags & F_RICH) != 0)) || continue
-            for r in rd.row:rd.row+rd.count-1, c in run.col:run.col+run.count-1
+            for r in rd.row:(rd.row + rd.count - 1), c in run.col:(run.col + run.count - 1)
                 push!(cells, (Int(r), Int(c)))
             end
         end
@@ -544,7 +599,9 @@ function getHyperlinks(ws::Worksheet)
             last >= SheetCore.MAX_ROWS && continue
             for cf in f.cols
                 (cf.default >= 0 && haslink(cf.default)) || continue
-                for r in Int(rf.row):last, c in Int(cf.col):min(Int(cf.col) + Int(cf.count) - 1, Int(rf.ncells))
+                for r in Int(rf.row):last,
+                    c in Int(cf.col):min(Int(cf.col) + Int(cf.count) - 1, Int(rf.ncells))
+
                     push!(cells, (r, c))
                 end
             end
@@ -556,10 +613,10 @@ function getHyperlinks(ws::Worksheet)
         end
     end
     for run in _file_links(ws)
-        for o in run.row:run.row+run.nrows-1
+        for o in run.row:(run.row + run.nrows - 1)
             r = _current_line(ws.rowmap, o)
             r == 0 && continue
-            for p in run.col:run.col+run.ncols-1
+            for p in run.col:(run.col + run.ncols - 1)
                 c = _current_line(ws.colmap, p)
                 c == 0 || push!(cells, (r, c))
             end
@@ -571,4 +628,6 @@ function getHyperlinks(ws::Worksheet)
     end
     return out
 end
-getHyperlinks(xf::ODSFile) = reduce(vcat, (getHyperlinks(ws) for ws in _sheets(xf)); init = NamedTuple[])
+function getHyperlinks(xf::ODSFile)
+    return reduce(vcat, (getHyperlinks(ws) for ws in _sheets(xf)); init=NamedTuple[])
+end

@@ -20,8 +20,13 @@ _renumber!(xf::ODSFile) = (foreach(((i, ws),) -> ws.index = i, enumerate(xf.shee
 
 # A sheet name for an existing sheet or a new one: LibreOffice's rules, and not another
 # sheet's name in any case.
-_check_rename(xf::ODSFile, ws::Union{Nothing,Worksheet}, name::AbstractString) =
-    _check_sheetname(name, (s.name for s in _sheets(xf) if s !== ws), "$(xf.source) already has a sheet named `$name`.")
+function _check_rename(xf::ODSFile, ws::Union{Nothing,Worksheet}, name::AbstractString)
+    return _check_sheetname(
+        name,
+        (s.name for s in _sheets(xf) if s !== ws),
+        "$(xf.source) already has a sheet named `$name`.",
+    )
+end
 
 # A sheet name by LibreOffice's rules, for every way of making or renaming a sheet (the
 # streaming writer's too): not empty, none of the characters it refuses, no apostrophe at either
@@ -29,7 +34,11 @@ _check_rename(xf::ODSFile, ws::Union{Nothing,Worksheet}, name::AbstractString) =
 function _check_sheetname(name::AbstractString, taken, dup::AbstractString)
     isempty(name) && throw(ODSError("A sheet name can't be empty."))
     for c in _BAD_SHEETNAME_CHARS
-        occursin(c, name) && throw(ODSError("The sheet name `$name` holds `$c`, which LibreOffice does not allow in sheet names."))
+        occursin(c, name) && throw(
+            ODSError(
+                "The sheet name `$name` holds `$c`, which LibreOffice does not allow in sheet names.",
+            ),
+        )
     end
     (startswith(name, '\'') || endswith(name, '\'')) &&
         throw(ODSError("A sheet name can't start or end with an apostrophe: `$name`."))
@@ -57,10 +66,14 @@ function renamesheet!(ws::Worksheet, name::AbstractString)
     _all_or_nothing(xf, "renaming `$(ws.name)`") do
         op = SheetRename(ws.name, name)
         _rewrite_model_refs!(xf, op)
-        ws.localnames === nothing ||
-            (ws.localnames = [NameDef(dn.name, name, dn.range, dn.expression, dn.base, dn.span) for dn in ws.localnames])
+        ws.localnames === nothing || (
+            ws.localnames = [
+                NameDef(dn.name, name, dn.range, dn.expression, dn.base, dn.span) for
+                dn in ws.localnames
+            ]
+        )
         ws.name = name
-        isnewfile(xf) || push!(xf.ops, op)
+        return isnewfile(xf) || push!(xf.ops, op)
     end
     return nothing
 end
@@ -80,7 +93,8 @@ function deletesheet!(ws::Worksheet)
     _require_writable(ws, "delete a sheet")
     xf = get_odsfile(ws)
     sheets = _load_all!(xf)
-    length(sheets) == 1 && throw(ODSError("Can't delete `$(ws.name)`: it is the only sheet of $(xf.source)."))
+    length(sheets) == 1 &&
+        throw(ODSError("Can't delete `$(ws.name)`: it is the only sheet of $(xf.source)."))
     i = findfirst(s -> s === ws, sheets)
     i === nothing && throw(ODSError("The sheet `$(ws.name)` is not in $(xf.source)."))
     xf.changed = true
@@ -90,25 +104,44 @@ function deletesheet!(ws::Worksheet)
         _renumber!(xf)
         _rewrite_model_refs!(xf, op)
         ws.entry === nothing || ws.copied || push!(xf.gone, ws)
-        isnewfile(xf) || push!(xf.ops, op)
+        return isnewfile(xf) || push!(xf.ops, op)
     end
     return xf
 end
-deletesheet!(xf::ODSFile, name::AbstractString) = (hassheet(xf, name) ||
-    throw(ODSError("$(xf.source) has no sheet named `$name`.")); deletesheet!(getsheet(xf, name)))
+function deletesheet!(xf::ODSFile, name::AbstractString)
+    return (
+        hassheet(xf, name) || throw(ODSError("$(xf.source) has no sheet named `$name`."));
+        deletesheet!(getsheet(xf, name))
+    )
+end
 deletesheet!(xf::ODSFile, i::Integer) = deletesheet!(_sheet_at(xf, i))
 
 function _sheet_at(xf::ODSFile, i::Integer)
     sheets = _sheets(xf)
-    1 <= i <= length(sheets) || throw(ODSError("$(xf.source) has no sheet $i: it has $(length(sheets)) sheet(s)."))
+    1 <= i <= length(sheets) ||
+        throw(ODSError("$(xf.source) has no sheet $i: it has $(length(sheets)) sheet(s)."))
     return sheets[i]
 end
 
-_sheet_arg(xf::ODSFile, s::Worksheet) = (any(w -> w === s, _sheets(xf)) ? s :
-    throw(ODSError("The sheet `$(s.name)` is not in $(xf.source).")))
+function _sheet_arg(xf::ODSFile, s::Worksheet)
+    return (
+        if any(w -> w === s, _sheets(xf))
+            s
+        else
+            throw(ODSError("The sheet `$(s.name)` is not in $(xf.source)."))
+        end
+    )
+end
 _sheet_arg(xf::ODSFile, s::Integer) = _sheet_at(xf, s)
-_sheet_arg(xf::ODSFile, s::AbstractString) = (hassheet(xf, s) ? getsheet(xf, s) :
-    throw(ODSError("$(xf.source) has no sheet named `$s`.")))
+function _sheet_arg(xf::ODSFile, s::AbstractString)
+    return (
+        if hassheet(xf, s)
+            getsheet(xf, s)
+        else
+            throw(ODSError("$(xf.source) has no sheet named `$s`."))
+        end
+    )
+end
 
 """
     movesheet!(sheet; before = nothing, after = nothing) -> ODSFile
@@ -123,9 +156,10 @@ reference (`Sheet1.A1:Sheet3.A1`) covers the sheets between its two ends in the 
 in, so moving a sheet into or out of that span changes what it covers.
 """
 movesheet!(ws::Worksheet; kw...) = movesheet!(get_odsfile(ws), ws; kw...)
-function movesheet!(xf::ODSFile, sheet; before = nothing, after = nothing)
-    (before === nothing) == (after === nothing) &&
-        throw(ODSError("Give exactly one of `before` or `after` to say where to move the sheet."))
+function movesheet!(xf::ODSFile, sheet; before=nothing, after=nothing)
+    (before === nothing) == (after === nothing) && throw(
+        ODSError("Give exactly one of `before` or `after` to say where to move the sheet."),
+    )
     _require_writable(xf, "move a sheet")
     ws = _sheet_arg(xf, sheet)
     target = _sheet_arg(xf, something(before, after))
@@ -142,7 +176,9 @@ end
 function _table_text_now(ws::Worksheet)
     xf = get_odsfile(ws)
     io = IOBuffer()
-    _write_chunked(out -> _write_sheet(out, ws, _sheet_rewriter(ws, nothing); display = true), io)
+    _write_chunked(
+        out -> _write_sheet(out, ws, _sheet_rewriter(ws, nothing); display=true), io
+    )
     return String(take!(io))
 end
 
@@ -164,15 +200,27 @@ function _names_to_localize(xf::ODSFile, ws::Worksheet)
         k = lowercase(dn.name)
         (k in used && !(k in locals)) || continue
         areas = String[]
-        dn.range === nothing || append!(areas, [String(SubString(dn.range, a, b)) for (a, b) in _areas(String(dn.range))])
-        dn.expression === nothing || append!(areas, [String(_ref_inner(t.text)) for t in tokenize_formula(dn.expression) if t.kind === FT_REF])
+        dn.range === nothing || append!(
+            areas,
+            [String(SubString(dn.range, a, b)) for (a, b) in _areas(String(dn.range))],
+        )
+        dn.expression === nothing || append!(
+            areas,
+            [
+                String(_ref_inner(t.text)) for
+                t in tokenize_formula(dn.expression) if t.kind === FT_REF
+            ],
+        )
         basesheet = dn.base === nothing ? nothing : _base_sheet(dn.base)
         refers = any(areas) do area
             ends = parse_ref(area)
             ends === nothing && return false
             # a qualified reference to the sheet, or a relative name's (on its base's sheet)
-            any(e -> e.sheet !== nothing && _same_sheet(e.sheet, ws.name), ends) ||
-                (all(e -> e.sheet === nothing, ends) && basesheet !== nothing && _same_sheet(basesheet, ws.name))
+            return any(e -> e.sheet !== nothing && _same_sheet(e.sheet, ws.name), ends) || (
+                all(e -> e.sheet === nothing, ends) &&
+                basesheet !== nothing &&
+                _same_sheet(basesheet, ws.name)
+            )
         end
         refers && push!(out, dn)
     end
@@ -181,15 +229,26 @@ end
 
 function _name_xml(dn::NameDef)
     io = IOBuffer()
-    print(io, dn.range === nothing ? "<table:named-expression" : "<table:named-range", " table:name=\"")
-    _escape_attr(io, dn.name); print(io, '"')
+    print(
+        io,
+        dn.range === nothing ? "<table:named-expression" : "<table:named-range",
+        " table:name=\"",
+    )
+    _escape_attr(io, dn.name)
+    print(io, '"')
     if dn.base !== nothing
-        print(io, " table:base-cell-address=\""); _escape_attr(io, dn.base); print(io, '"')
+        print(io, " table:base-cell-address=\"")
+        _escape_attr(io, dn.base)
+        print(io, '"')
     end
     if dn.range !== nothing
-        print(io, " table:cell-range-address=\""); _escape_attr(io, dn.range); print(io, "\"/>")
+        print(io, " table:cell-range-address=\"")
+        _escape_attr(io, dn.range)
+        print(io, "\"/>")
     else
-        print(io, " table:expression=\""); _escape_attr(io, something(dn.expression, "")); print(io, "\"/>")
+        print(io, " table:expression=\"")
+        _escape_attr(io, something(dn.expression, ""))
+        print(io, "\"/>")
     end
     return String(take!(io))
 end
@@ -204,17 +263,26 @@ function _local_names_span(t::String)
     span = nothing
     after = 0
     XML.for_each_child!(c) do ch
-        XML.nodetype(ch) === XML.Element || return
+        XML.nodetype(ch) === XML.Element || return nothing
         tg = XML.tag(ch)
         sp = XML.sourcespan(XML.LazyNode(ch))
         if tg == "table:named-expressions"
             span = sp
-        elseif tg == "table:table-row" || tg == "table:table-column" || tg in _ROW_CONTAINERS || tg in _COL_CONTAINERS ||
-               tg == "table:shapes" || tg == "table:table-source" || tg == "table:scenario" || tg == "office:forms" ||
-               tg == "table:title" || tg == "table:desc" || tg == "table:table-protection" || tg == "loext:table-protection"
+        elseif tg == "table:table-row" ||
+            tg == "table:table-column" ||
+            tg in _ROW_CONTAINERS ||
+            tg in _COL_CONTAINERS ||
+            tg == "table:shapes" ||
+            tg == "table:table-source" ||
+            tg == "table:scenario" ||
+            tg == "office:forms" ||
+            tg == "table:title" ||
+            tg == "table:desc" ||
+            tg == "table:table-protection" ||
+            tg == "loext:table-protection"
             after = last(sp)
         end
-        XML.skip_element!(ch)
+        return XML.skip_element!(ch)
     end
     return span, after + 1
 end
@@ -243,12 +311,18 @@ function _copy_objects!(xf::ODSFile, t::String)
         new = "Object $k"
         push!(taken, new)
         if haskey(xf.chartobjs, old)                   # a chart added or edited here: its text copied
-            xf.chartobjs[new] = ChartObj(_chart_text_now(xf, old), length(xf.ops), xf.chartobjs[old].styles)
+            xf.chartobjs[new] = ChartObj(
+                _chart_text_now(xf, old), length(xf.ops), xf.chartobjs[old].styles
+            )
         else
             push!(xf.objcopies, old => new)
         end
         eo = _xattr(old)
-        t = replace(t, "\"./$eo\"" => "\"./$new\"", "\"./ObjectReplacements/$eo\"" => "\"./ObjectReplacements/$new\"")
+        t = replace(
+            t,
+            "\"./$eo\"" => "\"./$new\"",
+            "\"./ObjectReplacements/$eo\"" => "\"./ObjectReplacements/$new\"",
+        )
     end
     return t
 end
@@ -263,14 +337,18 @@ function _copy_database_ranges!(xf::ODSFile, src::String, dst::String, op::Sheet
         for (k, (_, x)) in enumerate(_file_dbranges(xf))
             k in xf.dbedits.removed && continue           # removed or replaced
             if rw !== nothing
-                io = IOBuffer(); rewrite_xml(io, RefRewriter(xf.ops, x), x, 1, ncodeunits(x)); x = String(take!(io))
+                io = IOBuffer()
+                rewrite_xml(io, RefRewriter(xf.ops, x), x, 1, ncodeunits(x))
+                x = String(take!(io))
             end
             isempty(x) || push!(current, x)
         end
     end
     for (k, (x, n)) in enumerate(xf.extras)
         k in xf.dbedits.removedx && continue
-        io = IOBuffer(); rewrite_xml(io, RefRewriter(xf.ops[n+1:end], x), x, 1, ncodeunits(x)); x = String(take!(io))
+        io = IOBuffer()
+        rewrite_xml(io, RefRewriter(xf.ops[(n + 1):end], x), x, 1, ncodeunits(x))
+        x = String(take!(io))
         isempty(x) || push!(current, x)
     end
     names = Set{String}(m.name for m in xf.dbedits.model)
@@ -282,23 +360,32 @@ function _copy_database_ranges!(xf::ODSFile, src::String, dst::String, op::Sheet
         target = _tag_attr(x, "table:target-range-address")
         target === nothing && continue
         ends = parse_ref(SubString(target, _areas(target)[1]...))
-        (ends !== nothing && ends[1].sheet !== nothing && _same_sheet(ends[1].sheet, src)) || continue
+        (
+            ends !== nothing && ends[1].sheet !== nothing && _same_sheet(ends[1].sheet, src)
+        ) || continue
         name = something(_tag_attr(x, "table:name"), "")
         base = name
         k = 2
-        newname = startswith(name, "__Anonymous_Sheet_DB__") ? "__Anonymous_Sheet_DB__" * string(length(xf.sheets) - 1) :
-                  "$(base)_$k"
+        newname = if startswith(name, "__Anonymous_Sheet_DB__")
+            "__Anonymous_Sheet_DB__" * string(length(xf.sheets) - 1)
+        else
+            "$(base)_$k"
+        end
         while newname in names
             k += 1
             newname = "$(base)_$k"
         end
         push!(names, newname)
-        rw = RefRewriter(RefOp[SheetCopy(op.src, op.dst, true, op.order)], x; withcopy = true)
-        io = IOBuffer(); rewrite_xml(io, rw, x, 1, ncodeunits(x)); y = String(take!(io))
-        y = _set_attrs(y, Pair{String,Union{Nothing,String}}["table:name" => _escape_attr(newname)])
+        rw = RefRewriter(RefOp[SheetCopy(op.src, op.dst, true, op.order)], x; withcopy=true)
+        io = IOBuffer()
+        rewrite_xml(io, rw, x, 1, ncodeunits(x))
+        y = String(take!(io))
+        y = _set_attrs(
+            y, Pair{String,Union{Nothing,String}}["table:name" => _escape_attr(newname)]
+        )
         push!(xf.extras, (y, length(xf.ops)))
     end
-    return
+    return nothing
 end
 
 """
@@ -315,7 +402,7 @@ until it is free). As in LibreOffice:
   copied too
 Returns the new sheet.
 """
-function copysheet!(ws::Worksheet, name::AbstractString = "")
+function copysheet!(ws::Worksheet, name::AbstractString="")
     _require_writable(ws, "copy a sheet")
     xf = get_odsfile(ws)
     xf.changed = true
@@ -331,7 +418,9 @@ function copysheet!(ws::Worksheet, name::AbstractString = "")
     end
     name = String(name)
     _check_rename(xf, nothing, name)
-    return _all_or_nothing(() -> _copysheet_now!(xf, ws, sheets, name), xf, "copying `$(ws.name)`")
+    return _all_or_nothing(
+        () -> _copysheet_now!(xf, ws, sheets, name), xf, "copying `$(ws.name)`"
+    )
 end
 
 # The changes of `copysheet!`, once its checks are done.
@@ -342,7 +431,16 @@ function _copysheet_now!(xf::ODSFile, ws::Worksheet, sheets, name::String)
     n = length(sheets) + 1
     if ws.entry === nothing
         # a sheet made by OpenDocumentSpreadsheets: its model is copied
-        new = Worksheet(xf, name, n, nothing, ws.visible, deepcopy(_cached_store(ws)), nothing, ReentrantLock())
+        new = Worksheet(
+            xf,
+            name,
+            n,
+            nothing,
+            ws.visible,
+            deepcopy(_cached_store(ws)),
+            nothing,
+            ReentrantLock(),
+        )
         new.formats = deepcopy(ws.formats)
         new.props = deepcopy(ws.props)                 # visibility and tab colour
         new.protection = deepcopy(ws.protection)       # protection
@@ -358,49 +456,123 @@ function _copysheet_now!(xf::ODSFile, ws::Worksheet, sheets, name::String)
             has_formula(r.data) || continue
             d = r.data
             p = new.store.pool
-            rd.runs[j] = CellRun(r.col, r.count, CellData(d.kind, d.flags, d.style, d.bits, d.text,
-                                 intern!(p, rewrite_formula(_formula_of(p, d)::String, op, RefContext(name))), d.colspan, d.rowspan))
+            rd.runs[j] = CellRun(
+                r.col,
+                r.count,
+                CellData(
+                    d.kind,
+                    d.flags,
+                    d.style,
+                    d.bits,
+                    d.text,
+                    intern!(
+                        p, rewrite_formula(_formula_of(p, d)::String, op, RefContext(name))
+                    ),
+                    d.colspan,
+                    d.rowspan,
+                ),
+            )
         end
         _maybe_compact!(new.store)
 
         all = SheetCopy(ws.name, name, true, order)
-        new.localnames = [NameDef(dn.name, name, dn.range === nothing ? nothing : rewrite_rangelist(dn.range, all, RefContext(name)),
-                                      dn.expression === nothing ? nothing : rewrite_formula(dn.expression, all, RefContext(name)),
-                                      dn.base === nothing ? nothing : _rewrite_base(dn.base, all))
-                          for dn in vcat(_local_names(ws), localize)]
+        new.localnames = [
+            NameDef(
+                dn.name,
+                name,
+                if dn.range === nothing
+                    nothing
+                else
+                    rewrite_rangelist(dn.range, all, RefContext(name))
+                end,
+                if dn.expression === nothing
+                    nothing
+                else
+                    rewrite_formula(dn.expression, all, RefContext(name))
+                end,
+                dn.base === nothing ? nothing : _rewrite_base(dn.base, all),
+            ) for dn in vcat(_local_names(ws), localize)
+        ]
     else
         t = _table_text_now(ws)
         # references repointed (relative sheet names), the table renamed
         io = IOBuffer()
-        rewrite_xml(io, RefRewriter(RefOp[op], t; withcopy = true), t, 1, ncodeunits(t); sheet = ws.name)
+        rewrite_xml(
+            io, RefRewriter(RefOp[op], t; withcopy=true), t, 1, ncodeunits(t); sheet=ws.name
+        )
         t = String(take!(io))
         e = _start_tag_end(t)
-        t = _set_attrs(SubString(t, 1, e), Pair{String,Union{Nothing,String}}["table:name" => _escape_attr(name)]; open = true) *
-            SubString(t, nextind(t, e))
+        t =
+            _set_attrs(
+                SubString(t, 1, e),
+                Pair{String,Union{Nothing,String}}["table:name" => _escape_attr(name)];
+                open=true,
+            ) * SubString(t, nextind(t, e))
         # the local names point at the copy (absolute sheet names too), and the localized global names join them
         all = SheetCopy(ws.name, name, true, order)
         span, at = _local_names_span(t)
-        extra = join(_name_xml(NameDef(dn.name, name, dn.range, dn.expression, dn.base)) for dn in localize)
+        extra = join(
+            _name_xml(NameDef(dn.name, name, dn.range, dn.expression, dn.base)) for
+            dn in localize
+        )
         if span !== nothing
             seg = t[first(span):last(span)]
-            io = IOBuffer(); rewrite_xml(io, RefRewriter(RefOp[all], seg; withcopy = true), seg, 1, ncodeunits(seg); sheet = name)
+            io = IOBuffer()
+            rewrite_xml(
+                io,
+                RefRewriter(RefOp[all], seg; withcopy=true),
+                seg,
+                1,
+                ncodeunits(seg);
+                sheet=name,
+            )
             seg = String(take!(io))
             if !isempty(extra)
-                ex = IOBuffer(); rewrite_xml(ex, RefRewriter(RefOp[all], extra; withcopy = true), extra, 1, ncodeunits(extra); sheet = name)
+                ex = IOBuffer()
+                rewrite_xml(
+                    ex,
+                    RefRewriter(RefOp[all], extra; withcopy=true),
+                    extra,
+                    1,
+                    ncodeunits(extra);
+                    sheet=name,
+                )
                 k = findlast("</table:named-expressions>", seg)
                 seg = seg[1:prevind(seg, first(k))] * String(take!(ex)) * seg[first(k):end]
             end
             t = t[1:prevind(t, first(span))] * seg * t[nextind(t, last(span)):end]
         elseif !isempty(extra)
-            ex = IOBuffer(); rewrite_xml(ex, RefRewriter(RefOp[all], extra; withcopy = true), extra, 1, ncodeunits(extra); sheet = name)
-            t = t[1:prevind(t, at)] * "<table:named-expressions>" * String(take!(ex)) * "</table:named-expressions>" * t[at:end]
+            ex = IOBuffer()
+            rewrite_xml(
+                ex,
+                RefRewriter(RefOp[all], extra; withcopy=true),
+                extra,
+                1,
+                ncodeunits(extra);
+                sheet=name,
+            )
+            t =
+                t[1:prevind(t, at)] *
+                "<table:named-expressions>" *
+                String(take!(ex)) *
+                "</table:named-expressions>" *
+                t[at:end]
         end
         t = _copy_objects!(xf, t)
         c = XML.Cursor(t)
         while XML.next!(c) !== nothing
             XML.nodetype(c) === XML.Element && break
         end
-        new = Worksheet(xf, name, n, SheetEntry(name, n, XML.LazyNode(c)), ws.visible, nothing, nothing, ReentrantLock())
+        new = Worksheet(
+            xf,
+            name,
+            n,
+            SheetEntry(name, n, XML.LazyNode(c)),
+            ws.visible,
+            nothing,
+            nothing,
+            ReentrantLock(),
+        )
         new.copied = true
     end
     push!(xf.sheets, new)

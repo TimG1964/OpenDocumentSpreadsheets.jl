@@ -37,26 +37,30 @@ function getdata(r::SheetRow, col::Integer)
     return cell_value(run.data, get_odsfile(r.sheet).styles, r.pool)
 end
 getdata(r::SheetRow, col::AbstractString) = getdata(r, SheetCore.decode_column_number(col))
-getdata(r::SheetRow, cols::Union{AbstractVector,AbstractRange}) = Any[getdata(r, c) for c in cols]
+function getdata(r::SheetRow, cols::Union{AbstractVector,AbstractRange})
+    return Any[getdata(r, c) for c in cols]
+end
 
 Base.getindex(r::SheetRow, x) = getdata(r, x)
 Base.isempty(r::SheetRow) = isempty(r.data.runs)
 
 function Base.show(io::IO, r::SheetRow)
-    print(io, "SheetRow(", repr(r.sheet.name), ", row ", r.row, ")")
+    return print(io, "SheetRow(", repr(r.sheet.name), ", row ", r.row, ")")
 end
 
 # The row protocol of SheetCore's table reader (src/core/tablerows.jl)
 SheetCore.table_row_value(r::SheetRow, col::Int) = getdata(r, col)
 SheetCore.table_row_isempty(r::SheetRow) = isempty(r.data.runs)
-SheetCore.table_row_columns(r::SheetRow) = Int[c for run in r.data.runs for c in run.col:_lastcol(run)]
+function SheetCore.table_row_columns(r::SheetRow)
+    return Int[c for run in r.data.runs for c in run.col:_lastcol(run)]
+end
 # A SheetRow's runs are its own (the reader copies them), so rows can be held in batches.
 SheetCore.table_rows_batchable(::Type{SheetRow}) = true
 function SheetCore.table_push_value!(col::Vector, r::SheetRow, column::Int, ms::Set{String})
     run = _run_at(r.data.runs, column)
     run === nothing && return SheetCore._push_column!(col, missing)
     return _with_cell_value(run.data, get_odsfile(r.sheet).styles, r.pool) do x
-        SheetCore._push_column!(col, SheetCore._apply_missing_strings(x, ms))
+        return SheetCore._push_column!(col, SheetCore._apply_missing_strings(x, ms))
     end
 end
 
@@ -74,13 +78,15 @@ struct WorksheetRows
     store::SheetStore
 end
 
-Base.show(io::IO, it::WorksheetRows) = print(io, "WorksheetRows(", repr(it.sheet.name), ", ", length(it), " rows)")
+function Base.show(io::IO, it::WorksheetRows)
+    return print(io, "WorksheetRows(", repr(it.sheet.name), ", ", length(it), " rows)")
+end
 
 Base.eltype(::Type{WorksheetRows}) = SheetRow
 Base.IteratorSize(::Type{WorksheetRows}) = Base.HasLength()
-Base.length(it::WorksheetRows) = sum(Int(rd.count) for rd in it.store.rows; init = 0)
+Base.length(it::WorksheetRows) = sum(Int(rd.count) for rd in it.store.rows; init=0)
 
-function Base.iterate(it::WorksheetRows, st::Tuple{Int,Int} = (1, 0))
+function Base.iterate(it::WorksheetRows, st::Tuple{Int,Int}=(1, 0))
     i, k = st
     rows = it.store.rows
     i > length(rows) && return nothing
@@ -99,7 +105,9 @@ struct SheetRowStreamIterator
     sheet::Worksheet
 end
 
-Base.show(io::IO, it::SheetRowStreamIterator) = print(io, "SheetRowStreamIterator(", repr(it.sheet.name), ")")
+function Base.show(io::IO, it::SheetRowStreamIterator)
+    return print(io, "SheetRowStreamIterator(", repr(it.sheet.name), ")")
+end
 
 Base.eltype(::Type{SheetRowStreamIterator}) = SheetRow
 Base.IteratorSize(::Type{SheetRowStreamIterator}) = Base.SizeUnknown()
@@ -118,7 +126,7 @@ function Base.iterate(it::SheetRowStreamIterator, st::Tuple{SheetReader,RowData,
     end
     # Streaming keeps nothing: past `_STREAM_POOL_MAX` texts the reader starts a new pool, and
     # the rows already given keep the old one only as long as they are held.
-    length(reader.pool) > _STREAM_POOL_MAX && (reader.pool = TextPool(); reader.ninterned = 0)
+    length(reader.pool) > _STREAM_POOL_MAX && (reader.pool=TextPool(); reader.ninterned=0)
     nrd = next_row!(reader)
     nrd === nothing && return nothing
     return SheetRow(it.sheet, Int(nrd.row), nrd, reader.pool), (reader, nrd, 0)
@@ -139,5 +147,10 @@ for r in eachrow(ods["Sheet1"])
 end
 ```
 """
-Base.eachrow(ws::Worksheet) =
-    is_cache_enabled(ws) ? WorksheetRows(ws, _cached_store(ws)) : SheetRowStreamIterator(ws)
+function Base.eachrow(ws::Worksheet)
+    return if is_cache_enabled(ws)
+        WorksheetRows(ws, _cached_store(ws))
+    else
+        SheetRowStreamIterator(ws)
+    end
+end

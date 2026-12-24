@@ -48,7 +48,8 @@ struct _ScanFallback <: Exception end
 # Cells the scanner has handed to XML.jl, for the tests.
 const _SCAN_CELL_FALLBACKS = Threads.Atomic{Int}(0)
 
-@inline _sbyte(s::String, i::Int) = 1 <= i <= ncodeunits(s) ? (@inbounds codeunit(s, i)) : 0x00
+@inline _sbyte(s::String, i::Int) =
+    1 <= i <= ncodeunits(s) ? (@inbounds codeunit(s, i)) : 0x00
 @inline _is_space(b::UInt8) = b == 0x20 || b == 0x0a || b == 0x09 || b == 0x0d
 
 # The index of the next byte `b` from `i`, or 0.
@@ -80,7 +81,7 @@ end
 # Whether `s` has `lit` at `i`.
 @inline function _sat(s::String, i::Int, lit::String)
     i + ncodeunits(lit) - 1 <= ncodeunits(s) || return false
-    return _seq(s, i:i+ncodeunits(lit)-1, lit)
+    return _seq(s, i:(i + ncodeunits(lit) - 1), lit)
 end
 
 # The index after the next `lit` from `i` (a terminator: `-->`, `?>`, `]]>`).
@@ -105,7 +106,7 @@ function _sskip_special(s::String, i::Int)
     elseif _sat(s, i, "<![CDATA[")
         return _safter(s, "]]>", i + 9)
     end
-    throw(_ScanFallback())
+    return throw(_ScanFallback())
 end
 
 # Reads the start tag at `i` (`s[i]` is `<`, not followed by `/`, `!` or `?`), recording
@@ -120,7 +121,7 @@ function _stag!(attrs::Vector{NTuple{2,UnitRange{Int}}}, s::String, i::Int)
         j += 1
     end
     j == i + 1 && throw(_ScanFallback())
-    name = i+1:j-1
+    name = (i + 1):(j - 1)
     empty!(attrs)
     while true
         j = _sskip_spaces(s, j)
@@ -138,7 +139,7 @@ function _stag!(attrs::Vector{NTuple{2,UnitRange{Int}}}, s::String, i::Int)
             (b == UInt8('=') || _is_space(b) || b == UInt8('>') || b == UInt8('/')) && break
             k += 1
         end
-        aname = j:k-1
+        aname = j:(k - 1)
         k = _sskip_spaces(s, k)
         _sbyte(s, k) == UInt8('=') || throw(_ScanFallback())
         k = _sskip_spaces(s, k + 1)
@@ -146,7 +147,7 @@ function _stag!(attrs::Vector{NTuple{2,UnitRange{Int}}}, s::String, i::Int)
         (q == UInt8('"') || q == UInt8('\'')) || throw(_ScanFallback())
         e = _sfind(s, q, k + 1)
         e == 0 && throw(_ScanFallback())
-        push!(attrs, (aname, k+1:e-1))
+        push!(attrs, (aname, (k + 1):(e - 1)))
         j = e + 1
     end
 end
@@ -167,7 +168,7 @@ function _stag_end(s::String, i::Int)
         end
         j += 1
     end
-    throw(_ScanFallback())
+    return throw(_ScanFallback())
 end
 
 # After the start tag of an element (at `j`): the index after its end tag.
@@ -250,14 +251,14 @@ function _scan_start!(r::SheetReader)
     XML.next!(c)                          # table:table
     if XML.next!(c) === nothing || XML.depth(c) <= 1
         r.done = true                     # as the cursor walk finds it
-        return
+        return nothing
     end
     t = XML.sourcetext(XML.LazyNode(c))   # the first child only
     r.src = parent(t)
     r.pos = first(parentindices(t)[1])
     r.depth = 0
     r.scan = true
-    return
+    return nothing
 end
 
 # Leaves scan mode after a `_ScanFallback`: the cursor walk reads on from row `mark`, the
@@ -273,7 +274,7 @@ function _scan_to_cursor!(r::SheetReader, mark::Int, nmerges::Int, narrays::Int)
     r.nextrow = 1
     r.skip_before = max(r.skip_before, mark)
     r.done = false
-    return
+    return nothing
 end
 
 const _SROW = "table:table-row"
@@ -322,7 +323,9 @@ function _scan_next_row!(r::SheetReader)
 end
 
 function _scan_column!(r::SheetReader, s::String)
-    count = 1; ds = Int32(-1); visible = true
+    count = 1
+    ds = Int32(-1)
+    visible = true
     for (an, av) in r.attrs
         if _seq(s, an, "table:number-columns-repeated")
             count = _file_count(_sattr_or_throw_value(s, av), 1, 1, SheetCore.MAX_COLS)     # 0 or less: one
@@ -333,12 +336,13 @@ function _scan_column!(r::SheetReader, s::String)
         end
     end
     _push_column!(r, count, ds, visible)
-    return
+    return nothing
 end
 
 # The row whose start tag ends at `stop`; sets `r.pos` after it.
 function _scan_row!(r::SheetReader, s::String, stop::Int, empty::Bool)
-    count = 1; rowdefault = Int32(-1)
+    count = 1
+    rowdefault = Int32(-1)
     for (an, av) in r.attrs
         if _seq(s, an, "table:number-rows-repeated")
             count = _file_count(_sattr_or_throw_value(s, av), 1, 1, SheetCore.MAX_ROWS)
@@ -385,8 +389,17 @@ end
 
 # The cell whose start tag is at `start` and ends at `stop`: (the column after it, the
 # index after it).
-function _scan_cell!(r::SheetReader, s::String, start::Int, stop::Int, empty::Bool,
-                     rowno::Int, col::Int, rowdefault::Int32, covered::Bool)
+function _scan_cell!(
+    r::SheetReader,
+    s::String,
+    start::Int,
+    stop::Int,
+    empty::Bool,
+    rowno::Int,
+    col::Int,
+    rowdefault::Int32,
+    covered::Bool,
+)
     a = _scan_cell_attrs(r, s)
     a.count < 0 && return _scan_cell_fallback(r, s, start, rowno, col, rowdefault, covered)
     count = min(a.count, SheetCore.MAX_COLS - col + 1)
@@ -394,10 +407,12 @@ function _scan_cell!(r::SheetReader, s::String, start::Int, stop::Int, empty::Bo
     kind, flags, bits, text, needs_text = _cell_value(a, covered)
     if needs_text
         if empty
-            t = nothing; j = stop + 1
+            t = nothing
+            j = stop + 1
         else
             t, j = _scan_cell_text!(r, s, stop + 1)
-            j == 0 && return _scan_cell_fallback(r, s, start, rowno, col, rowdefault, covered)
+            j == 0 &&
+                return _scan_cell_fallback(r, s, start, rowno, col, rowdefault, covered)
         end
         kind, text = _with_text(kind, text, t)
     else
@@ -409,18 +424,40 @@ end
 # The cell's attributes, as `_cursor_cell_attrs` reads them; `_FALLBACK_ATTRS` when one of
 # them needs XML.jl's white-space normalization (a sentinel, not `nothing`, so that the
 # result is never boxed).
-const _FALLBACK_ATTRS = CellAttrs(-1, Int32(-1), _NO_ATTR, _NO_ATTR, _NO_ATTR, _NO_ATTR, _NO_ATTR, _NO_ATTR,
-                                  nothing, nothing, nothing, 1, 1, 0, 0)
+const _FALLBACK_ATTRS = CellAttrs(
+    -1,
+    Int32(-1),
+    _NO_ATTR,
+    _NO_ATTR,
+    _NO_ATTR,
+    _NO_ATTR,
+    _NO_ATTR,
+    _NO_ATTR,
+    nothing,
+    nothing,
+    nothing,
+    1,
+    1,
+    0,
+    0,
+)
 
 function _scan_cell_attrs(r::SheetReader, s::String)
     count = 1
     style = Int32(-1)
-    vtype = _NO_ATTR; cvtype = _NO_ATTR
-    value = _NO_ATTR; datev = _NO_ATTR; timev = _NO_ATTR; boolv = _NO_ATTR
-    strv = nothing; currency = nothing
+    vtype = _NO_ATTR
+    cvtype = _NO_ATTR
+    value = _NO_ATTR
+    datev = _NO_ATTR
+    timev = _NO_ATTR
+    boolv = _NO_ATTR
+    strv = nothing
+    currency = nothing
     formula = nothing
-    colspan = 1; rowspan = 1
-    mcols = 0; mrows = 0
+    colspan = 1
+    rowspan = 1
+    mcols = 0
+    mrows = 0
     for (an, av) in r.attrs
         if _seq(s, an, "office:value-type")
             vtype = @_cell_attr(s, av)
@@ -454,8 +491,23 @@ function _scan_cell_attrs(r::SheetReader, s::String)
             mrows = _file_count(@_cell_attr(s, av), 1, 1, SheetCore.MAX_ROWS + 1)
         end
     end
-    return CellAttrs(count, style, vtype, cvtype, value, datev, timev, boolv, strv, currency, formula, colspan, rowspan,
-                     mcols, mrows)
+    return CellAttrs(
+        count,
+        style,
+        vtype,
+        cvtype,
+        value,
+        datev,
+        timev,
+        boolv,
+        strv,
+        currency,
+        formula,
+        colspan,
+        rowspan,
+        mcols,
+        mrows,
+    )
 end
 
 # The text of the cell's paragraphs, as `_cell_text!` reads it, from `j` (after the cell's
@@ -490,7 +542,7 @@ function _scan_cell_text!(r::SheetReader, s::String, j::Int)
             _sbyte(s, k + 1) == UInt8('/') || return nothing, 0   # markup inside: XML.jl
             if k > stop + 1
                 amp = false
-                @inbounds for i in stop+1:k-1
+                @inbounds for i in (stop + 1):(k - 1)
                     amp |= codeunit(s, i) == UInt8('&')
                 end
                 t = SubString(s, stop + 1, prevind(s, k))
@@ -507,8 +559,15 @@ end
 
 # The cell at `start`, read by XML.jl: its text is parsed on its own and read by the cursor
 # walk's `_read_cell!`. Returns (the column after it, the index after it).
-function _scan_cell_fallback(r::SheetReader, s::String, start::Int, rowno::Int,
-                             col::Int, rowdefault::Int32, covered::Bool)
+function _scan_cell_fallback(
+    r::SheetReader,
+    s::String,
+    start::Int,
+    rowno::Int,
+    col::Int,
+    rowdefault::Int32,
+    covered::Bool,
+)
     e = _sskip_element(s, start)
     Threads.atomic_add!(_SCAN_CELL_FALLBACKS, 1)
     c = XML.Cursor(String(SubString(s, start, prevind(s, e))))

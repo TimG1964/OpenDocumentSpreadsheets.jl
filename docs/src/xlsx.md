@@ -31,11 +31,12 @@ The formatting functions work as in XLSX.jl too, with the differences listed bel
 
 ## Renamed functions
 
-Every removal is named `delete…` here. XLSX.jl's names still work, as other names for the same
-functions, but they aren't exported: call them as `OpenDocumentSpreadsheets.removeAutoFilter`, or
-bring them in with `using OpenDocumentSpreadsheets: removeAutoFilter`.
+Every removal is named `delete…`, as in XLSX.jl from v0.14.0. XLSX.jl's older names
+still work, as other names for the same functions, but they aren't exported: call them as
+`OpenDocumentSpreadsheets.removeAutoFilter`, or bring them in with
+`using OpenDocumentSpreadsheets: removeAutoFilter`.
 
-| XLSX.jl | OpenDocumentSpreadsheets |
+| XLSX.jl's older name | Name in both |
 |---|---|
 | `removeAutoFilter` | [`deleteAutoFilter`](@ref) |
 | `removeHeaderFooter` | [`deleteHeaderFooter`](@ref) |
@@ -58,6 +59,16 @@ removeTabColor
 removetotals!
 clearConditionalFormats
 ```
+
+## Not here
+
+- **Checkboxes, ignored errors, pictures in cells and calculated columns** (`setCheckbox`,
+  `setIgnoredErrors`, `getCellImage`, `setcalculatedcolumn!` and the functions that go with them):
+  LibreOffice has none of these.
+- **Text boxes and shapes** (`addTextBox`, `addShape`, `getShapes`, `deleteShape`): those in a file are
+  kept, but can't be added, listed or deleted.
+- **`opentemplate`:** open a template with [`openods`](@ref), and save it under a name ending in `.ods`.
+- **`XL_NA` and the other error constants:** [`geterror`](@ref) gives the text LibreOffice shows.
 
 ## Differences
 

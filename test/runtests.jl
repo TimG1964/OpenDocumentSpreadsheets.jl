@@ -4,17 +4,43 @@ using Test
 const SheetCore = OpenDocumentSpreadsheets.SheetCore
 const DATA = joinpath(@__DIR__, "data")
 
+# If SAVE_FILES is true, every testset that makes a workbook in memory, or writes a file with this
+# package, has a file created in `outdir` (`save_files.jl`), as in XLSX.jl's tests. LibreOffice has
+# stricter rules than this package, so opening them all in it shows whether any file is one it
+# rejects: `julia test/open_in_libreoffice.jl` does so.
+# If true, about 1,200 files are created in `outdir`.
+# For local use only: **never** leave it as true for CI.
+const SAVE_FILES = false
+const outdir = joinpath(DATA, "output_files")
+if SAVE_FILES
+    mkpath(outdir)
+    foreach(f -> rm(f; force=true), filter(isfile, readdir(outdir; join=true)))
+end
+
 # What several files use, here so that any group can run on its own (`test_args`).
 using Dates
-import Tables, ZipArchives, XML
+using Tables: Tables
+using ZipArchives: ZipArchives
+using XML: XML
 const SHIFT = joinpath(DATA, "shift")
 # LibreOffice as the oracle. Skipped when it is not installed, as on CI.
-const SOFFICE = get(ENV, "ODS_SOFFICE",
-    Sys.iswindows() ? raw"C:\Program Files\LibreOffice\program\soffice.com" : something(Sys.which("soffice"), ""))
+const SOFFICE = get(
+    ENV,
+    "ODS_SOFFICE",
+    if Sys.iswindows()
+        raw"C:\Program Files\LibreOffice\program\soffice.com"
+    else
+        something(Sys.which("soffice"), "")
+    end,
+)
 
 # A LibreOffice profile folder as the file URL `-env:UserInstallation` takes: file:///C:/… on
 # Windows, file:///tmp/… elsewhere.
-lo_profile_url(path) = "file://" * (startswith(path, "/") ? "" : "/") * replace(path, "\\" => "/", "%" => "%25", " " => "%20")
+function lo_profile_url(path)
+    return "file://" *
+           (startswith(path, "/") ? "" : "/") *
+           replace(path, "\\" => "/", "%" => "%25", " " => "%20")
+end
 
 # On Windows, the temporary folder can be given by its short name (`C:\Users\JSMITH~1\…`, where the
 # user's name has a space or is long). LibreOffice resolves a relative link to the full name, and then
@@ -27,9 +53,28 @@ Sys.iswindows() && (ENV["TMP"] = ENV["TEMP"] = realpath(tempdir()))
 # later: by major version, or by major and minor where a distribution's LibreOffice can share the
 # fixtures' major version and still lack a feature of its minor one (CI's 26.x: threaded comments,
 # the histogram).
-_lo_vnum(s) = (m = match(r"LibreOffice\s+(\d+)\.(\d+)", s); m === nothing ? v"0" : VersionNumber(parse(Int, m.captures[1]), parse(Int, m.captures[2])))
+function _lo_vnum(s)
+    return (
+        m=match(r"LibreOffice\s+(\d+)\.(\d+)", s);
+        if m === nothing
+            v"0"
+        else
+            VersionNumber(parse(Int, m.captures[1]), parse(Int, m.captures[2]))
+        end
+    )
+end
 const _LO_VERSION = Dict{String,VersionNumber}()
-lo_version(soffice) = get!(() -> _lo_vnum(try read(`$soffice --version`, String) catch; "" end), _LO_VERSION, soffice)
+function lo_version(soffice)
+    return get!(
+        () -> _lo_vnum(
+            try
+                read(`$soffice --version`, String)
+            catch
+                ""
+            end,
+        ), _LO_VERSION, soffice
+    )
+end
 lo_major(soffice) = Int(lo_version(soffice).major)
 const LO_FIXTURE_VERSION = _lo_vnum(read(joinpath(DATA, "lo-version.txt"), String))
 const LO_FIXTURE_MAJOR = Int(LO_FIXTURE_VERSION.major)
@@ -37,10 +82,14 @@ const LO_FIXTURE_MAJOR = Int(LO_FIXTURE_VERSION.major)
 # Whether a LibreOffice oracle runs here: LibreOffice is installed and, given `min`, at least that
 # version (an `Int`: the major version; a `VersionNumber`: major and minor). When it doesn't run, a
 # skipped test is recorded, so the summary shows it, and the reason is logged, naming `what`.
-function lo_ok(min::Union{Nothing,Int,VersionNumber} = nothing; what::AbstractString = "a LibreOffice oracle")
+function lo_ok(
+    min::Union{Nothing,Int,VersionNumber}=nothing;
+    what::AbstractString="a LibreOffice oracle",
+)
     if isempty(SOFFICE) || !isfile(SOFFICE)
         @info "LibreOffice not found; skipping $what (set ODS_SOFFICE)"
-    elseif min isa Int && lo_major(SOFFICE) < min || min isa VersionNumber && lo_version(SOFFICE) < min
+    elseif min isa Int && lo_major(SOFFICE) < min ||
+        min isa VersionNumber && lo_version(SOFFICE) < min
         @info "LibreOffice $(lo_version(SOFFICE)) is older than $min; skipping $what"
     else
         return true
@@ -52,15 +101,20 @@ end
 # Converts `files` (a path, or several) with LibreOffice to `fmt` (`"ods"`, `"fods"`, `"csv"`, or a
 # filter with its options) in `outdir`, with the profile `profile` (a file URL: `lo_profile_url`).
 # LibreOffice's messages are kept: a conversion that fails is an error that shows them.
-function lo_convert(files, fmt::AbstractString; outdir::AbstractString, profile::AbstractString)
+function lo_convert(
+    files, fmt::AbstractString; outdir::AbstractString, profile::AbstractString
+)
     paths = files isa AbstractString ? [files] : collect(files)
     err = IOBuffer()
     cmd = `$SOFFICE -env:UserInstallation=$profile --headless --norestore --convert-to $fmt --outdir $outdir $paths`
-    success(pipeline(cmd; stdout = devnull, stderr = err)) ||
-        error("LibreOffice could not convert $(join(basename.(paths), ", ")) to $fmt:\n" * String(take!(err)))
+    success(pipeline(cmd; stdout=devnull, stderr=err)) || error(
+        "LibreOffice could not convert $(join(basename.(paths), ", ")) to $fmt:\n" *
+        String(take!(err)),
+    )
     return outdir
 end
 
+include("save_files.jl")
 include("oracle_refs.jl")      # the oracle helpers several files share
 
 # The suite, in groups by function (issue #2). Each group is a top-level testset, so its summary (with a
@@ -70,9 +124,27 @@ include("oracle_refs.jl")      # the oracle helpers several files share
 # To run some groups only, name them (their keys below; "write" runs all four write groups). Every group
 # runs on its own: what files share is defined above.
 #     julia --project -e 'using Pkg; Pkg.test(test_args = ["charts", "styles"])'
-const _GROUPS = ("core", "container", "read", "formulas", "write", "write-cells", "write-settings", "write-objects", "write-data", "charts", "styles", "display", "speed", "docs", "api", "aqua")
+const _GROUPS = (
+    "core",
+    "container",
+    "read",
+    "formulas",
+    "write",
+    "write-cells",
+    "write-settings",
+    "write-objects",
+    "write-data",
+    "charts",
+    "styles",
+    "display",
+    "speed",
+    "docs",
+    "api",
+    "aqua",
+)
 for g in ARGS
-    g in _GROUPS || error("Unknown test group `$g`: use one of " * join(_GROUPS, ", ") * ".")
+    g in _GROUPS ||
+        error("Unknown test group `$g`: use one of " * join(_GROUPS, ", ") * ".")
 end
 # A group runs when no group is named, or one of its keys is (`"write"` names all four write groups).
 _rungroup(keys) = isempty(ARGS) || any(in(ARGS), keys)
@@ -84,16 +156,19 @@ const _NAME_WIDTH = 35
 
 # Each file in a testset of its own, named for what it tests.
 macro testfile(name, file)
-    textwidth(name) <= _NAME_WIDTH - 2 ||
-        error("Test file name `$name` is longer than $(_NAME_WIDTH - 2) characters: widen `_NAME_WIDTH`.")
-    esc(:(@testset $name begin include($file) end))
+    textwidth(name) <= _NAME_WIDTH - 2 || error(
+        "Test file name `$name` is longer than $(_NAME_WIDTH - 2) characters: widen `_NAME_WIDTH`.",
+    )
+    return esc(:(@testset $name begin
+        SAVE_FILES ? include(saving, $file) : include($file)
+    end))
 end
 
 # A group: a top-level testset, printed when it ends. Its failures are kept for the end of the run, as a
 # top-level testset throws when it ends with failures, which would skip the groups after it.
 const _FAILED = String[]
 function _group(body, keys, name::String)
-    _rungroup(keys isa String ? (keys,) : keys) || return
+    _rungroup(keys isa String ? (keys,) : keys) || return nothing
     try
         @testset verbose = true "$(rpad(name, _NAME_WIDTH))" begin
             body()
@@ -102,7 +177,7 @@ function _group(body, keys, name::String)
         e isa Test.TestSetException || rethrow()
         push!(_FAILED, name)
     end
-    return
+    return nothing
 end
 
 _group("core", "SheetCore") do
@@ -111,6 +186,7 @@ _group("core", "SheetCore") do
     @testfile "reference styles" "core/test_refstyles.jl"
     @testfile "number formats" "core/test_numfmt.jl"
     @testfile "tables, colours, widths" "core/test_misc.jl"
+    @testfile "the copy in XLSX.jl" "core/test_shared_copy.jl"
 end
 _group("container", "container") do
     @testfile "reading and writing packages" "test_container.jl"
@@ -195,13 +271,22 @@ _group("docs", "docs") do
 end
 _group("api", "public API only") do
     @testfile "no internals used" "test_public_api.jl"
+    @testfile "XLSX.jl's API" "test_parity.jl"
 end
 _group("aqua", "Aqua") do
     @testfile "package quality" "test_aqua.jl"
 end
 
 # The shared empty run list (`_runs_of`) is read, never changed, by every group that ran.
-isempty(OpenDocumentSpreadsheets._NO_RUNS) || push!(_FAILED, "the shared `_NO_RUNS` was changed")
+isempty(OpenDocumentSpreadsheets._NO_RUNS) ||
+    push!(_FAILED, "the shared `_NO_RUNS` was changed")
 
-isempty(_FAILED) || error("Test groups with failures or errors: " * join(_FAILED, ", ") * ".")
+if SAVE_FILES
+    @info "$(outfile_counter[]) files saved in $outdir"
+    isempty(failed_saves) ||
+        @warn "Workbooks that could not be saved:\n" * join(failed_saves, "\n")
+end
+
+isempty(_FAILED) ||
+    error("Test groups with failures or errors: " * join(_FAILED, ", ") * ".")
 println("All test groups passed.")

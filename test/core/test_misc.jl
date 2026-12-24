@@ -1,7 +1,7 @@
 # SheetCore: tables, colours, text widths, errors and limits. New tests.
 
 using Dates
-import Tables
+using Tables: Tables
 
 @testset "DataTable and Tables.jl" begin
     dt = SheetCore.DataTable(Any[[1, 2, 3], ["a", "b", "c"]], [:n, :s])
@@ -10,7 +10,7 @@ import Tables
     @test Tables.getcolumn(dt, :s) == ["a", "b", "c"]
     @test Tables.getcolumn(dt, 1) == [1, 2, 3]
     @test Tables.schema(dt).types == (Int, String)
-    @test Tables.columntable(dt) == (n = [1, 2, 3], s = ["a", "b", "c"])
+    @test Tables.columntable(dt) == (n=[1, 2, 3], s=["a", "b", "c"])
     @test_throws SheetCore.SpreadsheetError Tables.getcolumn(dt, :zz)
     @test_throws SheetCore.SpreadsheetError SheetCore.DataTable(Any[[1]], [:a, :b])
     @test_throws SheetCore.SpreadsheetError SheetCore.DataTable(Any[[1], [2]], [:a, :a])
@@ -29,8 +29,12 @@ end
     @test SheetCore._finish_column(col) isa Vector{Union{Missing,Float64}}
     @test SheetCore._finish_column(col)[1:2] == [1.0, 2.0]
     @test SheetCore._new_column(false) isa Vector{Any}
-    @test_throws SheetCore.SpreadsheetError SheetCore.check_table_data_dimension(Any[[1, 2], [1]])
-    @test_throws SheetCore.SpreadsheetError SheetCore.check_table_data_dimension(Any[(1, 2)])
+    @test_throws SheetCore.SpreadsheetError SheetCore.check_table_data_dimension(
+        Any[[1, 2], [1]]
+    )
+    @test_throws SheetCore.SpreadsheetError SheetCore.check_table_data_dimension(
+        Any[(1, 2)]
+    )
 end
 
 @testset "column labels" begin
@@ -39,22 +43,27 @@ end
     @test SheetCore.normalizename("end") == :_end
     @test SheetCore.normalizename("a  b") == :a_b
     v = String[]
-    SheetCore.push_unique!(v, "x"); SheetCore.push_unique!(v, "x"); SheetCore.push_unique!(v, "x")
+    SheetCore.push_unique!(v, "x")
+    SheetCore.push_unique!(v, "x")
+    SheetCore.push_unique!(v, "x")
     @test v == ["x", "x_2", "x_3"]
 end
 
 @testset "writetable input" begin
-    nt = (a = [1, 2], b = ["x", "y"])
+    nt = (a=[1, 2], b=["x", "y"])
     cols, names = SheetCore._table_to_arrays(nt)
     @test names == [:a, :b] && cols == Any[[1, 2], ["x", "y"]]
     @test_throws SheetCore.SpreadsheetError SheetCore._table_to_arrays(42)
     specs = [("S1", [[1, 2]], ["c"]), (:S2, [[3]], [:d])]
     @test SheetCore._is_sheet_spec_vector(specs)
-    @test SheetCore._normalize_sheet_specs(specs) == [("S1", Any[[1, 2]], ["c"]), ("S2", Any[[3]], ["d"])]
+    @test SheetCore._normalize_sheet_specs(specs) ==
+        [("S1", Any[[1, 2]], ["c"]), ("S2", Any[[3]], ["d"])]
     @test !SheetCore._is_sheet_spec_vector([(1, [[1]], ["c"])])
     @test occursin("element 1", SheetCore._shape_hint([(1, [[1]], ["c"])]))
     @test SheetCore._check_table_shape(Any[[1, 2], [3, 4]], [:a, :b]) == 2
-    @test_throws SheetCore.SpreadsheetError SheetCore._check_table_shape(Any[[1, 2], [3]], [:a, :b])
+    @test_throws SheetCore.SpreadsheetError SheetCore._check_table_shape(
+        Any[[1, 2], [3]], [:a, :b]
+    )
     @test_throws SheetCore.SpreadsheetError SheetCore._check_table_shape(Any[], Symbol[])
     @test_throws SheetCore.SpreadsheetError SheetCore._sheetname_string(1)
 end
@@ -78,10 +87,12 @@ end
     @test SheetCore.text_width_points("0000000000", "Calibri", 22) ≈ 2w
     @test SheetCore.text_width_points("W") > SheetCore.text_width_points("i")
     @test SheetCore.text_width_points("ab\nabcdef") == SheetCore.text_width_points("abcdef")
-    @test SheetCore.text_width_points("x"; bold = true) >= SheetCore.text_width_points("x")
+    @test SheetCore.text_width_points("x"; bold=true) >= SheetCore.text_width_points("x")
     # a font without a table of its own is measured as the nearest by name, else Calibri
-    @test SheetCore.text_width_points("abc", "Calibri Light") == SheetCore.text_width_points("abc", "Calibri")
-    @test SheetCore.text_width_points("abc", "Liberation Sans") == SheetCore.text_width_points("abc", "Calibri")
+    @test SheetCore.text_width_points("abc", "Calibri Light") ==
+        SheetCore.text_width_points("abc", "Calibri")
+    @test SheetCore.text_width_points("abc", "Liberation Sans") ==
+        SheetCore.text_width_points("abc", "Calibri")
     @test SheetCore._autofit_columns("B:D") == Set(2:4)
     @test SheetCore._autofit_columns("A,C") == Set([1, 3])
     @test SheetCore._autofit_columns(:) === nothing
@@ -91,14 +102,15 @@ end
 @testset "errors and limits" begin
     @test SheetCore.MAX_ROWS == 1_048_576 && SheetCore.MAX_COLS == 16_384
     @test sprint(showerror, SheetCore.SpreadsheetError("boom")) == "SpreadsheetError: boom"   # one name, shared with XLSX.jl
-    @test sprint(show, OpenDocumentSpreadsheets.ODSError("boom")) == "SpreadsheetError(\"boom\")"
+    @test sprint(show, OpenDocumentSpreadsheets.ODSError("boom")) ==
+        "SpreadsheetError(\"boom\")"
     @test string(SheetCore.CellRef(SheetCore.MAX_ROWS, SheetCore.MAX_COLS)) == "XFD1048576"
 end
 
 @testset "SheetCore is self-contained" begin
     # it must not depend on anything ODS-specific
     src = joinpath(pkgdir(OpenDocumentSpreadsheets), "src", "core")
-    for f in readdir(src; join = true)
+    for f in readdir(src; join=true)
         endswith(f, ".jl") || continue
         txt = read(f, String)
         @test !occursin(r"^\s*(import|using)\s+XML\b"m, txt)                 # no ODF/XML layer

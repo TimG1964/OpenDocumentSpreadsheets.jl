@@ -11,8 +11,12 @@
 
 # Whether a character may start (`start`) or continue an XML NCName, as far as LibreOffice's
 # style name encoding needs (letters, digits, '.', '-').
-_ncname_char(c::Char, start::Bool) =
-    isletter(c) || (!start && (('0' <= c <= '9') || c == '.' || c == '-' || (c > '\x7f' && isnumeric(c))))
+function _ncname_char(c::Char, start::Bool)
+    return isletter(c) || (
+        !start &&
+        (('0' <= c <= '9') || c == '.' || c == '-' || (c > '\x7f' && isnumeric(c)))
+    )
+end
 
 """
     encode_style_name(display) -> String
@@ -29,7 +33,7 @@ function encode_style_name(display::AbstractString)
             print(io, c)
         else
             for u in transcode(UInt16, string(c))
-                print(io, '_', string(u; base = 16), '_')
+                print(io, '_', string(u; base=16), '_')
             end
         end
         start = false
@@ -114,8 +118,12 @@ function _named_style_id(st::StyleIndex, name::AbstractString)
     id = _find_named_style(st, name)
     id === nothing || return id
     known = sort!(collect(keys(stylesheet(st).display)))
-    throw(ODSError("There is no cell style named `$name`. The file's named styles are: $(join(known, ", ")); " *
-                   "LibreOffice's built-in ones are added when used ($(join(sort!(collect(keys(_LO_BUILTINS))), ", ")))."))
+    return throw(
+        ODSError(
+            "There is no cell style named `$name`. The file's named styles are: $(join(known, ", ")); " *
+            "LibreOffice's built-in ones are added when used ($(join(sort!(collect(keys(_LO_BUILTINS))), ", "))).",
+        ),
+    )
 end
 
 # Adds a named style to the index and the sheet; returns its id.
@@ -139,12 +147,17 @@ end
 # and the font faces they name
 #
 
-has_named_styles(st::StyleIndex) = (sh = st.sheet[1]; sh !== nothing && !isempty(sh.added_named))
+function has_named_styles(st::StyleIndex)
+    return (sh=st.sheet[1]; sh !== nothing && !isempty(sh.added_named))
+end
 
 # The added data styles the added named styles use, with those their `style:map`s apply.
 function _named_data_styles(sh::StyleSheet)
     isempty(sh.added_named) && return Set{String}()
-    return intersect!(_data_closure(sh, (sh.cells[id + 1].datastyle for id in sh.added_named)), Set(sh.added_data))
+    return intersect!(
+        _data_closure(sh, (sh.cells[id + 1].datastyle for id in sh.added_named)),
+        Set(sh.added_data),
+    )
 end
 
 """
@@ -209,12 +222,14 @@ end
 # The Calc item an ODF attribute belongs to: applying a style clears whole items.
 const _FONT_NAME_RE = r"^(?:style:font-name|fo:font-family|style:font-family|style:font-family-generic|style:font-pitch|style:font-charset)(-asian|-complex)?$"
 function _item_of(k::AbstractString)
-    (startswith(k, "fo:border") || startswith(k, "style:border-line-width")) && return "border"
+    (startswith(k, "fo:border") || startswith(k, "style:border-line-width")) &&
+        return "border"
     startswith(k, "fo:padding") && return "padding"
     startswith(k, "style:text-underline-") && return "underline"
     startswith(k, "style:text-line-through-") && return "strike"
     startswith(k, "style:text-overline-") && return "overline"
-    k in ("fo:text-align", "style:text-align-source", "style:repeat-content") && return "halign"
+    k in ("fo:text-align", "style:text-align-source", "style:repeat-content") &&
+        return "halign"
     m = match(_FONT_NAME_RE, k)
     m === nothing || return "font" * something(m.captures[1], "")
     return String(k)
@@ -240,8 +255,16 @@ function _apply_named_map(st::StyleIndex, nid::Int32)
     return id -> get!(memo, Int32(id)) do
         sh.automatic[id + 1] || return nid
         cs = sh.cells[id + 1]
-        new = CellStyle(named, sets_format ? "" : cs.datastyle, cs.attrs, keep(cs.cell), keep(cs.para), keep(cs.text), cs.extra)
-        is_plain(new) && isempty(new.datastyle) ? nid : add_cell_style!(st, new)
+        new = CellStyle(
+            named,
+            sets_format ? "" : cs.datastyle,
+            cs.attrs,
+            keep(cs.cell),
+            keep(cs.para),
+            keep(cs.text),
+            cs.extra,
+        )
+        return is_plain(new) && isempty(new.datastyle) ? nid : add_cell_style!(st, new)
     end
 end
 
@@ -267,9 +290,12 @@ setCellStyle(sh, "C2", "Bad")
 ```
 """
 function setCellStyle(x::Union{Worksheet,ODSFile}, args...)
-    length(args) >= 2 && args[end] isa AbstractString ||
-        throw(ODSError("`setCellStyle` takes a cell reference and a style name: `setCellStyle(sheet, \"A1\", \"Heading 1\")`."))
-    ref = args[1:end-1]
+    length(args) >= 2 && args[end] isa AbstractString || throw(
+        ODSError(
+            "`setCellStyle` takes a cell reference and a style name: `setCellStyle(sheet, \"A1\", \"Heading 1\")`.",
+        ),
+    )
+    ref = args[1:(end - 1)]
     targets = format_targets(x, ref...)
     st = _styles_of(x)
     for (ws, _) in targets
@@ -286,7 +312,13 @@ end
 _family_kw(x::NamedTuple) = pairs(x)
 _family_kw(x::AbstractDict) = (Symbol(k) => v for (k, v) in x)
 _family_kw(x::AbstractVector{<:Pair}) = (Symbol(k) => v for (k, v) in x)
-_family_kw(x) = throw(ODSError("A style's font, fill, border or alignment is a NamedTuple of the setter's keywords, such as `font = (bold = true, size = 14)`; got $(repr(x))."))
+function _family_kw(x)
+    return throw(
+        ODSError(
+            "A style's font, fill, border or alignment is a NamedTuple of the setter's keywords, such as `font = (bold = true, size = 14)`; got $(repr(x)).",
+        ),
+    )
+end
 
 """
     addCellStyle(ods, name; parent="Default", font, fill, border, alignment, format) -> String
@@ -305,8 +337,17 @@ built-in styles are added when needed). The style is written to styles.xml with 
 encoded as LibreOffice encodes it (`"My Style"` is `My_20_Style`, shown as "My Style").
 Returns that name.
 """
-function addCellStyle(xf::ODSFile, name::AbstractString; parent::AbstractString = "Default", font = nothing, fill = nothing,
-                       border = nothing, alignment = nothing, format::Union{Nothing,AbstractString} = nothing, kw...)
+function addCellStyle(
+    xf::ODSFile,
+    name::AbstractString;
+    parent::AbstractString="Default",
+    font=nothing,
+    fill=nothing,
+    border=nothing,
+    alignment=nothing,
+    format::Union{Nothing,AbstractString}=nothing,
+    kw...,
+)
     _check_keywords(:addCellStyle, kw)
     _require_writable(xf, "add a cell style")
     isempty(name) && throw(ODSError("A cell style needs a name."))
@@ -314,20 +355,36 @@ function addCellStyle(xf::ODSFile, name::AbstractString; parent::AbstractString 
     st = xf.styles
     sh = stylesheet(st)
     enc = encode_style_name(name)
-    (name == "Default" || haskey(sh.display, name) || haskey(st.ids, enc) || haskey(_LO_BUILTINS, name)) &&
-        throw(ODSError("There is already a cell style named `$name`."))
+    (
+        name == "Default" ||
+        haskey(sh.display, name) ||
+        haskey(st.ids, enc) ||
+        haskey(_LO_BUILTINS, name)
+    ) && throw(ODSError("There is already a cell style named `$name`."))
     pid = _named_style_id(st, parent)
     cs = CellStyle(pid == 0 ? "Default" : style_name(st, pid))
     if border !== nothing
-        any(p -> first(p) === :outside, _family_kw(border)) &&
-            throw(ODSError("A cell style's border can't be `outside` (that is a range's border): use `allsides` or the sides."))
+        any(p -> first(p) === :outside, _family_kw(border)) && throw(
+            ODSError(
+                "A cell style's border can't be `outside` (that is a range's border): use `allsides` or the sides.",
+            ),
+        )
     end
-    for (T, v) in ((_font_transform, font), (_fill_transform, fill), (_border_transform, border), (_alignment_transform, alignment))
+    for (T, v) in (
+        (_font_transform, font),
+        (_fill_transform, fill),
+        (_border_transform, border),
+        (_alignment_transform, alignment),
+    )
         v === nothing && continue
         cs = T(st, :addCellStyle; _family_kw(v)...)(cs)
     end
     format === nothing || (cs = _format_transform(st, :addCellStyle; format)(cs))
-    attrs = enc == name ? cs.attrs : sort!(vcat(cs.attrs, ["style:display-name" => sprint(_escape_attr, name)]); by = first)
+    attrs = if enc == name
+        cs.attrs
+    else
+        sort!(vcat(cs.attrs, ["style:display-name" => sprint(_escape_attr, name)]); by=first)
+    end
     cs = CellStyle(cs.parent, cs.datastyle, attrs, cs.cell, cs.para, cs.text, cs.extra)
     _register_named!(st, enc, String(name), cs)
     return enc

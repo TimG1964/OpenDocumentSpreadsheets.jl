@@ -38,11 +38,21 @@ function _xelements(s::AbstractString)
             a = first(sp) - shift
             # the content ends at the character before the end tag's `<` (by character: it may be
             # multi-byte, and a range must end on a character's first byte)
-            inner = endswith(text, "/>") && e == ncodeunits(text) ? nothing :
-                    (a + e):(prevind(w, first(sp) + first(findlast("</", text)) - 1) - shift)
+            inner = if endswith(text, "/>") && e == ncodeunits(text)
+                nothing
+            else
+                (a + e):(prevind(w, first(sp) + first(findlast("</", text)) - 1) - shift)
+            end
             at = XML.attributes(c)
-            attrs = at === nothing ? Dict{String,String}() : Dict{String,String}(String(k) => String(v) for (k, v) in at)
-            push!(out, _XElement(String(XML.tag(c)), attrs, depth, a:(last(sp) - shift), inner))
+            attrs = if at === nothing
+                Dict{String,String}()
+            else
+                Dict{String,String}(String(k) => String(v) for (k, v) in at)
+            end
+            push!(
+                out,
+                _XElement(String(XML.tag(c)), attrs, depth, a:(last(sp) - shift), inner),
+            )
             walk(c, depth + 1)
         end
     end
@@ -52,14 +62,28 @@ end
 
 # The elements of `s` with `tag` whose attribute `k` is `v` (`k === nothing`: any), at `depth`
 # (`nothing`: any), within `span` (`nothing`: anywhere).
-function _xfind(s::AbstractString, tag::AbstractString, k = nothing, v = nothing; depth = nothing, within = nothing,
-                elements = _xelements(s))
-    return [e for e in elements if e.tag == tag && (k === nothing || _xattr(e, k) == v) &&
-                                   (depth === nothing || e.depth == depth) &&
-                                   (within === nothing || (first(e.span) >= first(within) && last(e.span) <= last(within)))]
+function _xfind(
+    s::AbstractString,
+    tag::AbstractString,
+    k=nothing,
+    v=nothing;
+    depth=nothing,
+    within=nothing,
+    elements=_xelements(s),
+)
+    return [
+        e for e in elements if e.tag == tag &&
+            (k === nothing || _xattr(e, k) == v) &&
+            (depth === nothing || e.depth == depth) &&
+            (
+                within === nothing ||
+                (first(e.span) >= first(within) && last(e.span) <= last(within))
+            )
+    ]
 end
-_xfirst(s::AbstractString, tag::AbstractString, k = nothing, v = nothing; kw...) =
-    (r = _xfind(s, tag, k, v; kw...); isempty(r) ? nothing : r[1])
+function _xfirst(s::AbstractString, tag::AbstractString, k=nothing, v=nothing; kw...)
+    return (r=_xfind(s, tag, k, v; kw...); isempty(r) ? nothing : r[1])
+end
 
 # Where an element's end tag starts (for content added last), or nothing for an empty element.
 _xend(e::_XElement) = e.inner === nothing ? nothing : last(e.inner) + 1

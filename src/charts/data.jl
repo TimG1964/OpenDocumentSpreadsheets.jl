@@ -3,15 +3,32 @@
 # programs.
 
 # XLSX.jl's group tags for LibreOffice's classes; a 3-D chart's are XLSX.jl's 3-D tags.
-const _TAGS = Dict("chart:bar" => :barChart, "chart:line" => :lineChart, "chart:area" => :areaChart,
-    "chart:circle" => :pieChart, "chart:ring" => :doughnutChart, "chart:scatter" => :scatterChart,
-    "chart:bubble" => :bubbleChart, "chart:radar" => :radarChart, "chart:filled-radar" => :radarChart,
-    "chart:stock" => :stockChart, "chart:surface" => :surfaceChart, "chart:histogram" => :histogram)
-const _TAGS3D = Dict(:barChart => :bar3DChart, :lineChart => :line3DChart, :areaChart => :area3DChart,
-    :pieChart => :pie3DChart, :surfaceChart => :surface3DChart)
+const _TAGS = Dict(
+    "chart:bar" => :barChart,
+    "chart:line" => :lineChart,
+    "chart:area" => :areaChart,
+    "chart:circle" => :pieChart,
+    "chart:ring" => :doughnutChart,
+    "chart:scatter" => :scatterChart,
+    "chart:bubble" => :bubbleChart,
+    "chart:radar" => :radarChart,
+    "chart:filled-radar" => :radarChart,
+    "chart:stock" => :stockChart,
+    "chart:surface" => :surfaceChart,
+    "chart:histogram" => :histogram,
+)
+const _TAGS3D = Dict(
+    :barChart => :bar3DChart,
+    :lineChart => :line3DChart,
+    :areaChart => :area3DChart,
+    :pieChart => :pie3DChart,
+    :surfaceChart => :surface3DChart,
+)
 
 _plot_area(doc::_ChartDoc) = _first(doc.chart, "chart:plot-area")
-_series_nodes(doc::_ChartDoc) = (pa = _plot_area(doc); pa === nothing ? XML.Node[] : _children(pa, "chart:series"))
+function _series_nodes(doc::_ChartDoc)
+    return (pa=_plot_area(doc); pa === nothing ? XML.Node[] : _children(pa, "chart:series"))
+end
 
 function _series_tag(doc::_ChartDoc, s)
     cclass = something(_get(doc.chart, "chart:class"), "")
@@ -20,7 +37,10 @@ function _series_tag(doc::_ChartDoc, s)
     tag = get(_TAGS, class, Symbol(replace(class, r"^.*:" => "")))
     pa = _plot_area(doc)
     st = pa === nothing ? Dict{String,String}() : _style(doc, pa)
-    if tag === :pieChart && (_get(doc.chart, "loext:sub-pie") == "true" || _get(doc.chart, "loext:sub-bar") == "true")
+    if tag === :pieChart && (
+        _get(doc.chart, "loext:sub-pie") == "true" ||
+        _get(doc.chart, "loext:sub-bar") == "true"
+    )
         tag = :ofPieChart
     elseif get(st, "chart:three-dimensional", "") == "true"
         tag = get(_TAGS3D, tag, tag)
@@ -108,7 +128,13 @@ function getChartKind(c::AbstractChart)
     st = pa === nothing ? Dict{String,String}() : _style(doc, pa)
     flag(k) = get(st, k, "") == "true"
     sclasses = [something(_get(s, "chart:class"), cls) for s in _series_nodes(doc)]
-    stacking = flag("chart:percentage") ? "percentStacked" : flag("chart:stacked") ? "stacked" : ""
+    stacking = if flag("chart:percentage")
+        "percentStacked"
+    elseif flag("chart:stacked")
+        "stacked"
+    else
+        ""
+    end
     # :column, :stackedColumn, … (the kind's first letter is lower case only without stacking)
     kind(base) = Symbol(isempty(stacking) ? lowercasefirst(base) : stacking * base)
     if cls == "chart:bar"
@@ -125,13 +151,29 @@ function getChartKind(c::AbstractChart)
         return :pie
     elseif cls == "chart:stock"
         # volume: its series is the first, in columns; before any series, the prices' secondary y axis
-        volume = isempty(sclasses) ? any(a -> _get(a, "chart:name") == "secondary-y", _children(pa, "chart:axis")) :
-                                     sclasses[1] == "chart:bar"
+        volume = if isempty(sclasses)
+            any(a -> _get(a, "chart:name") == "secondary-y", _children(pa, "chart:axis"))
+        else
+            sclasses[1] == "chart:bar"
+        end
         ohlc = flag("chart:japanese-candle-stick")
-        return volume ? (ohlc ? :stockVolumeOHLC : :stockVolume) : (ohlc ? :stockOHLC : :stock)
+        return if volume
+            (ohlc ? :stockVolumeOHLC : :stockVolume)
+        else
+            (ohlc ? :stockOHLC : :stock)
+        end
     end
-    return get(Dict("chart:ring" => :doughnut, "chart:scatter" => :scatter, "chart:bubble" => :bubble,
-                    "chart:radar" => :radar, "chart:filled-radar" => :filledRadar), cls, :unknown)
+    return get(
+        Dict(
+            "chart:ring" => :doughnut,
+            "chart:scatter" => :scatter,
+            "chart:bubble" => :bubble,
+            "chart:radar" => :radar,
+            "chart:filled-radar" => :filledRadar,
+        ),
+        cls,
+        :unknown,
+    )
 end
 
 """
@@ -143,7 +185,13 @@ when it has none. A [`ChartEx`](@ref) is `:histogram`.
 """
 function getChartType(c::Chart)
     t = getChartTypes(c)
-    return isempty(t) ? :unknown : length(t) == 1 ? t[1] : :combo
+    return if isempty(t)
+        :unknown
+    elseif length(t) == 1
+        t[1]
+    else
+        :combo
+    end
 end
 getChartType(::ChartEx) = :histogram
 
@@ -158,11 +206,21 @@ function _range_areas(addr::AbstractString)
     s = String(addr)
     for (a, b) in _areas(s)
         ends = parse_ref(SubString(s, a, b))
-        (ends === nothing || isempty(ends) || any(e -> e.err, ends)) && (push!(out, (nothing, 0:-1, 0:-1)); continue)
-        e1 = ends[1]; e2 = ends[end]
+        (ends === nothing || isempty(ends) || any(e -> e.err, ends)) &&
+            (push!(out, (nothing, 0:-1, 0:-1)); continue)
+        e1 = ends[1]
+        e2 = ends[end]
         sheet = something(e1.sheet, e2.sheet, nothing)
-        r1, r2 = e1.row == 0 ? (1, SheetCore.MAX_ROWS) : minmax(e1.row, e2.row == 0 ? e1.row : e2.row)
-        c1, c2 = e1.col == 0 ? (1, SheetCore.MAX_COLS) : minmax(e1.col, e2.col == 0 ? e1.col : e2.col)
+        r1, r2 = if e1.row == 0
+            (1, SheetCore.MAX_ROWS)
+        else
+            minmax(e1.row, e2.row == 0 ? e1.row : e2.row)
+        end
+        c1, c2 = if e1.col == 0
+            (1, SheetCore.MAX_COLS)
+        else
+            minmax(e1.col, e2.col == 0 ? e1.col : e2.col)
+        end
         push!(out, (sheet, r1:r2, c1:c2))
     end
     return out
@@ -171,11 +229,15 @@ end
 function _area_text(sheet, rows::UnitRange{Int}, cols::UnitRange{Int})
     q = sheet === nothing ? "" : SheetCore.quoteit(sheet) * "."
     if rows == 1:SheetCore.MAX_ROWS
-        return q * SheetCore.encode_column_number(first(cols)) * ":" * SheetCore.encode_column_number(last(cols))
+        return q *
+               SheetCore.encode_column_number(first(cols)) *
+               ":" *
+               SheetCore.encode_column_number(last(cols))
     elseif cols == 1:SheetCore.MAX_COLS
         return q * string(first(rows)) * ":" * string(last(rows))
     end
-    a = _cellname(first(rows), first(cols)); b = _cellname(last(rows), last(cols))
+    a = _cellname(first(rows), first(cols))
+    b = _cellname(last(rows), last(cols))
     return q * (a == b ? a : a * ":" * b)
 end
 
@@ -207,8 +269,12 @@ function _chart_ref(xf::ODSFile, addr::Union{Nothing,AbstractString})
             # whole columns and rows: up to the sheet's used cells
             if rows == 1:SheetCore.MAX_ROWS || cols == 1:SheetCore.MAX_COLS
                 d = OpenDocumentSpreadsheets.get_dimension(ws)
-                rows = first(rows):min(last(rows), OpenDocumentSpreadsheets.row_number(d.stop))
-                cols = first(cols):min(last(cols), OpenDocumentSpreadsheets.column_number(d.stop))
+                rows =
+                    first(rows):min(last(rows), OpenDocumentSpreadsheets.row_number(d.stop))
+                cols =
+                    first(cols):min(
+                        last(cols), OpenDocumentSpreadsheets.column_number(d.stop)
+                    )
             end
             for r in rows, c in cols
                 cell = getcell(ws, r, c)
@@ -218,7 +284,19 @@ function _chart_ref(xf::ODSFile, addr::Union{Nothing,AbstractString})
                 elseif cell isa Cell && cell.value !== nothing
                     v = cell.value
                     push!(data, v isa Real && !(v isa Bool) ? Float64(v) : v)
-                    fmt === nothing && v isa Real && (fmt = something(try getFormat(ws, r, c).format["numFmt"]["formatCode"] catch e; e isa ODSError || e isa KeyError || rethrow(); nothing end, "General"))
+                    fmt === nothing &&
+                        v isa Real &&
+                        (
+                            fmt = something(
+                                try
+                                    getFormat(ws, r, c).format["numFmt"]["formatCode"]
+                                catch e
+                                    e isa ODSError || e isa KeyError || rethrow()
+                                    nothing
+                                end,
+                                "General",
+                            )
+                        )
                 else
                     push!(data, missing)
                 end
@@ -229,10 +307,16 @@ function _chart_ref(xf::ODSFile, addr::Union{Nothing,AbstractString})
     text = something(_chart_range_text(addr), String(addr))
     return ChartRef(kind, text, fmt, length(data), data, errors)
 end
-_chart_range_text(addr) = (r = _chart_range(addr); r === nothing ? nothing : string(r))
+_chart_range_text(addr) = (r=_chart_range(addr); r === nothing ? nothing : string(r))
 
 # A series name given as text: `loext:label-string="&quot;Literal name&quot;"`.
-_literal(s::AbstractString) = length(s) >= 2 && startswith(s, '"') && endswith(s, '"') ? replace(s[2:prevind(s, end)], "\"\"" => "\"") : s
+function _literal(s::AbstractString)
+    return if length(s) >= 2 && startswith(s, '"') && endswith(s, '"')
+        replace(s[2:prevind(s, end)], "\"\"" => "\"")
+    else
+        s
+    end
+end
 
 function _categories_addr(doc::_ChartDoc)
     pa = _plot_area(doc)
@@ -248,22 +332,46 @@ end
 # Each series' addresses: (node, tag, categories, values, sizes, label, literal name). XY and bubble
 # series take their x (and y) values from their domains; those a series doesn't have it takes from the
 # first series, place by place, as LibreOffice reads them (it writes shared ones on the first only).
-_with_first_domains(own, first) = length(own) >= length(first) ? own : [own; first[length(own)+1:end]]
+function _with_first_domains(own, first)
+    return length(own) >= length(first) ? own : [own; first[(length(own) + 1):end]]
+end
 function _series_addrs(doc::_ChartDoc)
     out = []
     cats = _categories_addr(doc)
     firstdom = nothing
     for s in _series_nodes(doc)
         tag = _series_tag(doc, s)
-        domains = String[something(_get(d, "table:cell-range-address"), "") for d in _children(s, "chart:domain")]
+        domains = String[
+            something(_get(d, "table:cell-range-address"), "") for
+            d in _children(s, "chart:domain")
+        ]
         if tag in (:scatterChart, :bubbleChart)
-            firstdom === nothing ? (firstdom = domains) : (domains = _with_first_domains(domains, firstdom))
+            if firstdom === nothing
+                (firstdom = domains)
+            else
+                (domains = _with_first_domains(domains, firstdom))
+            end
         end
         vals = _get(s, "chart:values-cell-range-address")
-        cat, v, sz = tag === :bubbleChart ? (get(domains, 2, nothing), get(domains, 1, nothing), vals) :
-                     tag === :scatterChart ? (get(domains, 1, cats), vals, nothing) : (cats, vals, nothing)
-        push!(out, (node = s, tag = tag, categories = cat, values = v, sizes = sz,
-                    label = _get(s, "chart:label-cell-address"), literal = _get(s, "loext:label-string")))
+        cat, v, sz = if tag === :bubbleChart
+            (get(domains, 2, nothing), get(domains, 1, nothing), vals)
+        elseif tag === :scatterChart
+            (get(domains, 1, cats), vals, nothing)
+        else
+            (cats, vals, nothing)
+        end
+        push!(
+            out,
+            (
+                node=s,
+                tag=tag,
+                categories=cat,
+                values=v,
+                sizes=sz,
+                label=_get(s, "chart:label-cell-address"),
+                literal=_get(s, "loext:label-string"),
+            ),
+        )
     end
     return out
 end
@@ -272,8 +380,19 @@ end
 _name_text(v) = v isa Real && !(v isa Bool) && isfinite(v) ? _decimal_text(v) : string(v)
 function _series_name(xf::ODSFile, a)
     name_ref = a.label === nothing ? nothing : _chart_ref(xf, a.label)
-    name = a.label !== nothing ? (isempty(name_ref.data) || name_ref.data[1] === missing ? nothing : _name_text(name_ref.data[1])) :
-           a.literal !== nothing ? _literal(a.literal) : nothing
+    name = if a.label !== nothing
+        (
+            if isempty(name_ref.data) || name_ref.data[1] === missing
+                nothing
+            else
+                _name_text(name_ref.data[1])
+            end
+        )
+    elseif a.literal !== nothing
+        _literal(a.literal)
+    else
+        nothing
+    end
     return name, name_ref
 end
 
@@ -283,7 +402,20 @@ function _series(xf::ODSFile, doc::_ChartDoc)
     ref(addr) = addr === nothing ? nothing : get!(() -> _chart_ref(xf, addr), refs, addr)
     for (i, a) in enumerate(_series_addrs(doc))
         name, name_ref = _series_name(xf, a)
-        push!(out, ChartSeries(i - 1, i - 1, a.tag, name, name_ref, ref(a.categories), ref(a.values), ref(a.sizes), a.node))
+        push!(
+            out,
+            ChartSeries(
+                i - 1,
+                i - 1,
+                a.tag,
+                name,
+                name_ref,
+                ref(a.categories),
+                ref(a.values),
+                ref(a.sizes),
+                a.node,
+            ),
+        )
     end
     return out
 end
@@ -307,12 +439,23 @@ The ranges of each series: `idx`, `name`, `categories`, `values` and `bubble_siz
 LibreOffice keeps a chart's references even when their cells are deleted: they never become
 `#REF!`.
 """
-getChartRanges(c::AbstractChart) =
-    NamedTuple[(idx = i - 1, name = _series_name(c.package, a)[1], categories = _chart_range(a.categories),
-                 values = _chart_range(a.values), bubble_sizes = _chart_range(a.sizes))
-                for (i, a) in enumerate(_series_addrs(_doc(c)))]
-getChartRanges(x::Union{Worksheet,ODSFile}, name::AbstractString) = getChartRanges(getChart(x, name))
-getChartRanges(x::Union{Worksheet,ODSFile}) = [(c.name, getChartRanges(c)) for c in getCharts(x)]
+function getChartRanges(c::AbstractChart)
+    return NamedTuple[
+        (
+            idx=i - 1,
+            name=_series_name(c.package, a)[1],
+            categories=_chart_range(a.categories),
+            values=_chart_range(a.values),
+            bubble_sizes=_chart_range(a.sizes),
+        ) for (i, a) in enumerate(_series_addrs(_doc(c)))
+    ]
+end
+function getChartRanges(x::Union{Worksheet,ODSFile}, name::AbstractString)
+    return getChartRanges(getChart(x, name))
+end
+function getChartRanges(x::Union{Worksheet,ODSFile})
+    return [(c.name, getChartRanges(c)) for c in getCharts(x)]
+end
 
 #
 # The data as a table
@@ -329,7 +472,13 @@ function _unique_label!(labels::Vector{Symbol}, name::AbstractString)
     push!(labels, label)
     return label
 end
-_pad(v::AbstractVector, n::Int) = length(v) >= n ? collect(Any, v) : vcat(collect(Any, v), fill(missing, n - length(v)))
+function _pad(v::AbstractVector, n::Int)
+    return if length(v) >= n
+        collect(Any, v)
+    else
+        vcat(collect(Any, v), fill(missing, n - length(v)))
+    end
+end
 
 """
     getChartData(c::AbstractChart) -> DataTable
@@ -344,7 +493,9 @@ function getChartData(c::AbstractChart)
     series = getChartSeries(c)
     isempty(series) && return DataTable(Any[], Symbol[])
     catrefs = [s.categories for s in series]
-    shared = first(catrefs) !== nothing && all(r -> r !== nothing && r.ref == first(catrefs).ref, catrefs)
+    shared =
+        first(catrefs) !== nothing &&
+        all(r -> r !== nothing && r.ref == first(catrefs).ref, catrefs)
     n = 0
     for s in series, r in (s.categories, s.values, s.bubble_sizes)
         r === nothing || (n = max(n, length(r.data)))
@@ -352,22 +503,30 @@ function getChartData(c::AbstractChart)
     columns = Any[]
     labels = Symbol[]
     if shared
-        _unique_label!(labels, "categories"); push!(columns, _pad(first(catrefs).data, n))
+        _unique_label!(labels, "categories")
+        push!(columns, _pad(first(catrefs).data, n))
     end
     for (i, s) in enumerate(series)
         nm = something(s.name, "Series$i")
         if !shared && s.categories !== nothing
-            _unique_label!(labels, nm * "_x"); push!(columns, _pad(s.categories.data, n))
+            _unique_label!(labels, nm * "_x")
+            push!(columns, _pad(s.categories.data, n))
         end
         _unique_label!(labels, nm)
-        push!(columns, s.values === nothing ? Any[missing for _ in 1:n] : _pad(s.values.data, n))
+        push!(
+            columns,
+            s.values === nothing ? Any[missing for _ in 1:n] : _pad(s.values.data, n),
+        )
         if s.bubble_sizes !== nothing
-            _unique_label!(labels, nm * "_size"); push!(columns, _pad(s.bubble_sizes.data, n))
+            _unique_label!(labels, nm * "_size")
+            push!(columns, _pad(s.bubble_sizes.data, n))
         end
     end
     return DataTable(columns, labels)
 end
-getChartData(x::Union{Worksheet,ODSFile}, name::AbstractString) = getChartData(getChart(x, name))
+function getChartData(x::Union{Worksheet,ODSFile}, name::AbstractString)
+    return getChartData(getChart(x, name))
+end
 
 """
     iserror(r::ChartRef) -> Vector{Bool}
@@ -391,23 +550,24 @@ geterror(r::ChartRef, i::Integer) = get(r.errors, Int(i), "")
 # joined by "\n".
 function _text(n)
     io = IOBuffer()
-    walk(x) = for c in XML.children(x)
-        t = XML.nodetype(c)
-        if t === XML.Text
-            print(io, XML.unescape(XML.value(c)))
-        elseif t === XML.Element
-            tg = XML.tag(c)
-            if tg == "text:s"
-                print(io, " "^_space_count(_get(c, "text:c")))
-            elseif tg == "text:tab"
-                print(io, '\t')
-            elseif tg == "text:line-break"
-                print(io, '\n')
-            else
-                walk(c)
+    walk(x) =
+        for c in XML.children(x)
+            t = XML.nodetype(c)
+            if t === XML.Text
+                print(io, XML.unescape(XML.value(c)))
+            elseif t === XML.Element
+                tg = XML.tag(c)
+                if tg == "text:s"
+                    print(io, " "^_space_count(_get(c, "text:c")))
+                elseif tg == "text:tab"
+                    print(io, '\t')
+                elseif tg == "text:line-break"
+                    print(io, '\n')
+                else
+                    walk(c)
+                end
             end
         end
-    end
     paras = _children(n, "text:p")
     for (i, p) in enumerate(paras)
         i > 1 && print(io, '\n')

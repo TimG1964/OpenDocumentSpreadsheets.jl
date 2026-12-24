@@ -1,13 +1,13 @@
 # The core's exception type and sheet limits.
 #
-# `SpreadsheetError` plays the role of XLSX.jl's `XLSXError` (MIT, see records/provenance.md):
+# `SpreadsheetError` plays the role of XLSX.jl's `XLSXError` (MIT):
 # one type for every error the core and its back ends raise themselves. Each back end binds its
 # own name to it (`const ODSError = SpreadsheetError`; XLSX.jl's `XLSXError` likewise), so
 # `isa` and `@test_throws` work with the name a user knows, whichever package raised the error.
 #
 # It always shows as `SpreadsheetError`. A name chosen by the back end (an `ERROR_NAME` global
 # each one set) is not possible: with both packages loaded, the last one loaded would name the
-# errors of both (records/core-migration.md).
+# errors of both.
 
 """
     SpreadsheetError(msg::String)

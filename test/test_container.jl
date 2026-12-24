@@ -1,23 +1,55 @@
 # Container layer: zip/flat detection, media types, manifest, part access, the sheet index,
 # and the package writer.
 
-using OpenDocumentSpreadsheets: open_container, ODFContainer, PackagePart, write_package, package_bytes,
-    write_flat, read_xml, read_bytes, partnames, haspart, odf_version, index_sheets,
-    parse_manifest, readentry_string, guess_mediatype, MEDIATYPE_ODS, MEDIATYPE_OTS, NS_MANIFEST
-import ZipArchives
-import XML
+using OpenDocumentSpreadsheets:
+    open_container,
+    ODFContainer,
+    PackagePart,
+    write_package,
+    package_bytes,
+    write_flat,
+    read_xml,
+    read_bytes,
+    partnames,
+    haspart,
+    odf_version,
+    index_sheets,
+    parse_manifest,
+    readentry_string,
+    guess_mediatype,
+    MEDIATYPE_ODS,
+    MEDIATYPE_OTS,
+    NS_MANIFEST
+using ZipArchives: ZipArchives
+using XML: XML
 
 # DATA (the fixtures folder) is defined in runtests.jl
-const SCENARIO_SHEETS = ["S01-gaps", "S02-identical", "S03-col-style", "S03b-col-style-cells",
-    "S03c-col-style-allrows", "S03d-cell-style", "S04-row-style", "S05-styled-empty",
-    "S06-col-widths", "S07-row-heights", "S08-empty", "S09-merge", "S10-formula", "S11-far",
-    "S12-types"]
+const SCENARIO_SHEETS = [
+    "S01-gaps",
+    "S02-identical",
+    "S03-col-style",
+    "S03b-col-style-cells",
+    "S03c-col-style-allrows",
+    "S03d-cell-style",
+    "S04-row-style",
+    "S05-styled-empty",
+    "S06-col-widths",
+    "S07-row-heights",
+    "S08-empty",
+    "S09-merge",
+    "S10-formula",
+    "S11-far",
+    "S12-types",
+]
 
 const NS_DECL = """xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" """
 
-function content_xml(sheets::Vector{Pair{String,String}}; version = "1.4")
-    body = join(["""<table:table table:name="$n"><table:table-row><table:table-cell office:value-type="string"><text:p>$v</text:p></table:table-cell></table:table-row></table:table>""" for (n, v) in sheets])
-    """<?xml version="1.0" encoding="UTF-8"?>\n<office:document-content $NS_DECL office:version="$version"><office:automatic-styles/><office:body><office:spreadsheet>$body<table:named-expressions/></office:spreadsheet></office:body></office:document-content>"""
+function content_xml(sheets::Vector{Pair{String,String}}; version="1.4")
+    body = join([
+        """<table:table table:name="$n"><table:table-row><table:table-cell office:value-type="string"><text:p>$v</text:p></table:table-cell></table:table-row></table:table>"""
+        for (n, v) in sheets
+    ])
+    return """<?xml version="1.0" encoding="UTF-8"?>\n<office:document-content $NS_DECL office:version="$version"><office:automatic-styles/><office:body><office:spreadsheet>$body<table:named-expressions/></office:spreadsheet></office:body></office:document-content>"""
 end
 
 # Walk one sheet from its snapshot and collect the text of its first cells, one per row.
@@ -26,31 +58,35 @@ function first_cells(entry)
     XML.next!(c)
     out = String[]
     XML.for_each_child!(c) do row
-        row.nodetype === XML.Element && XML.tag(row) == "table:table-row" || return
+        row.nodetype === XML.Element && XML.tag(row) == "table:table-row" || return nothing
         txt = ""
         n = XML.LazyNode(row)
         for cell in XML.children(n)
             XML.nodetype(cell) === XML.Element || continue
             for p in XML.children(cell)
-                XML.nodetype(p) === XML.Element && (txt = XML.simple_value(p) === nothing ? "" : String(XML.simple_value(p)))
+                XML.nodetype(p) === XML.Element && (txt = if XML.simple_value(p) === nothing
+                    ""
+                else
+                    String(XML.simple_value(p))
+                end)
             end
             break
         end
         push!(out, txt)
-        XML.skip_element!(row)
+        return XML.skip_element!(row)
     end
-    out
+    return out
 end
 
 @testset "writer: zip layout" begin
     parts = [PackagePart("content.xml", content_xml(["A" => "x"]))]
     b = package_bytes(parts)
-    le16(i) = Int(b[i+1]) | Int(b[i+2]) << 8
+    le16(i) = Int(b[i + 1]) | Int(b[i + 2]) << 8
     @test b[1:4] == UInt8[0x50, 0x4b, 0x03, 0x04]
     @test le16(8) == 0                       # stored
     @test le16(28) == 0                      # no extra field
     @test String(b[31:38]) == "mimetype"
-    @test String(b[39:38+length(MEDIATYPE_ODS)]) == MEDIATYPE_ODS
+    @test String(b[39:(38 + length(MEDIATYPE_ODS))]) == MEDIATYPE_ODS
     zr = ZipArchives.ZipReader(b)
     @test ZipArchives.zip_names(zr) == ["mimetype", "content.xml", "META-INF/manifest.xml"]
     m = parse_manifest(readentry_string(zr, "META-INF/manifest.xml"))
@@ -59,17 +95,21 @@ end
 end
 
 @testset "writer: versions, media types and argument checks" begin
-    c = [PackagePart("content.xml", content_xml(["A" => "x"]; version = "1.3"))]
-    zr = ZipArchives.ZipReader(package_bytes(c; version = "1.3"))
+    c = [PackagePart("content.xml", content_xml(["A" => "x"]; version="1.3"))]
+    zr = ZipArchives.ZipReader(package_bytes(c; version="1.3"))
     @test parse_manifest(readentry_string(zr, "META-INF/manifest.xml"))[1].version == "1.3"
-    @test_throws ArgumentError package_bytes(c; version = "1.2")
-    @test_throws ArgumentError package_bytes(c; mediatype = "application/vnd.oasis.opendocument.text")
+    @test_throws ArgumentError package_bytes(c; version="1.2")
+    @test_throws ArgumentError package_bytes(
+        c; mediatype="application/vnd.oasis.opendocument.text"
+    )
     @test_throws ArgumentError package_bytes([PackagePart("styles.xml", "<x/>")])           # no content.xml
     @test_throws ArgumentError package_bytes([c[1], PackagePart("mimetype", "x")])
-    @test_throws ArgumentError package_bytes([c[1], PackagePart("META-INF/manifest.xml", "x")])
+    @test_throws ArgumentError package_bytes([
+        c[1], PackagePart("META-INF/manifest.xml", "x")
+    ])
     @test_throws ArgumentError package_bytes([c[1], c[1]])
     @test_throws ArgumentError package_bytes([c[1], PackagePart("/abs.xml", "x")])
-    ots = open_container(package_bytes(c; mediatype = MEDIATYPE_OTS))
+    ots = open_container(package_bytes(c; mediatype=MEDIATYPE_OTS))
     @test ots.format === :ots
     @test guess_mediatype("Pictures/a.PNG") == "image/png"
     @test guess_mediatype("x.bin") == "application/octet-stream"
@@ -78,8 +118,10 @@ end
 end
 
 @testset "writer: destinations" begin
-    parts = [PackagePart("content.xml", content_xml(["A" => "x"])),
-             PackagePart("Pictures/p.png", UInt8[0x89, 0x50, 0x4e, 0x47])]
+    parts = [
+        PackagePart("content.xml", content_xml(["A" => "x"])),
+        PackagePart("Pictures/p.png", UInt8[0x89, 0x50, 0x4e, 0x47]),
+    ]
     mktempdir() do dir
         p = joinpath(dir, "t.ods")
         @test write_package(p, parts) == p
@@ -92,7 +134,8 @@ end
         @test !haspart(open_container(p), "Pictures/p.png")
     end
     # an IO that already holds data: the package is built in memory and appended as is
-    io = IOBuffer(); write(io, "PREFIX")
+    io = IOBuffer()
+    write(io, "PREFIX")
     write_package(io, parts)
     @test isopen(io)
     b = take!(io)
@@ -100,12 +143,15 @@ end
     @test open_container(b[7:end]).format === :ods
     # a non-seekable stream
     bs = Base.BufferStream()
-    write_package(bs, parts); close(bs)
+    write_package(bs, parts)
+    close(bs)
     @test open_container(read(bs)).format === :ods
 end
 
 @testset "reader: LibreOffice fixtures" begin
-    for (file, fmt) in [("lo-scenarios.ods", :ods), ("lo-scenarios.fods", :fods), ("lo-scenarios.ots", :ots)]
+    for (file, fmt) in [
+        ("lo-scenarios.ods", :ods), ("lo-scenarios.fods", :fods), ("lo-scenarios.ots", :ots)
+    ]
         c = open_container(joinpath(DATA, file))
         @test c.format === fmt
         xml = read_xml(c, :content)
@@ -116,7 +162,8 @@ end
         # S01-gaps: rows 1, 2-4 (repeated), 5, 6-9 (repeated), 10
         s01 = sheets[1]
         cnt = Ref(0)
-        cur = XML.Cursor(s01.node); XML.next!(cur)
+        cur = XML.Cursor(s01.node)
+        XML.next!(cur)
         @test XML.tag(cur) == "table:table"
         XML.for_each_child!(cur) do ch
             ch.nodetype === XML.Element && XML.tag(ch) == "table:table-row" && (cnt[] += 1)
@@ -133,7 +180,9 @@ end
             @test any(e -> e.path == "/" && e.version == "1.4", c.manifest)
         end
     end
-    @test_throws ArgumentError read_xml(open_container(joinpath(DATA, "lo-scenarios.ods")), :bogus)
+    @test_throws ArgumentError read_xml(
+        open_container(joinpath(DATA, "lo-scenarios.ods")), :bogus
+    )
 end
 
 @testset "round trip through our writer" begin
@@ -152,18 +201,29 @@ end
     buf = IOBuffer()
     ZipArchives.ZipWriter(buf) do w
         ZipArchives.zip_writefile(w, "content.xml", codeunits(xml))
-        ZipArchives.zip_writefile(w, "META-INF/manifest.xml", codeunits(
-            OpenDocumentSpreadsheets.manifest_xml([PackagePart("content.xml", xml)], MEDIATYPE_ODS, "1.4")))
+        ZipArchives.zip_writefile(
+            w,
+            "META-INF/manifest.xml",
+            codeunits(
+                OpenDocumentSpreadsheets.manifest_xml(
+                    [PackagePart("content.xml", xml)], MEDIATYPE_ODS, "1.4"
+                ),
+            ),
+        )
     end
     @test open_container(take!(buf)).format === :ods
     # neither mimetype nor manifest
     buf = IOBuffer()
-    ZipArchives.ZipWriter(w -> ZipArchives.zip_writefile(w, "content.xml", codeunits(xml)), buf)
+    ZipArchives.ZipWriter(
+        w -> ZipArchives.zip_writefile(w, "content.xml", codeunits(xml)), buf
+    )
     @test_throws ArgumentError open_container(take!(buf))
     # a different ODF document type
     buf = IOBuffer()
     ZipArchives.ZipWriter(buf) do w
-        ZipArchives.zip_writefile(w, "mimetype", codeunits("application/vnd.oasis.opendocument.text"))
+        ZipArchives.zip_writefile(
+            w, "mimetype", codeunits("application/vnd.oasis.opendocument.text")
+        )
         ZipArchives.zip_writefile(w, "content.xml", codeunits(xml))
     end
     @test_throws ArgumentError open_container(take!(buf))
@@ -171,10 +231,13 @@ end
     @test_throws ArgumentError open_container(UInt8[1, 2, 3, 4, 5])
     @test_throws ArgumentError open_container(Vector{UInt8}("<html/>"))
     # a flat document of another type
-    @test_throws ArgumentError open_container(Vector{UInt8}(
-        """<office:document $NS_DECL office:mimetype="application/vnd.oasis.opendocument.text"/>"""))
+    @test_throws ArgumentError open_container(
+        Vector{UInt8}(
+            """<office:document $NS_DECL office:mimetype="application/vnd.oasis.opendocument.text"/>""",
+        ),
+    )
     # a damaged part (stored, so a flipped byte reaches the CRC check)
-    b = package_bytes([PackagePart("content.xml", xml; compress = false)])
+    b = package_bytes([PackagePart("content.xml", xml; compress=false)])
     i = findfirst(codeunits("office:spreadsheet"), b)
     b[first(i)] = UInt8('O')
     @test_throws ArgumentError read_xml(open_container(b), :content)
@@ -182,18 +245,26 @@ end
     for f in ("lo-encrypted-odf12.ods", "lo-encrypted-wholesome.ods")
         p = joinpath(DATA, "encrypted", f)
         @test_throws ArgumentError open_container(p)
-        e = try readods(p); nothing catch err; err end
+        e = try
+            readods(p)
+            nothing
+        catch err
+            err
+        end
         @test e isa OpenDocumentSpreadsheets.ODSError
         msg = sprint(showerror, e)
-        @test occursin("encrypted with a password", msg) && occursin("ODSDecrypt", msg) && occursin(f, msg)
+        @test occursin("encrypted with a password", msg) &&
+            occursin("ODSDecrypt", msg) &&
+            occursin(f, msg)
     end
 end
 
 @testset "reader: flat document with BOM and CRLF line ends" begin
-    flat = "\ufeff<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<office:document $NS_DECL office:version=\"1.3\" office:mimetype=\"$MEDIATYPE_ODS\">\r\n<office:body>\r\n<office:spreadsheet>\r\n" *
-           "<table:table table:name=\"One\">\r\n<table:table-row><table:table-cell office:value-type=\"string\"><text:p>r1</text:p></table:table-cell></table:table-row>\r\n</table:table>\r\n" *
-           "<table:table table:name=\"Two\">\r\n<table:table-row><table:table-cell office:value-type=\"string\"><text:p>r2</text:p></table:table-cell></table:table-row>\r\n</table:table>\r\n" *
-           "</office:spreadsheet>\r\n</office:body>\r\n</office:document>\r\n"
+    flat =
+        "\ufeff<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<office:document $NS_DECL office:version=\"1.3\" office:mimetype=\"$MEDIATYPE_ODS\">\r\n<office:body>\r\n<office:spreadsheet>\r\n" *
+        "<table:table table:name=\"One\">\r\n<table:table-row><table:table-cell office:value-type=\"string\"><text:p>r1</text:p></table:table-cell></table:table-row>\r\n</table:table>\r\n" *
+        "<table:table table:name=\"Two\">\r\n<table:table-row><table:table-cell office:value-type=\"string\"><text:p>r2</text:p></table:table-cell></table:table-row>\r\n</table:table>\r\n" *
+        "</office:spreadsheet>\r\n</office:body>\r\n</office:document>\r\n"
     c = open_container(Vector{UInt8}(flat))
     @test c.format === :fods
     xml = read_xml(c, :content)
@@ -211,16 +282,34 @@ end
 # LibreOffice as the oracle: `SOFFICE`, from runtests.jl.
 
 @testset "LibreOffice opens what we write" begin
-    if lo_ok(; what = "the oracle round trip")
+    if lo_ok(; what="the oracle round trip")
         mktempdir() do dir
-            xml = replace(content_xml(["Data" => "hello"]), "<text:p>hello</text:p>" => "<text:p>hello</text:p>")
-            for (v, fmt, mt) in [("1.4", "ods", MEDIATYPE_ODS), ("1.3", "ods", MEDIATYPE_ODS), ("1.4", "ots", MEDIATYPE_OTS)]
+            xml = replace(
+                content_xml(["Data" => "hello"]),
+                "<text:p>hello</text:p>" => "<text:p>hello</text:p>",
+            )
+            for (v, fmt, mt) in [
+                ("1.4", "ods", MEDIATYPE_ODS),
+                ("1.3", "ods", MEDIATYPE_ODS),
+                ("1.4", "ots", MEDIATYPE_OTS),
+            ]
                 p = joinpath(dir, "w$(replace(v, "." => ""))." * fmt)
-                write_package(p, [PackagePart("content.xml", replace(xml, "office:version=\"1.4\"" => "office:version=\"$v\""))];
-                              mediatype = mt, version = v)
+                write_package(
+                    p,
+                    [
+                        PackagePart(
+                            "content.xml",
+                            replace(
+                                xml, "office:version=\"1.4\"" => "office:version=\"$v\""
+                            ),
+                        ),
+                    ];
+                    mediatype=mt,
+                    version=v,
+                )
                 profile = lo_profile_url(joinpath(dir, "lo-profile"))
                 outdir = joinpath(dir, "csv")
-                lo_convert(p, "csv"; outdir = outdir, profile = profile)
+                lo_convert(p, "csv"; outdir=outdir, profile=profile)
                 csv = joinpath(outdir, splitext(basename(p))[1] * ".csv")
                 @test isfile(csv) && strip(read(csv, String)) == "hello"
             end
@@ -236,10 +325,12 @@ end
     <office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:of="urn:oasis:names:tc:opendocument:xmlns:of:1.2" office:version="1.2"><office:body><office:spreadsheet><table:table table:name="Data"><table:table-row><table:table-cell office:value-type="string"><text:p>Name</text:p></table:table-cell><table:table-cell office:value-type="string"><text:p>Qty</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell office:value-type="string"><text:p>apples</text:p></table:table-cell><table:table-cell table:formula="of:=1+2" office:value-type="float" office:value="3"><text:p>3</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>"""
     manifest = """<?xml version="1.0" encoding="UTF-8"?>
     <manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.spreadsheet"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/></manifest:manifest>"""
-    edits = ["value" => xf -> (xf["Data"]["A3"] = "pears"),
-             "font" => xf -> setFont(xf["Data"], "A1:B1"; bold = true),
-             "width" => xf -> setColumnWidth(xf["Data"], "A"; width = 15),
-             "sheet" => xf -> addsheet!(xf, "More")]
+    edits = [
+        "value" => xf -> (xf["Data"]["A3"] = "pears"),
+        "font" => xf -> setFont(xf["Data"], "A1:B1"; bold=true),
+        "width" => xf -> setColumnWidth(xf["Data"], "A"; width=15),
+        "sheet" => xf -> addsheet!(xf, "More"),
+    ]
     mktempdir() do dir
         paths = String[]
         for (name, edit) in edits
@@ -250,17 +341,25 @@ end
                 ZipArchives.zip_writefile(w, "content.xml", codeunits(content))
             end
             @test readods(p)["Data"]["A1:B2"] == Any["Name" "Qty"; "apples" 3]
-            openods(edit, p; mode = "rw")
+            openods(edit, p; mode="rw")
             zr = ZipArchives.ZipReader(read(p))
             @test odf_version(String(ZipArchives.zip_readentry(zr, "content.xml"))) == "1.2"
             m = String(ZipArchives.zip_readentry(zr, "META-INF/manifest.xml"))
-            @test occursin("<manifest:manifest xmlns:manifest=\"$NS_MANIFEST\" manifest:version=\"1.2\"", m)
+            @test occursin(
+                "<manifest:manifest xmlns:manifest=\"$NS_MANIFEST\" manifest:version=\"1.2\"",
+                m,
+            )
             @test occursin("manifest:full-path=\"/\" manifest:version=\"1.2\"", m)
             push!(paths, p)
         end
-        if lo_ok(; what = "the edited ODF 1.2 oracle")
+        if lo_ok(; what="the edited ODF 1.2 oracle")
             out = joinpath(dir, "lo")
-            lo_convert(paths, "fods"; outdir = out, profile = lo_profile_url(joinpath(dir, "lo-profile")))
+            lo_convert(
+                paths,
+                "fods";
+                outdir=out,
+                profile=lo_profile_url(joinpath(dir, "lo-profile")),
+            )
             for (p, (name, _)) in zip(paths, edits)
                 f = joinpath(out, splitext(basename(p))[1] * ".fods")
                 @test isfile(f)                                   # LibreOffice opened it
@@ -268,8 +367,12 @@ end
                 lo = readods(f)
                 @test lo["Data"]["A2"] == "apples"
                 name == "value" && @test lo["Data"]["A3"] == "pears"
-                name == "font" && @test haskey(OpenDocumentSpreadsheets.getFont(lo["Data"], "A1").font, "b")
-                name == "width" && @test OpenDocumentSpreadsheets.getColumnWidth(lo["Data"], "A1") ≈ 15 atol = 1
+                name == "font" && @test haskey(
+                    OpenDocumentSpreadsheets.getFont(lo["Data"], "A1").font, "b"
+                )
+                name == "width" &&
+                    @test OpenDocumentSpreadsheets.getColumnWidth(lo["Data"], "A1") ≈ 15 atol =
+                        1
                 name == "sheet" && @test sheetnames(lo) == ["Data", "More"]
             end
         end
@@ -282,7 +385,8 @@ end
 @testset "a failed save leaves the file as it was" begin
     dir = mktempdir()
     boom = io -> (write(io, "<office:document-content"); error("boom"))
-    xf = newods(); xf[1]["A1"] = 1
+    xf = newods()
+    xf[1]["A1"] = 1
     p = writeods(joinpath(dir, "keep.ods"), xf)
     before = read(p)
     @test_throws ErrorException write_package(p, [PackagePart("content.xml", boom)])
@@ -291,17 +395,27 @@ end
     flat = read(pf)
     @test_throws ErrorException write_flat(pf, boom)
     @test read(pf) == flat
-    @test_throws ErrorException streamods(s -> (addsheet!(s, "S"); error("boom")), p; overwrite = true)
+    @test_throws ErrorException streamods(
+        s -> (addsheet!(s, "S"); error("boom")), p; overwrite=true
+    )
     @test read(p) == before
     @test_throws ErrorException streamods(s -> error("boom"), joinpath(dir, "new.ods"))
     @test sort(readdir(dir)) == ["keep.fods", "keep.ods"]            # no temporary file is left
     # an edit saved back over its own file, through a link where links can be made
-    rw = openods(p; mode = "rw"); rw[1]["A2"] = 2
+    rw = openods(p; mode="rw")
+    rw[1]["A2"] = 2
     @test saveods(rw) == abspath(p) && readods(p)[1]["A2"] == 2
     link = joinpath(dir, "link.ods")
-    made = try symlink(p, link); true catch e; e isa Base.IOError || rethrow(); false end
+    made = try
+        symlink(p, link)
+        true
+    catch e
+        e isa Base.IOError || rethrow()
+        false
+    end
     if made
-        rl = openods(link; mode = "rw"); rl[1]["A3"] = 3
+        rl = openods(link; mode="rw")
+        rl[1]["A3"] = 3
         saveods(rl)
         @test islink(link) && readods(p)[1]["A3"] == 3
     end
@@ -311,17 +425,28 @@ end
     # a 17-byte part whose zip directory claims 2 GB: an error, not a 2 GB allocation first
     io = IOBuffer()
     ZipArchives.ZipWriter(io) do w
-        ZipArchives.zip_newfile(w, "a.xml"; compress = true); write(w, "hello hello hello"); ZipArchives.zip_commitfile(w)
+        ZipArchives.zip_newfile(w, "a.xml"; compress=true)
+        write(w, "hello hello hello")
+        ZipArchives.zip_commitfile(w)
     end
     b = take!(io)
     cd = findfirst(b"PK\x01\x02", b)[1]
     for at in (1 + 22, cd + 24)               # the local header's and the central directory's uncompressed size
-        b[at:at+3] .= reinterpret(UInt8, [htol(UInt32(0x7fff0000))])
+        b[at:(at + 3)] .= reinterpret(UInt8, [htol(UInt32(0x7fff0000))])
     end
     zr = ZipArchives.ZipReader(b)
     SC = OpenDocumentSpreadsheets.SheetCore
-    for read in (() -> SC.readentry_string(zr, "a.xml"), () -> SC.readentry_prefix((d, n) -> nothing, zr, "a.xml"))
-        read_err() = try read(); nothing catch e; e end
+    for read in (
+        () -> SC.readentry_string(zr, "a.xml"),
+        () -> SC.readentry_prefix((d, n) -> nothing, zr, "a.xml"),
+    )
+        read_err() =
+            try
+                read()
+                nothing
+            catch e
+                e
+            end
         read_err()                                            # compiled
         @test (@allocated read_err()) < 50_000_000
         @test occursin("shorter than the zip directory says", sprint(showerror, read_err()))

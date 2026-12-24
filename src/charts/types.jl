@@ -53,7 +53,9 @@ end
 A series reference as a range: a `SheetCellRef`, `SheetCellRange`, `SheetRowRange`,
 `SheetColumnRange` or `NonContiguousRange`, or `nothing` where there is none.
 """
-const ChartRange = Union{Nothing,SheetCellRef,SheetCellRange,SheetRowRange,SheetColumnRange,NonContiguousRange}
+const ChartRange = Union{
+    Nothing,SheetCellRef,SheetCellRange,SheetRowRange,SheetColumnRange,NonContiguousRange
+}
 
 """
     ChartRanges
@@ -62,8 +64,13 @@ The fields of what [`getChartRanges`](@ref) gives for one series: `idx`, `name`,
 `bubble_sizes` ranges. Each row is a `NamedTuple` typed by its own values (a `name` of `nothing` is
 `Nothing`), which `ChartRanges` describes.
 """
-const ChartRanges = @NamedTuple{idx::Int, name::Union{Nothing,String}, categories::ChartRange,
-                                values::ChartRange, bubble_sizes::ChartRange}
+const ChartRanges = @NamedTuple{
+    idx::Int,
+    name::Union{Nothing,String},
+    categories::ChartRange,
+    values::ChartRange,
+    bubble_sizes::ChartRange,
+}
 
 """
     AbstractChart
@@ -123,21 +130,42 @@ end
 # inserted above it, so these are found again each time. A chart deleted since gives what it had.
 function Base.getproperty(c::Union{Chart,ChartEx}, s::Symbol)
     s === :sheet || s === :from || s === :to || return getfield(c, s)
-    f = _find_frame(c; positions = s !== :sheet)
-    return f === nothing ? getfield(c, s) : s === :sheet ? f.ws.name : getfield(f, s)
+    f = _find_frame(c; positions=s !== :sheet)
+    return if f === nothing
+        getfield(c, s)
+    elseif s === :sheet
+        f.ws.name
+    else
+        getfield(f, s)
+    end
 end
 # The sheet and the cells together, from one search.
 function _place(c::AbstractChart)
-    f = _find_frame(c; positions = true)
-    return f === nothing ? (getfield(c, :sheet), getfield(c, :from), getfield(c, :to)) : (f.ws.name, f.from, f.to)
+    f = _find_frame(c; positions=true)
+    return if f === nothing
+        (getfield(c, :sheet), getfield(c, :from), getfield(c, :to))
+    else
+        (f.ws.name, f.from, f.to)
+    end
 end
 
-Base.:(==)(a::T, b::T) where {T<:AbstractChart} = a.package === b.package && a.name == b.name
-Base.hash(c::AbstractChart, h::UInt) = hash(c.name, hash(objectid(c.package), hash(typeof(c), h)))
+function Base.:(==)(a::T, b::T) where {T<:AbstractChart}
+    return a.package === b.package && a.name == b.name
+end
+function Base.hash(c::AbstractChart, h::UInt)
+    return hash(c.name, hash(objectid(c.package), hash(typeof(c), h)))
+end
 function Base.show(io::IO, c::AbstractChart)
     sheet, from, to = _place(c)
-    print(io, nameof(typeof(c)), "(", repr(c.name), something(sheet, "") == "" ? "" : " on " * repr(sheet),
-          from === nothing ? "" : " at " * from * ":" * something(to, from), ")")
+    return print(
+        io,
+        nameof(typeof(c)),
+        "(",
+        repr(c.name),
+        something(sheet, "") == "" ? "" : " on " * repr(sheet),
+        from === nothing ? "" : " at " * from * ":" * something(to, from),
+        ")",
+    )
 end
 
 """

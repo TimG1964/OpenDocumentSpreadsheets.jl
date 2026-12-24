@@ -3,7 +3,8 @@
 # model, in saved files, and through LibreOffice. Uses test/oracle_refs.jl's `load_oracle`,
 # `cf_meaning` and write/test_lines.jl's `saved_refs`.
 
-using OpenDocumentSpreadsheets: renamesheet!, deletesheet!, copysheet!, movesheet!, sheetnames, patched_settings
+using OpenDocumentSpreadsheets:
+    renamesheet!, deletesheet!, copysheet!, movesheet!, sheetnames, patched_settings
 
 const SHEETOPS = load_oracle(joinpath(SHIFT, "lo-sheetops-refs.tsv"))
 
@@ -11,30 +12,44 @@ const SHEETOPS = load_oracle(joinpath(SHIFT, "lo-sheetops-refs.tsv"))
 function apply_sheetop!(xf, name)
     name = replace(name, r"^(op|q)_" => "")
     if startswith(name, "rename")
-        old, new = Dict("rename_data" => ("Data", "New Name"), "rename_other" => ("Other", "Oth.er"),
-                        "rename_z" => ("Z", "Zed"), "rename_case" => ("Data", "DATA"))[name]
+        old, new = Dict(
+            "rename_data" => ("Data", "New Name"),
+            "rename_other" => ("Other", "Oth.er"),
+            "rename_z" => ("Z", "Zed"),
+            "rename_case" => ("Data", "DATA"),
+        )[name]
         renamesheet!(xf[old], new)
     elseif startswith(name, "delete")
-        deletesheet!(xf, Dict("delete_data" => "Data", "delete_other" => "Other", "delete_mysheet" => "My Sheet", "delete_z" => "Z")[name])
+        deletesheet!(
+            xf,
+            Dict(
+                "delete_data" => "Data",
+                "delete_other" => "Other",
+                "delete_mysheet" => "My Sheet",
+                "delete_z" => "Z",
+            )[name],
+        )
     elseif startswith(name, "copy")
         src = startswith(name, "copy_other") ? "Other" : "Data"
         new = copysheet!(xf[src], src * "_2")
-        name == "copy_data_first" && movesheet!(new; before = 1)
-        name == "copy_data_mid" && movesheet!(new; before = "My Sheet")
+        name == "copy_data_first" && movesheet!(new; before=1)
+        name == "copy_data_mid" && movesheet!(new; before="My Sheet")
     elseif startswith(name, "move")
-        name == "move_data_end" && movesheet!(xf, "Data"; after = sheetcount(xf))
-        name == "move_z_first" && movesheet!(xf, "Z"; before = 1)
-        name == "move_mysheet_end" && movesheet!(xf, "My Sheet"; after = sheetcount(xf))
-        name == "move_other_first" && movesheet!(xf, "Other"; before = 1)
+        name == "move_data_end" && movesheet!(xf, "Data"; after=sheetcount(xf))
+        name == "move_z_first" && movesheet!(xf, "Z"; before=1)
+        name == "move_mysheet_end" && movesheet!(xf, "My Sheet"; after=sheetcount(xf))
+        name == "move_other_first" && movesheet!(xf, "Other"; before=1)
     elseif startswith(name, "insert")
         new = addsheet!(xf, "New")
-        name == "insert_first" && movesheet!(new; before = 1)
-        name == "insert_mid" && movesheet!(new; before = "My Sheet")
+        name == "insert_first" && movesheet!(new; before=1)
+        name == "insert_mid" && movesheet!(new; before="My Sheet")
     end
 end
 
-const SHEETOP_ORDERS = Dict(String(split(l, '\t')[1]) => split(split(l, '\t')[3], ',')
-                            for l in eachline(joinpath(SHIFT, "lo-sheetops-ops.tsv")) if count('\t', l) >= 2)
+const SHEETOP_ORDERS = Dict(
+    String(split(l, '\t')[1]) => split(split(l, '\t')[3], ',') for
+    l in eachline(joinpath(SHIFT, "lo-sheetops-ops.tsv")) if count('\t', l) >= 2
+)
 
 @testset "sheet operations: the model and saved files" begin
     dir = mktempdir()
@@ -46,7 +61,7 @@ const SHEETOP_ORDERS = Dict(String(split(l, '\t')[1]) => split(split(l, '\t')[3]
         name = replace(file, r"^(op|q)_" => "")
         haskey(SHEETOP_ORDERS, quirk ? file : name) || continue
         src = quirk ? "lo-sheetops-quirks-before.fods" : "lo-shift-before.fods"
-        xf = openods(joinpath(SHIFT, src); mode = "rw")
+        xf = openods(joinpath(SHIFT, src); mode="rw")
         apply_sheetop!(xf, file)
         @test sheetnames(xf) == SHEETOP_ORDERS[quirk ? file : name]
         want = SHEETOPS[file]
@@ -57,35 +72,60 @@ const SHEETOP_ORDERS = Dict(String(split(l, '\t')[1]) => split(split(l, '\t')[3]
             m = match(r"N\(\"(\w+)\"\)", f)
             m === nothing && continue
             k = ("formula:" * m.captures[1] * "@" * ws.name, "table:formula")
-            haskey(want, k) || (push!(fails, "$file model: $(k[1]) not in LibreOffice's"); continue)
+            haskey(want, k) ||
+                (push!(fails, "$file model: $(k[1]) not in LibreOffice's"); continue)
             n += 1
-            want[k] == f || push!(fails, "$file model $(k[1]): OpenDocumentSpreadsheets `$f`, LibreOffice `$(want[k])`")
+            want[k] == f || push!(
+                fails,
+                "$file model $(k[1]): OpenDocumentSpreadsheets `$f`, LibreOffice `$(want[k])`",
+            )
         end
         # the saved file
-        got = saved_refs(writeods(joinpath(dir, file * ".fods"), xf); keysheet = true)
-        skip(k, a) = a == "@value" || a == "draw:notify-on-update-of-ranges" || startswith(k, "style:map") ||
-                     startswith(k, "calcext:condition[") || startswith(k, "chart:chart") || startswith(k, "text:a") ||
-                     (occursin("(in object)", k) && (quirk || startswith(name, "copy"))) ||
-                     startswith(k, "draw:rect")                            # shapes: two are named alike
+        got = saved_refs(writeods(joinpath(dir, file * ".fods"), xf); keysheet=true)
+        skip(k, a) =
+            a == "@value" ||
+            a == "draw:notify-on-update-of-ranges" ||
+            startswith(k, "style:map") ||
+            startswith(k, "calcext:condition[") ||
+            startswith(k, "chart:chart") ||
+            startswith(k, "text:a") ||
+            (occursin("(in object)", k) && (quirk || startswith(name, "copy"))) ||
+            startswith(k, "draw:rect")                            # shapes: two are named alike
         for ((k, a), v) in want
             skip(k, a) && continue
             n += 1
             g = get(got, (k, a), "(none)")
-            g == v || push!(fails, "$file $k $a: OpenDocumentSpreadsheets `$g`, LibreOffice `$v`")
+            g == v ||
+                push!(fails, "$file $k $a: OpenDocumentSpreadsheets `$g`, LibreOffice `$v`")
         end
         for (k, a) in keys(got)
             (skip(k, a) || haskey(want, (k, a))) && continue
-            push!(fails, "$file $k $a: only in OpenDocumentSpreadsheets' file (`$(got[(k, a)])`)")
+            push!(
+                fails,
+                "$file $k $a: only in OpenDocumentSpreadsheets' file (`$(got[(k, a)])`)",
+            )
         end
         # conditional formats, by meaning
         for (k, a) in keys(want)
-            (startswith(k, "calcext:conditional-format[") && a == "calcext:target-range-address") || continue
+            (
+                startswith(k, "calcext:conditional-format[") &&
+                a == "calcext:target-range-address"
+            ) || continue
             ck = replace(k, "calcext:conditional-format" => "calcext:condition")
-            haskey(got, (ck, "calcext:value")) || (push!(fails, "$file $k: no condition in OpenDocumentSpreadsheets' file"); continue)
+            haskey(got, (ck, "calcext:value")) || (
+                push!(fails, "$file $k: no condition in OpenDocumentSpreadsheets' file");
+                continue
+            )
             n += 1
-            cf_meaning(got[(ck, "calcext:value")], got[(ck, "calcext:base-cell-address")], got[(k, a)]) ==
-                cf_meaning(want[(ck, "calcext:value")], want[(ck, "calcext:base-cell-address")], want[(k, a)]) ||
-                push!(fails, "$file $k: a different conditional format")
+            cf_meaning(
+                got[(ck, "calcext:value")],
+                got[(ck, "calcext:base-cell-address")],
+                got[(k, a)],
+            ) == cf_meaning(
+                want[(ck, "calcext:value")],
+                want[(ck, "calcext:base-cell-address")],
+                want[(k, a)],
+            ) || push!(fails, "$file $k: a different conditional format")
         end
     end
     isempty(fails) || foreach(println, fails)
@@ -94,28 +134,45 @@ const SHEETOP_ORDERS = Dict(String(split(l, '\t')[1]) => split(split(l, '\t')[3]
 end
 
 @testset "sheet operations: names, settings and errors" begin
-    xf = openods(joinpath(SHIFT, "lo-shift-before.fods"); mode = "rw")
+    xf = openods(joinpath(SHIFT, "lo-shift-before.fods"); mode="rw")
     # the sheets' entries in the settings follow
     renamesheet!(xf["Data"], "D 1")
     deletesheet!(xf, "Z")
     copysheet!(xf["Other"])
     @test sheetnames(xf) == ["D 1", "Other", "My Sheet", "Other (copy)"]
-    s = patched_settings(xf, read_xml(open_container(joinpath(SHIFT, "lo-shift-before.fods")), :settings))
+    s = patched_settings(
+        xf, read_xml(open_container(joinpath(SHIFT, "lo-shift-before.fods")), :settings)
+    )
     s = replace(s, r">\s+<" => "><")
-    @test occursin("config:name=\"D 1\"><config:config-item config:name=\"CodeName\" config:type=\"string\">Sheet1<", s)
+    @test occursin(
+        "config:name=\"D 1\"><config:config-item config:name=\"CodeName\" config:type=\"string\">Sheet1<",
+        s,
+    )
     @test !occursin("config:name=\"Data\"", s) && !occursin("config:name=\"Z\">", s)
-    @test occursin("config:name=\"Other (copy)\"><config:config-item config:name=\"CodeName\" config:type=\"string\">Other (copy)<", s)
+    @test occursin(
+        "config:name=\"Other (copy)\"><config:config-item config:name=\"CodeName\" config:type=\"string\">Other (copy)<",
+        s,
+    )
     # the copy's own local names: the source's, and the global names its formulas use
-    ln = Dict(dn.name => dn for dn in OpenDocumentSpreadsheets._local_names(copysheet!(xf["D 1"], "D 2")))
-    @test ln["LocalN"].range == "\$'D 2'.\$C\$5" && ln["NR"].range == "\$'D 2'.\$A\$5:.\$A\$8" && ln["NRel"].base == "\$'D 2'.\$J\$1"
+    ln = Dict(
+        dn.name => dn for
+        dn in OpenDocumentSpreadsheets._local_names(copysheet!(xf["D 1"], "D 2"))
+    )
+    @test ln["LocalN"].range == "\$'D 2'.\$C\$5" &&
+        ln["NR"].range == "\$'D 2'.\$A\$5:.\$A\$8" &&
+        ln["NRel"].base == "\$'D 2'.\$J\$1"
     @test getFormula(xf["D 2"], "J28") == "='D 2'.A5+N(\"f28\")"      # a relative sheet name: the copy
     @test getFormula(xf["D 2"], "J29") == "=\$'D 1'.\$A\$5+N(\"f29\")"  # an absolute one: kept
     # names follow a rename and a delete
-    xf2 = openods(joinpath(SHIFT, "lo-shift-before.fods"); mode = "rw")
+    xf2 = openods(joinpath(SHIFT, "lo-shift-before.fods"); mode="rw")
     renamesheet!(xf2["Data"], "X")
-    @test OpenDocumentSpreadsheets._find_name(OpenDocumentSpreadsheets._wb_names(xf2), "NR").range == "\$X.\$A\$5:.\$A\$8"
+    @test OpenDocumentSpreadsheets._find_name(
+        OpenDocumentSpreadsheets._wb_names(xf2), "NR"
+    ).range == "\$X.\$A\$5:.\$A\$8"
     deletesheet!(xf2, 1)
-    @test OpenDocumentSpreadsheets._find_name(OpenDocumentSpreadsheets._wb_names(xf2), "NR").range == "#REF!"
+    @test OpenDocumentSpreadsheets._find_name(
+        OpenDocumentSpreadsheets._wb_names(xf2), "NR"
+    ).range == "#REF!"
     @test getFormula(xf2["Other"], "B3") == "=#REF!+N(\"o01\")"
     # errors
     @test_throws ODSError renamesheet!(xf2["Other"], "z")             # another sheet's name, in another case
@@ -127,85 +184,124 @@ end
     @test_throws ODSError deletesheet!(one, "Only")
     @test_throws ODSError deletesheet!(one, 2)
     @test_throws ODSError movesheet!(one, "Only")
-    @test_throws ODSError movesheet!(one, "Only"; before = 1, after = 1)
+    @test_throws ODSError movesheet!(one, "Only"; before=1, after=1)
     @test_throws ODSError copysheet!(one[1], "Only")
     @test_throws ODSError renamesheet!(readods(joinpath(DATA, "lo-tables.ods"))[1], "x")
     # a new file: copies, renames, moves, deletes
     xf3 = newods("A")
     xf3["A"]["A1"] = 1
-    setFormula(xf3["A"], "B1"; val = "=A.A1+A1")
+    setFormula(xf3["A"], "B1"; val="=A.A1+A1")
     addsheet!(xf3, "B")
-    setFormula(xf3["B"], "A1"; val = "=SUM(A.A1:A2)")
+    setFormula(xf3["B"], "A1"; val="=SUM(A.A1:A2)")
     c = copysheet!(xf3["A"])
     @test c.name == "A (copy)" && getFormula(c, "B1") == "='A (copy)'.A1+A1"
     @test copysheet!(xf3["A"]).name == "A (copy) 1"
     renamesheet!(xf3["A"], "Z")
     @test getFormula(xf3["B"], "A1") == "=SUM(Z.A1:A2)"
-    movesheet!(xf3, "B"; before = "Z")
+    movesheet!(xf3, "B"; before="Z")
     deletesheet!(xf3, "Z")
     @test sheetnames(xf3) == ["B", "A (copy)", "A (copy) 1"]
     @test getFormula(xf3["B"], "A1") == "=SUM(#REF!)"
     back = readods(writeods(joinpath(mktempdir(), "n.ods"), xf3))
-    @test sheetnames(back) == sheetnames(xf3) && getFormula(back["A (copy)"], "B1") == "='A (copy)'.A1+A1"
+    @test sheetnames(back) == sheetnames(xf3) &&
+        getFormula(back["A (copy)"], "B1") == "='A (copy)'.A1+A1"
 end
 
 @testset "sheet operations: zipped files, charts, sequences" begin
     dir = mktempdir()
     # a copy of the sheet holding the chart gets a chart of its own (a new object part)
-    xf = openods(joinpath(SHIFT, "lo-shift-before.ods"); mode = "rw")
+    xf = openods(joinpath(SHIFT, "lo-shift-before.ods"); mode="rw")
     copysheet!(xf["Other"])
     p = writeods(joinpath(dir, "copy.ods"), xf)
     c = open_container(p)
-    @test "Object 2/content.xml" in OpenDocumentSpreadsheets.partnames(c) && "ObjectReplacements/Object 2" in OpenDocumentSpreadsheets.partnames(c)
-    @test any(e -> e.path == "Object 2/" && e.mediatype == "application/vnd.oasis.opendocument.chart", c.manifest)
-    @test any(e -> e.path == "Object 1/" && e.mediatype == "application/vnd.oasis.opendocument.chart", c.manifest)
+    @test "Object 2/content.xml" in OpenDocumentSpreadsheets.partnames(c) &&
+        "ObjectReplacements/Object 2" in OpenDocumentSpreadsheets.partnames(c)
+    @test any(
+        e ->
+            e.path == "Object 2/" &&
+            e.mediatype == "application/vnd.oasis.opendocument.chart",
+        c.manifest,
+    )
+    @test any(
+        e ->
+            e.path == "Object 1/" &&
+            e.mediatype == "application/vnd.oasis.opendocument.chart",
+        c.manifest,
+    )
     @test occursin("./Object 2", read_xml(c, :content))
     # sequences of sheet and line operations, with edits, save as the model is
     seqs = [
-        xf -> (renamesheet!(xf["Data"], "Daten"); insertRows(xf["Daten"], 3); copysheet!(xf["Daten"]); deleteColumns(xf["Daten (copy)"], "A")),
-        xf -> (copysheet!(xf["Other"], "O2"); deletesheet!(xf, "Data"); movesheet!(xf, "O2"; before = 1); xf["O2"]["A1"] = "x"),
-        xf -> (movesheet!(xf, "Z"; before = "Data"); insertRows(xf["Data"], 1; count = 2); renamesheet!(xf["Z"], "Zz");
-               setFormula(xf["Zz"], "C1"; val = "=SUM(Data.A1:A10)"); deletesheet!(xf, "My Sheet")),
-        xf -> (c = copysheet!(xf["Data"]); renamesheet!(c, "C2"); copysheet!(c, "C3"); deleteRows(xf["C3"], "5:6"); deletesheet!(xf, "C2")),
+        xf -> (
+            renamesheet!(xf["Data"], "Daten");
+            insertRows(xf["Daten"], 3);
+            copysheet!(xf["Daten"]);
+            deleteColumns(xf["Daten (copy)"], "A")
+        ),
+        xf -> (
+            copysheet!(xf["Other"], "O2");
+            deletesheet!(xf, "Data");
+            movesheet!(xf, "O2"; before=1);
+            xf["O2"]["A1"]="x"
+        ),
+        xf -> (
+            movesheet!(xf, "Z"; before="Data");
+            insertRows(xf["Data"], 1; count=2);
+            renamesheet!(xf["Z"], "Zz");
+            setFormula(xf["Zz"], "C1"; val="=SUM(Data.A1:A10)");
+            deletesheet!(xf, "My Sheet")
+        ),
+        xf -> (
+            c=copysheet!(xf["Data"]);
+            renamesheet!(c, "C2");
+            copysheet!(c, "C3");
+            deleteRows(xf["C3"], "5:6");
+            deletesheet!(xf, "C2")
+        ),
     ]
     for (i, seq) in enumerate(seqs), ext in (".fods", ".ods")
-        xf = openods(joinpath(SHIFT, "lo-shift-before" * ext); mode = "rw")
+        xf = openods(joinpath(SHIFT, "lo-shift-before" * ext); mode="rw")
         seq(xf)
-        back = openods(writeods(joinpath(dir, "seq$i$ext"), xf; keep_results = true))
+        back = openods(writeods(joinpath(dir, "seq$i$ext"), xf; keep_results=true))
         @test sheetnames(back) == sheetnames(xf)
         for ws in _sheets(xf)
             @test isequal(back[ws.name][:], ws[:])
             @test isequal(getMergedCells(back[ws.name]), getMergedCells(ws))
         end
         @test model_formulas(back) == model_formulas(xf)
-        @test Dict(dn.name => dn.range for dn in OpenDocumentSpreadsheets._wb_names(back)) == Dict(dn.name => dn.range for dn in OpenDocumentSpreadsheets._wb_names(xf))
+        @test Dict(
+            dn.name => dn.range for dn in OpenDocumentSpreadsheets._wb_names(back)
+        ) == Dict(dn.name => dn.range for dn in OpenDocumentSpreadsheets._wb_names(xf))
     end
 end
 
 @testset "LibreOffice reads the sheet operations as its own" begin
-    if lo_ok(; what = "the sheet operations oracle")
+    if lo_ok(; what="the sheet operations oracle")
         dir = mktempdir()
         profile = lo_profile_url(joinpath(dir, "lo-profile"))
         names = ["op_rename_data", "op_delete_data", "op_copy_other_end", "op_move_z_first"]
         files = String[]
         for name in names
-            xf = openods(joinpath(SHIFT, "lo-shift-before.ods"); mode = "rw")
+            xf = openods(joinpath(SHIFT, "lo-shift-before.ods"); mode="rw")
             apply_sheetop!(xf, name)
             push!(files, writeods(joinpath(dir, name * ".ods"), xf))
         end
-        lo_convert(files, "fods"; outdir = joinpath(dir, "lo"), profile = profile)
+        lo_convert(files, "fods"; outdir=joinpath(dir, "lo"), profile=profile)
         for name in names
-            got = saved_refs(joinpath(dir, "lo", name * ".fods"); keysheet = true)
+            got = saved_refs(joinpath(dir, "lo", name * ".fods"); keysheet=true)
             want = SHEETOPS[name]
             for ((k, a), v) in want
                 (startswith(k, "formula:") && a in ("table:formula", "@cell")) || continue
                 # a 3-D range whose sheets are out of order after a move: LibreOffice swaps its ends
                 # when it loads a file (its own file reads back the same), so it isn't compared
-                startswith(name, "op_move") && occursin(r"\$[^.\]]+\.[A-Z]+\d+:\$", v) && continue
-                @test replace(get(got, (k, a), "(none)"), "[#REF!]" => "#REF!") == replace(v, "[#REF!]" => "#REF!")
+                startswith(name, "op_move") &&
+                    occursin(r"\$[^.\]]+\.[A-Z]+\d+:\$", v) &&
+                    continue
+                @test replace(get(got, (k, a), "(none)"), "[#REF!]" => "#REF!") ==
+                    replace(v, "[#REF!]" => "#REF!")
             end
             # the chart keeps its data (its series)
-            name == "op_delete_other" || @test any(((k, a),) -> a == "chart:values-cell-range-address", keys(got))
+            name == "op_delete_other" ||
+                @test any(((k, a),) -> a == "chart:values-cell-range-address", keys(got))
         end
     end
 end
@@ -222,11 +318,33 @@ end
     Main._FAIL[] && error("injected")
     return invoke(_copy_chart_frames!, Tuple{Any,Any}, xf, ws)
 end
-@eval OpenDocumentSpreadsheets function _sort_move_objects!(ws::Worksheet, rows::UnitRange{Int}, r1::Int, c1::Int, c2::Int,
-                                                            perm::Vector{Int}, inv::Vector{Int}, moved::Vector{Bool}, now::NamedTuple)
+@eval OpenDocumentSpreadsheets function _sort_move_objects!(
+    ws::Worksheet,
+    rows::UnitRange{Int},
+    r1::Int,
+    c1::Int,
+    c2::Int,
+    perm::Vector{Int},
+    inv::Vector{Int},
+    moved::Vector{Bool},
+    now::NamedTuple,
+)
     Main._FAIL[] && error("injected")
-    return invoke(_sort_move_objects!, Tuple{Worksheet,UnitRange{Int},Int,Int,Int,Vector{Int},Vector{Int},Vector{Bool},Any},
-                  ws, rows, r1, c1, c2, perm, inv, moved, now)
+    return invoke(
+        _sort_move_objects!,
+        Tuple{
+            Worksheet,UnitRange{Int},Int,Int,Int,Vector{Int},Vector{Int},Vector{Bool},Any
+        },
+        ws,
+        rows,
+        r1,
+        c1,
+        c2,
+        perm,
+        inv,
+        moved,
+        now,
+    )
 end
 
 @testset "a structural edit that fails part-way leaves the file unsaveable" begin
@@ -235,20 +353,26 @@ end
     src = joinpath(dir, "src.ods")
     let xf = newods("Data")
         ws = xf[1]
-        for r in 1:6; ws[r, 1] = 7 - r; ws[r, 2] = "=A$r*2"; end
+        for r in 1:6
+            ws[r, 1] = 7 - r
+            ws[r, 2] = "=A$r*2"
+        end
         addsheet!(xf, "Other")
         writeods(src, xf)
     end
-    ops = [("insertRows", xf -> insertRows(xf["Data"], 2)),
-           ("deleteRows of two spans", xf -> deleteRows(xf["Data"], "2,4:5")),
-           ("deleteColumns", xf -> deleteColumns(xf["Data"], 1)),
-           ("renamesheet!", xf -> renamesheet!(xf["Data"], "D2")),
-           ("deletesheet!", xf -> deletesheet!(xf["Other"])),
-           ("sort", xf -> O.setAutoFilter(xf["Data"], "A1:B6"; sort = "A"))]
+    ops = [
+        ("insertRows", xf -> insertRows(xf["Data"], 2)),
+        ("deleteRows of two spans", xf -> deleteRows(xf["Data"], "2,4:5")),
+        ("deleteColumns", xf -> deleteColumns(xf["Data"], 1)),
+        ("renamesheet!", xf -> renamesheet!(xf["Data"], "D2")),
+        ("deletesheet!", xf -> deletesheet!(xf["Other"])),
+        ("sort", xf -> O.setAutoFilter(xf["Data"], "A1:B6"; sort="A")),
+    ]
     for (what, op) in ops
-        p = joinpath(dir, "t.ods"); cp(src, p; force = true)
+        p = joinpath(dir, "t.ods")
+        cp(src, p; force=true)
         before = read(p)
-        xf = openods(p; mode = "rw")
+        xf = openods(p; mode="rw")
         _FAIL[] = true
         try
             @test_throws ErrorException op(xf)
@@ -258,17 +382,25 @@ end
         @test xf.broken !== nothing
         # reads still work; edits and saves are refused, naming what failed
         @test xf["Data"]["A1"] isa Real || xf["D2"]["A1"] isa Real
-        err = try saveods(xf); nothing catch e; e end
+        err = try
+            saveods(xf)
+            nothing
+        catch e
+            e
+        end
         @test err isa ODSError && occursin("failed part-way", err.msg)
         @test_throws ODSError writeods(IOBuffer(), xf)
         @test_throws ODSError (xf[1]["C1"] = 1)
         @test read(p) == before                                       # the file is as it was
         # the same edit, not failing, is fine
-        xf2 = openods(p; mode = "rw"); op(xf2); @test xf2.broken === nothing
+        xf2 = openods(p; mode="rw")
+        op(xf2)
+        @test xf2.broken === nothing
         writeods(IOBuffer(), xf2)
     end
     # a new file's sheet copy
-    xf = newods("A"); xf[1]["A1"] = 1
+    xf = newods("A")
+    xf[1]["A1"] = 1
     _FAIL[] = true
     try
         @test_throws ErrorException copysheet!(xf[1], "B")
@@ -278,8 +410,8 @@ end
     @test xf.broken !== nothing && occursin("copying `A`", xf.broken)
     @test_throws ODSError writeods(IOBuffer(), xf)
     # an edit refused by its checks changes nothing, and marks nothing
-    xf = openods(src; mode = "rw")
-    @test_throws ODSError insertRows(xf["Data"], 2; count = 0)
+    xf = openods(src; mode="rw")
+    @test_throws ODSError insertRows(xf["Data"], 2; count=0)
     @test_throws ODSError renamesheet!(xf["Data"], "Other")
     @test_throws ODSError deletesheet!(xf, "NoSuch")
     @test xf.broken === nothing
@@ -289,7 +421,8 @@ end
 @testset "settings and page styles read as trees" begin
     O = OpenDocumentSpreadsheets
     # LibreOffice writes `'` in a name as &apos; (scratchpad set/n.ods): the entry was not found by its text
-    s = """<office:settings><config:config-item-set config:name="ooo:view-settings"><config:config-item-map-indexed config:name="Views">""" *
+    s =
+        """<office:settings><config:config-item-set config:name="ooo:view-settings"><config:config-item-map-indexed config:name="Views">""" *
         """<config:config-item-map-entry><config:config-item config:name="ActiveTable" config:type="string">Bob&apos;s</config:config-item>""" *
         """<config:config-item-map-named config:name="Tables"><config:config-item-map-entry config:name="Bob&apos;s">""" *
         """<config:config-item config:name="ZoomValue" config:type="int">120</config:config-item></config:config-item-map-entry>""" *
@@ -308,11 +441,15 @@ end
     e2 = O._sheet_entry(c, "C'2")
     @test e2 !== nothing && O._items(c[e2.span])["ZoomValue"] == ("int", "90")
     # an item set in an entry written with single quotes replaces it
-    w = O._with_items("<config:config-item config:name='ZoomValue' config:type='int'>90</config:config-item>", ["ZoomValue" => ("int", "50")])
+    w = O._with_items(
+        "<config:config-item config:name='ZoomValue' config:type='int'>90</config:config-item>",
+        ["ZoomValue" => ("int", "50")],
+    )
     @test O._items(w) == Dict("ZoomValue" => ("int", "50"))
     # a font face by a name with regex characters (it was put in a regex)
-    doc = """<office:document-styles><office:font-face-decls><style:font-face style:name="A+B (x)" svg:font-family="&apos;Fam One&apos;"/>""" *
-          """<style:font-face style:name="AAB (x)" svg:font-family="Wrong"/></office:font-face-decls></office:document-styles>"""
+    doc =
+        """<office:document-styles><office:font-face-decls><style:font-face style:name="A+B (x)" svg:font-family="&apos;Fam One&apos;"/>""" *
+        """<style:font-face style:name="AAB (x)" svg:font-family="Wrong"/></office:font-face-decls></office:document-styles>"""
     f = O._named_element(doc, "style:font-face", "A+B (x)")
     @test f !== nothing && occursin("Fam One", f)
     @test O._named_element(doc, "style:font-face", "AB") === nothing

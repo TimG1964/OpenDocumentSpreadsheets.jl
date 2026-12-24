@@ -24,9 +24,11 @@ end
     # Excel's results that the engine doesn't reproduce: a fill repeats to the column's
     # width, which it has no width for; and two times exactly half-way between
     # hundredths of a second, which Excel's floating-point arithmetic rounds up.
-    known = Dict(("* 0", "42") => "42",
-                 ("ss.00", "2026-03-07T14:05:09.125") => "09.12",
-                 ("ss.00", "2026-03-07T14:05:09.135") => "09.13")
+    known = Dict(
+        ("* 0", "42") => "42",
+        ("ss.00", "2026-03-07T14:05:09.125") => "09.12",
+        ("ss.00", "2026-03-07T14:05:09.135") => "09.13",
+    )
     n = 0
     for line in readlines(joinpath(CORE_DATA, "number_formats_excel.tsv"))
         startswith(line, '#') && continue
@@ -53,7 +55,9 @@ end
         kind == "bool" && continue
         lo = chop(text; head=1, tail=1)
         x = kind == "string" ? String(v) : parse(Float64, v)       # day numbers, as LibreOffice was given them
-        got = SheetCore._display_text(x, fmt; epoch=SheetCore.DEFAULT_NULL_DATE, libreoffice=true)
+        got = SheetCore._display_text(
+            x, fmt; epoch=SheetCore.DEFAULT_NULL_DATE, libreoffice=true
+        )
         got == lo || @info "differs from LibreOffice" kind v fmt lo got
         @test got == lo
         n += 1
@@ -63,22 +67,33 @@ end
 
 @testset "fractions of a second" begin
     # LibreOffice 26.8's texts for these exact doubles (written to a file, exported as shown)
-    t1, t2, t3, t4 = 0.5 + 1.23456789/86400, 0.5 + 59.99996/86400, 0.5 + 0.00049/86400, 0.5 + 1.99999949/86400
-    lo(x, fmt) = SheetCore._display_text(x, fmt; libreoffice = true)
+    t1, t2, t3, t4 = 0.5 + 1.23456789 / 86400,
+    0.5 + 59.99996 / 86400, 0.5 + 0.00049 / 86400,
+    0.5 + 1.99999949 / 86400
+    lo(x, fmt) = SheetCore._display_text(x, fmt; libreoffice=true)
     for (fmt, want) in [
-            "hh:mm:ss.0"         => ("12:00:01.2", "12:00:59.9", "12:00:00.0", "12:00:01.9"),
-            "hh:mm:ss.000"       => ("12:00:01.235", "12:00:59.999", "12:00:00.000", "12:00:01.999"),
-            "hh:mm:ss.0000"      => ("12:00:01.2346", "12:00:59.9999", "12:00:00.0005", "12:00:01.9999"),
-            "hh:mm:ss.00000"     => ("12:00:01.23457", "12:00:59.99996", "12:00:00.00049", "12:00:01.99999"),
-            "hh:mm:ss.000000"    => ("12:00:01.234568", "12:00:59.999960", "12:00:00.000490", "12:00:01.999999"),
-            "hh:mm:ss.000000000" => ("12:00:01.234567890", "12:00:59.999960000", "12:00:00.000490000", "12:00:01.999999490"),
-            "hh:mm:ss"           => ("12:00:01", "12:00:59", "12:00:00", "12:00:01"),
-            "[ss]"               => ("43201", "43260", "43200", "43202"),     # elapsed: rounded, carried
-            "[ss].0000"          => ("43201.2346", "43260.0000", "43200.0005", "43202.0000"),
-            "[mm]:ss.0000"       => ("720:01.2346", "721:00.0000", "720:00.0005", "720:02.0000")]
+        "hh:mm:ss.0" => ("12:00:01.2", "12:00:59.9", "12:00:00.0", "12:00:01.9"),
+        "hh:mm:ss.000" => ("12:00:01.235", "12:00:59.999", "12:00:00.000", "12:00:01.999"),
+        "hh:mm:ss.0000" =>
+            ("12:00:01.2346", "12:00:59.9999", "12:00:00.0005", "12:00:01.9999"),
+        "hh:mm:ss.00000" =>
+            ("12:00:01.23457", "12:00:59.99996", "12:00:00.00049", "12:00:01.99999"),
+        "hh:mm:ss.000000" =>
+            ("12:00:01.234568", "12:00:59.999960", "12:00:00.000490", "12:00:01.999999"),
+        "hh:mm:ss.000000000" => (
+            "12:00:01.234567890",
+            "12:00:59.999960000",
+            "12:00:00.000490000",
+            "12:00:01.999999490",
+        ),
+        "hh:mm:ss" => ("12:00:01", "12:00:59", "12:00:00", "12:00:01"),
+        "[ss]" => ("43201", "43260", "43200", "43202"),     # elapsed: rounded, carried
+        "[ss].0000" => ("43201.2346", "43260.0000", "43200.0005", "43202.0000"),
+        "[mm]:ss.0000" => ("720:01.2346", "721:00.0000", "720:00.0005", "720:02.0000"),
+    ]
         @test lo.((t1, t2, t3, t4), fmt) == want
     end
-    @test lo(1.5 + 59.9996/86400, "[hh]:mm:ss.000000") == "36:00:59.999600"
+    @test lo(1.5 + 59.9996 / 86400, "[hh]:mm:ss.000000") == "36:00:59.999600"
     # Excel shows at most 3 digits; any more are zeros
     @test SheetCore._display_text(t1, "hh:mm:ss.00000") == "12:00:01.23500"
 end
@@ -105,9 +120,12 @@ end
     @test SheetCore.date_to_serial(Date(2026, 11, 18)) == 46344
     # before it, Excel's leap-year bug makes them differ; the epoch count does not have it
     @test SheetCore.date_to_serial(Date(1900, 2, 28)) == 60
-    # XLSX.jl's conversion (kept as is) also gives 60, though Excel itself numbers this day
-    # 59: it counts a 1900-02-29 that never was. Recorded in core-migration.md.
-    @test SheetCore.date_to_excel_value(Date(1900, 2, 28), false) == 60
+    # and it numbers from 1 for 1900-01-01, as Excel does
+    @test SheetCore.date_to_excel_value(Date(1900, 2, 28), false) == 59
+    @test SheetCore.date_to_excel_value(Date(1900, 1, 1), false) == 1
+    @test SheetCore.excel_value_to_date(1, false) == Date(1900, 1, 1)
+    @test SheetCore.excel_value_to_date(59, false) == Date(1900, 2, 28)
+    @test SheetCore.excel_value_to_date(61, false) == Date(1900, 3, 1)
     @test SheetCore.serial_to_date(-1) == Date(1899, 12, 29)
     @test SheetCore.date_to_serial(Date(1800, 1, 1)) < 0
     # another null date (as a document may set), e.g. 1904-01-01
@@ -125,8 +143,12 @@ end
     epoch = SheetCore.DEFAULT_NULL_DATE
     t(x, code) = SheetCore._display_text(x, code; epoch)
     # the same as Excel where both calendars agree
-    for (x, code) in [(46344.0, "yyyy-mm-dd"), (46344.5729166667, "d mmm yyyy hh:mm"),
-                      (46344.0, "dddd"), (0.75, "h:mm AM/PM")]
+    for (x, code) in [
+        (46344.0, "yyyy-mm-dd"),
+        (46344.5729166667, "d mmm yyyy hh:mm"),
+        (46344.0, "dddd"),
+        (0.75, "h:mm AM/PM"),
+    ]
         @test t(x, code) == SheetCore._display_text(x, code)
     end
     @test t(46344.0, "yyyy-mm-dd") == "2026-11-18"
@@ -150,7 +172,9 @@ end
     @test SheetCore._display_text(2958466.0, "yyyy-mm-dd") == "#"^11
     @test SheetCore._display_text(2957004.0, "yyyy-mm-dd"; date1904=true) == "#"^11
     # with an epoch (ODF's null date) the limit doesn't apply
-    @test SheetCore._display_text(2958466.0, "yyyy-mm-dd"; epoch=SheetCore.DEFAULT_NULL_DATE) == "10000-01-01"
+    @test SheetCore._display_text(
+        2958466.0, "yyyy-mm-dd"; epoch=SheetCore.DEFAULT_NULL_DATE
+    ) == "10000-01-01"
     # a fraction's whole part past 1e18 is written out (it threw InexactError)
     @test SheetCore._display_text(1.0e20, "# ?/?") == "100000000000000000000    "
 end

@@ -18,7 +18,7 @@ end
 function _flush!(b::_StreamBuffer)
     v = take!(b.io)
     write(b.zip, v)
-    b.io = IOBuffer(v; read = false, write = true, truncate = true)
+    b.io = IOBuffer(v; read=false, write=true, truncate=true)
     return nothing
 end
 
@@ -64,27 +64,56 @@ end
 function _declare_width!(s::StreamWriter, width::Real)
     w = _length_text(_width_cm(width, :chars))
     haskey(s.widths, w) && return s.widths[w]
-    s.started && throw(ODSError("A streamed file declares its column widths before its first sheet, and the width $width is new " *
-        "after it. Give every sheet's widths to `writetable(…; streaming=true)`, or to `streamods(…; declare_widths=[…])`."))
-    s.widths[w] = "odsf-co$(length(s.widths) + 1)"
+    s.started && throw(
+        ODSError(
+            "A streamed file declares its column widths before its first sheet, and the width $width is new " *
+            "after it. Give every sheet's widths to `writetable(…; streaming=true)`, or to `streamods(…; declare_widths=[…])`.",
+        ),
+    )
+    return s.widths[w] = "odsf-co$(length(s.widths) + 1)"
 end
 
 # The start of content.xml: the automatic styles (typed styles, column widths), then the body.
 function _start_content!(s::StreamWriter)
-    s.started && return
+    s.started && return nothing
     w = s.buf.zip
-    print(w, _XMLDECL, "<office:document-content", _NS_DECL, " office:version=\"", s.version, "\">",
-          "<office:automatic-styles>", typed_styles_xml(s.styles))
-    for (wtext, name) in sort!(collect(s.widths); by = last)
-        print(w, "<style:style style:name=\"", name, "\" style:family=\"table-column\"><style:table-column-properties style:column-width=\"",
-              wtext, "\"/></style:style>")
+    print(
+        w,
+        _XMLDECL,
+        "<office:document-content",
+        _NS_DECL,
+        " office:version=\"",
+        s.version,
+        "\">",
+        "<office:automatic-styles>",
+        typed_styles_xml(s.styles),
+    )
+    for (wtext, name) in sort!(collect(s.widths); by=last)
+        print(
+            w,
+            "<style:style style:name=\"",
+            name,
+            "\" style:family=\"table-column\"><style:table-column-properties style:column-width=\"",
+            wtext,
+            "\"/></style:style>",
+        )
     end
     print(w, "</office:automatic-styles><office:body><office:spreadsheet>")
-    s.started = true
+    return s.started = true
 end
 
 Base.show(io::IO, s::StreamWriter) = print(io, "StreamWriter(", length(s.names), " sheets)")
-Base.show(io::IO, sh::StreamSheet) = print(io, "StreamSheet(\"", sh.name, "\", ", sh.row, " rows written", sh.isopen ? ")" : ", closed)")
+function Base.show(io::IO, sh::StreamSheet)
+    return print(
+        io,
+        "StreamSheet(\"",
+        sh.name,
+        "\", ",
+        sh.row,
+        " rows written",
+        sh.isopen ? ")" : ", closed)",
+    )
+end
 
 # The typed styles are declared before the body (they come before it in content.xml), so
 # streamed files always carry all four.
@@ -117,39 +146,70 @@ streamods("big.ods") do s
 end
 ```
 """
-function streamods(f::Function, dest::Union{AbstractString,IO}; overwrite::Bool = false,
-                   version::AbstractString = DEFAULT_ODF_VERSION, display_text::Bool = true,
-                   declare_widths::AbstractVector{<:Real} = Float64[])
+function streamods(
+    f::Function,
+    dest::Union{AbstractString,IO};
+    overwrite::Bool=false,
+    version::AbstractString=DEFAULT_ODF_VERSION,
+    display_text::Bool=true,
+    declare_widths::AbstractVector{<:Real}=Float64[],
+)
     _check_overwrite(dest, overwrite)
     _check_version(version)
     fmt = dest isa AbstractString ? lowercase(splitext(dest)[2]) : ".ods"
-    fmt == ".fods" && throw(ODSError("Flat XML (.fods) files can't be streamed; write them with `writeods`."))
+    fmt == ".fods" && throw(
+        ODSError("Flat XML (.fods) files can't be streamed; write them with `writeods`."),
+    )
     mt = fmt == ".ots" ? MEDIATYPE_OTS : MEDIATYPE_ODS
     styles = _stream_styles()
     produce(w) = begin
-        ZipArchives.zip_newfile(w, "content.xml"; compress = true)
-        sw = StreamWriter(_StreamBuffer(IOBuffer(), w), styles, String[], nothing, display_text, IOBuffer(),
-                          Dict{String,String}(), Dict{String,Int32}(), version, false, Tuple{String,StreamSheet,Int}[])
+        ZipArchives.zip_newfile(w, "content.xml"; compress=true)
+        sw = StreamWriter(
+            _StreamBuffer(IOBuffer(), w),
+            styles,
+            String[],
+            nothing,
+            display_text,
+            IOBuffer(),
+            Dict{String,String}(),
+            Dict{String,Int32}(),
+            version,
+            false,
+            Tuple{String,StreamSheet,Int}[],
+        )
         foreach(x -> _declare_width!(sw, x), declare_widths)
         f(sw)
         isempty(sw.names) && addsheet!(sw, "Sheet1")
         _close_sheet!(sw)
-        isempty(sw.tables) || print(sw.buf.io, "<table:database-ranges>", _stream_tables_xml(sw), "</table:database-ranges>")
+        isempty(sw.tables) || print(
+            sw.buf.io,
+            "<table:database-ranges>",
+            _stream_tables_xml(sw),
+            "</table:database-ranges>",
+        )
         _flush!(sw.buf)
         print(w, "</office:spreadsheet></office:body></office:document-content>")
         ZipArchives.zip_commitfile(w)
         # styles.xml last: it holds the named cell styles of the sheets' column formats
         named = String(take!(sw.named))
         sh = styles.sheet[1]
-        sh === nothing || (named = join(sh.datastyles[n] for n in sh.added_data) * named)
+        sh === nothing ||
+            (named = join(sh.datastyles[n] for n in sh.added_data) * named)
         ns = _xmlns(_styles_ns(styles, ""))
-        others = [PackagePart("styles.xml", new_styles_xml(version, named, ns)), PackagePart("meta.xml", new_meta_xml(version))]
-        _append_parts!(w, others, manifest_xml(vcat([PackagePart("content.xml", "")], others), mt, version))
+        others = [
+            PackagePart("styles.xml", new_styles_xml(version, named, ns)),
+            PackagePart("meta.xml", new_meta_xml(version)),
+        ]
+        _append_parts!(
+            w,
+            others,
+            manifest_xml(vcat([PackagePart("content.xml", "")], others), mt, version),
+        )
     end
     if dest isa AbstractString
         _write_replacing(dest) do tmp
             open(io -> _write_mimetype_zip(io, mt), tmp, "w")
-            ZipArchives.zip_append_archive(produce, tmp)
+            return ZipArchives.zip_append_archive(produce, tmp)
         end
         return abspath(dest)
     else
@@ -163,11 +223,11 @@ end
 
 function _close_sheet!(s::StreamWriter)
     sh = s.current
-    (sh === nothing || !sh.isopen) && return
+    (sh === nothing || !sh.isopen) && return nothing
     sh.row == 0 && print(s.buf.io, _EMPTY_ROW)
     print(s.buf.io, "</table:table>")
     sh.isopen = false
-    return
+    return nothing
 end
 
 """
@@ -181,18 +241,33 @@ row; a Tables.jl `table` writes its header and all its rows. `column_widths` and
 the header, as in [`writetable!`](@ref). `as_table=true` makes the sheet's rows a table, named
 `table_name` (`""`: the first free `TableN`), as `writetable!` does; it needs `columns`.
 """
-function addsheet!(s::StreamWriter, name::AbstractString = ""; columns = nothing, column_widths = nothing,
-                   column_formats = nothing, as_table::Bool = false, table_name::AbstractString = "", table_style = nothing)
+function addsheet!(
+    s::StreamWriter,
+    name::AbstractString="";
+    columns=nothing,
+    column_widths=nothing,
+    column_formats=nothing,
+    as_table::Bool=false,
+    table_name::AbstractString="",
+    table_style=nothing,
+)
     if as_table                                 # checked first: the sheet isn't started if refused
-        columns === nothing && throw(ODSError("`as_table=true` needs `columns`: a table needs a header row."))
+        columns === nothing &&
+            throw(ODSError("`as_table=true` needs `columns`: a table needs a header row."))
         _check_table_style(table_style)
         table_name = _stream_table_name(s, table_name)
     end
-    widths, formats = _column_settings(columns === nothing ? nothing : [string(c) for c in columns], column_widths, column_formats)
+    widths, formats = _column_settings(
+        columns === nothing ? nothing : [string(c) for c in columns],
+        column_widths,
+        column_formats,
+    )
     _close_sheet!(s)
     if isempty(name)
         n = length(s.names) + 1
-        while any(x -> _same_sheetname(x, "Sheet$n"), s.names); n += 1; end
+        while any(x -> _same_sheetname(x, "Sheet$n"), s.names)
+            n += 1
+        end
         name = "Sheet$n"
     end
     _check_sheetname(name, s.names, "There is already a sheet named `$name`.")
@@ -200,10 +275,21 @@ function addsheet!(s::StreamWriter, name::AbstractString = ""; columns = nothing
     foreach(p -> _declare_width!(s, p.second), widths)       # the first sheet's can still be declared
     _start_content!(s)
     io = s.buf.io
-    print(io, "<table:table table:name=\""); _escape_attr(io, name); print(io, "\">")
+    print(io, "<table:table table:name=\"")
+    _escape_attr(io, name)
+    print(io, "\">")
     # the width is not known in advance; a wide column definition costs nothing
     _stream_columns!(io, s, widths)
-    sh = StreamSheet(String(name), s.buf, s.styles, 0, true, s.display, Dict{Int,Int32}(), TextPool(; dedup = false))
+    sh = StreamSheet(
+        String(name),
+        s.buf,
+        s.styles,
+        0,
+        true,
+        s.display,
+        Dict{Int,Int32}(),
+        TextPool(; dedup=false),
+    )
     s.current = sh
     columns === nothing || writerow!(sh, [string(c) for c in columns])
     as_table && push!(s.tables, (String(table_name), sh, length(columns)))
@@ -218,12 +304,22 @@ function _stream_columns!(io::IOBuffer, s::StreamWriter, widths::Vector{Pair{Int
     bycol = Dict(widths)
     c = 1
     for k in sort!(collect(keys(bycol)))
-        k > c && print(io, "<table:table-column", k - c > 1 ? " table:number-columns-repeated=\"$(k - c)\"" : "", "/>")
+        k > c && print(
+            io,
+            "<table:table-column",
+            k - c > 1 ? " table:number-columns-repeated=\"$(k - c)\"" : "",
+            "/>",
+        )
         name = _declare_width!(s, bycol[k])
         print(io, "<table:table-column table:style-name=\"", name, "\"/>")
         c = k + 1
     end
-    c <= SheetCore.MAX_COLS && print(io, "<table:table-column table:number-columns-repeated=\"", SheetCore.MAX_COLS - c + 1, "\"/>")
+    return c <= SheetCore.MAX_COLS && print(
+        io,
+        "<table:table-column table:number-columns-repeated=\"",
+        SheetCore.MAX_COLS - c + 1,
+        "\"/>",
+    )
 end
 
 # A named cell style with the number format `fmt` (its data style, too, goes to styles.xml).
@@ -233,13 +329,27 @@ function _stream_format_style!(s::StreamWriter, fmt::AbstractString)
         ds = add_number_format!(s.styles, code)
         isempty(ds) && return Int32(0)
         name = "odsf-fmt$(length(s.formats) + 1)"
-        print(s.named, "<style:style style:name=\"", name, "\" style:family=\"table-cell\" style:parent-style-name=\"Default\" style:data-style-name=\"", _xattr(ds), "\"/>")
-        _register_style!(s.styles, name, stylesheet(s.styles).datainfo[ds], CellStyle("Default", ds))
+        print(
+            s.named,
+            "<style:style style:name=\"",
+            name,
+            "\" style:family=\"table-cell\" style:parent-style-name=\"Default\" style:data-style-name=\"",
+            _xattr(ds),
+            "\"/>",
+        )
+        return _register_style!(
+            s.styles, name, stylesheet(s.styles).datainfo[ds], CellStyle("Default", ds)
+        )
     end
 end
 
 function addsheet!(s::StreamWriter, name::AbstractString, table; kw...)
-    sh = addsheet!(s, name; columns = collect(String, string.(Tables.columnnames(Tables.columns(table)))), kw...)
+    sh = addsheet!(
+        s,
+        name;
+        columns=collect(String, string.(Tables.columnnames(Tables.columns(table)))),
+        kw...,
+    )
     writerows!(sh, table)
     return sh
 end
@@ -253,9 +363,18 @@ or `nothing` leave a cell empty). A streamed sheet can't add the text styles ric
 as its text. A value that can't be written leaves none of its row written.
 """
 function writerow!(sh::StreamSheet, row::Union{Tuple,NamedTuple,AbstractVector})
-    sh.isopen || throw(ODSError("Can't write to sheet `$(sh.name)`: it is closed. A streamed sheet is closed when the next sheet is added, and when `streamods` returns."))
-    length(row) > SheetCore.MAX_COLS && throw(ODSError("A row of $(length(row)) values is wider than a sheet ($(SheetCore.MAX_COLS) columns)."))
-    sh.row >= SheetCore.MAX_ROWS && throw(ODSError("A sheet holds at most $(SheetCore.MAX_ROWS) rows."))
+    sh.isopen || throw(
+        ODSError(
+            "Can't write to sheet `$(sh.name)`: it is closed. A streamed sheet is closed when the next sheet is added, and when `streamods` returns.",
+        ),
+    )
+    length(row) > SheetCore.MAX_COLS && throw(
+        ODSError(
+            "A row of $(length(row)) values is wider than a sheet ($(SheetCore.MAX_COLS) columns).",
+        ),
+    )
+    sh.row >= SheetCore.MAX_ROWS &&
+        throw(ODSError("A sheet holds at most $(SheetCore.MAX_ROWS) rows."))
     io = sh.buf.io
     start = position(io)
     print(io, "<table:table-row>")
@@ -267,9 +386,11 @@ function writerow!(sh::StreamSheet, row::Union{Tuple,NamedTuple,AbstractVector})
                 gap += 1
                 continue
             end
-            gap > 0 && write_cell(io, nothing, sh.styles; repeat = gap)
+            gap > 0 && write_cell(io, nothing, sh.styles; repeat=gap)
             gap = 0
-            _stream_cell!(io, sh, v, isempty(sh.colstyles) ? Int32(0) : get(sh.colstyles, j, Int32(0)))
+            _stream_cell!(
+                io, sh, v, isempty(sh.colstyles) ? Int32(0) : get(sh.colstyles, j, Int32(0))
+            )
             any = true
         end
     catch
@@ -286,22 +407,38 @@ end
 
 # A function barrier: specialised on the value's type, the cell is encoded and written
 # without boxing its stored form.
-function _stream_cell!(io::IOBuffer, sh::StreamSheet, v, colstyle::Int32 = Int32(0))
+function _stream_cell!(io::IOBuffer, sh::StreamSheet, v, colstyle::Int32=Int32(0))
     # a column's format, when it fits the value; else as without one (no derived styles can be
     # added once the sheet has begun)
-    style = colstyle != 0 && _style_fits(style_info(sh.styles, colstyle), _needed_kind(v)) ? colstyle : choose_style(sh.styles, 0, v)
+    style =
+        if colstyle != 0 && _style_fits(style_info(sh.styles, colstyle), _needed_kind(v))
+            colstyle
+        else
+            choose_style(sh.styles, 0, v)
+        end
     d = encode_value(v, style, _reset!(sh.pool))
-    d === nothing || write_cell(io, d, sh.styles, sh.pool; display = sh.display)
+    d === nothing || write_cell(io, d, sh.styles, sh.pool; display=sh.display)
     return nothing
 end
 # Rich text needs text styles, which a streamed sheet can't add once it has begun: runs without
 # formatting are plain text, and formatted ones an error rather than lost.
-function _stream_cell!(io::IOBuffer, sh::StreamSheet, v::RichTextString, colstyle::Int32 = Int32(0))
-    all(r -> isempty(_norm_atts(r.atts)), v.runs) ||
-        throw(ODSError("A streamed sheet can't hold rich text (`$(repr(v.text))`): write it to a sheet of `newods` or `openods`."))
+function _stream_cell!(
+    io::IOBuffer, sh::StreamSheet, v::RichTextString, colstyle::Int32=Int32(0)
+)
+    all(r -> isempty(_norm_atts(r.atts)), v.runs) || throw(
+        ODSError(
+            "A streamed sheet can't hold rich text (`$(repr(v.text))`): write it to a sheet of `newods` or `openods`.",
+        ),
+    )
     return _stream_cell!(io, sh, v.text, colstyle)
 end
-writerow!(::StreamSheet, row) = throw(ODSError("`writerow!` takes a row as a tuple, `NamedTuple` or vector, got `$(typeof(row))`."))
+function writerow!(::StreamSheet, row)
+    return throw(
+        ODSError(
+            "`writerow!` takes a row as a tuple, `NamedTuple` or vector, got `$(typeof(row))`.",
+        ),
+    )
+end
 
 """
     writerows!(sh::StreamSheet, table)
@@ -318,8 +455,17 @@ function writerows!(sh::StreamSheet, table)
 end
 
 # A streamed table's name, checked as `addtable!` checks one, against the stream's tables.
-_stream_table_name(s::StreamWriter, name::AbstractString) = _table_name(Set{String}(uppercase(t[1]) for t in s.tables), name)
+function _stream_table_name(s::StreamWriter, name::AbstractString)
+    return _table_name(Set{String}(uppercase(t[1]) for t in s.tables), name)
+end
 
 # The streamed tables, each over its sheet's rows, as `addtable!` writes them.
-_stream_tables_xml(s::StreamWriter) =
-    join(_db_xml(DBRange(n, (; name = sh.name), 1, 1, max(sh.row, 1), nc, true, false, true, "", 0.0)) for (n, sh, nc) in s.tables)
+function _stream_tables_xml(s::StreamWriter)
+    return join(
+        _db_xml(
+            DBRange(
+                n, (; name=sh.name), 1, 1, max(sh.row, 1), nc, true, false, true, "", 0.0
+            ),
+        ) for (n, sh, nc) in s.tables
+    )
+end

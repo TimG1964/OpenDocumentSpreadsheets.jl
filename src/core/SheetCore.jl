@@ -5,22 +5,22 @@ The format-independent core shared by the spreadsheet back ends: cell references
 and ranges, tabular data and Tables.jl input, number formats and displayed text, date
 serial numbers, text widths for autofit, colours, and reading zip parts.
 
-It knows nothing about ODF or OOXML. It is developed inside OpenDocumentSpreadsheets.jl, and is kept
-self-contained so that it can later become a package of its own that XLSX.jl can also use
-(see `records/core-migration.md` in the workspace). Most of its code is adapted from
-XLSX.jl 0.13.4 (MIT License, Copyright (c) 2018-2026 Felipe Noronha Tavares and other
-contributors); each file says what it came from and what changed.
+It knows nothing about ODF or OOXML. XLSX.jl and OpenDocumentSpreadsheets.jl each hold a copy of
+it, in `src/core/`, and use it for these parts. The two copies are the same, byte for byte, and a
+test in each package checks it: make every change in both. It is kept self-contained so that it can
+become a package of its own that both depend on.
 
-Its names are the ones XLSX.jl uses, so that adopting it is a matter of imports.
+Most of its code is adapted from XLSX.jl 0.13.4 (MIT License, Copyright (c) 2018-2026 Felipe
+Noronha Tavares and other contributors); each file says what it came from and what changed.
 """
 module SheetCore
 
-import Colors
-import Dates
+using Colors: Colors
+using Dates: Dates
 import Printf: @printf
-import Tables
-import Unicode
-import ZipArchives
+using Tables: Tables
+using Unicode: Unicode
+using ZipArchives: ZipArchives
 
 include("errors.jl")      # SpreadsheetError, MAX_ROWS, MAX_COLS
 include("cellref.jl")     # CellRef, CellRange, ColumnRange, RowRange, Sheet*Ref/Range, quoting

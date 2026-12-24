@@ -37,12 +37,10 @@ mutable struct SheetProtection
     changed::Bool
 end
 
-
 mutable struct WorkbookProtection
     attrs::Dict{String,String}
     changed::Bool
 end
-
 
 # A sheet's page style and print range, read on first use: its master page's
 # attributes and children, its page layout's properties (the page, the header's and the footer's)
@@ -155,8 +153,9 @@ mutable struct ImageData
     desc::String
     object::String                    # a chart's frame: its object's name ("Object 1"); "" for a picture
 end
-ImageData(pic, mime, torow, tocol, width, height, endx, endy, title, desc) =
-    ImageData(pic, mime, torow, tocol, width, height, endx, endy, title, desc, "")
+function ImageData(pic, mime, torow, tocol, width, height, endx, endy, title, desc)
+    return ImageData(pic, mime, torow, tocol, width, height, endx, endy, title, desc, "")
+end
 
 # The frames of one cell changed: the original's pictures removed (by their order among its
 # pictures), frames moved here by a delete or a sort (their XML, with how many of the
@@ -188,15 +187,16 @@ mutable struct ChartObj
     stale::Bool                      # the tree was edited since `src` was written
     version::Int
 end
-ChartObj(text::String, nops::Int, styles::String, flatorig::String, flatops::Int) =
-    ChartObj(text, nops, styles, flatorig, flatops, nothing, false, 0)
+function ChartObj(text::String, nops::Int, styles::String, flatorig::String, flatops::Int)
+    return ChartObj(text, nops, styles, flatorig, flatops, nothing, false, 0)
+end
 ChartObj(text::String, nops::Int) = ChartObj(text, nops, "", "", 0)
 ChartObj(text::String, nops::Int, styles::String) = ChartObj(text, nops, styles, "", 0)
 
 function Base.getproperty(o::ChartObj, s::Symbol)
     s === :text || return getfield(o, s)
     if getfield(o, :stale)
-        setfield!(o, :src, XML.write(getfield(o, :tree); pretty = false))
+        setfield!(o, :src, XML.write(getfield(o, :tree); pretty=false))
         setfield!(o, :stale, false)
     end
     return getfield(o, :src)

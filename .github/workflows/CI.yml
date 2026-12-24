@@ -104,6 +104,42 @@ jobs:
         env:
           ODS_SOFFICE: /usr/bin/soffice
 
+  downstream-prettytables:
+    # PrettyTables.jl's ODS back end uses much of this package's API, so its own tests run
+    # against this version, to show what a change here does to it. Not required: PrettyTables'
+    # master can fail for reasons of its own, so a failure here is a prompt to look. Once a
+    # PrettyTables release has the ODS back end, test that too, as XLSX.jl's CI does.
+    name: PrettyTables master - ${{ github.event_name }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v3
+      - name: Get PrettyTables
+        run: git clone --depth 1 https://github.com/ronisbr/PrettyTables.jl.git "$RUNNER_TEMP/PrettyTables.jl"
+      - name: Let PrettyTables use this version
+        # Its compat doesn't allow our next breaking version until that is released.
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Project.toml)
+          project="$RUNNER_TEMP/PrettyTables.jl/Project.toml"
+          sed -i "/^\[compat\]/,/^\[/ s/^OpenDocumentSpreadsheets = .*/OpenDocumentSpreadsheets = \"$version\"/" "$project"
+          grep "^OpenDocumentSpreadsheets = \"$version\"$" "$project"
+      - name: Test PrettyTables
+        run: |
+          julia -e '
+            using Pkg
+            Pkg.activate(; temp=true)
+            Pkg.develop([
+                PackageSpec(path=pwd()),
+                PackageSpec(path=joinpath(ENV["RUNNER_TEMP"], "PrettyTables.jl")),
+            ])
+            Pkg.test("PrettyTables")'
+
   # The docs are built and deployed by Documentation.yml.
   docs-links:
     # Checks the docs' external links. Other sites go down or move, so a failure here is a

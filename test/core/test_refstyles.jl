@@ -14,9 +14,18 @@ end
 
 @testset "printing: LibreOffice's notation" begin
     # LibreOffice's FORMULA() output for `=<ref>`, without the leading "=", for each sheet
-    lo = Dict("Plain" => "Plain.A1", "My sheet" => "'My sheet'.A1", "It's" => "'It''s'.A1",
-              "a.b" => "'a.b'.A1", "1st" => "'1st'.A1", "A1" => "'A1'.A1", "x-y" => "'x-y'.A1",
-              "Ünï" => "Ünï.A1", "R1C1" => "'R1C1'.A1", "sheet!x" => "'sheet!x'.A1")
+    lo = Dict(
+        "Plain" => "Plain.A1",
+        "My sheet" => "'My sheet'.A1",
+        "It's" => "'It''s'.A1",
+        "a.b" => "'a.b'.A1",
+        "1st" => "'1st'.A1",
+        "A1" => "'A1'.A1",
+        "x-y" => "'x-y'.A1",
+        "Ünï" => "Ünï.A1",
+        "R1C1" => "'R1C1'.A1",
+        "sheet!x" => "'sheet!x'.A1",
+    )
     for (sheet, text) in lo
         r = SheetCore.SheetCellRef{OD}(sheet, SheetCore.CellRef("A1"))
         @test string(r) == text
@@ -27,23 +36,34 @@ end
         abs = "\$" * replace(text, ".A1" => ".\$A\$1")
         @test SheetCore.SheetCellRef{OD}(abs) == r
         # the same reference in Excel style quotes the same way, with `!`
-        @test string(SheetCore.SheetCellRef{XL}(sheet, SheetCore.CellRef("A1"))) == replace(text, r"\.A1$" => "!A1")
+        @test string(SheetCore.SheetCellRef{XL}(sheet, SheetCore.CellRef("A1"))) ==
+            replace(text, r"\.A1$" => "!A1")
     end
     ms = "My sheet"
-    @test string(SheetCore.SheetCellRange{OD}(ms, SheetCore.CellRange("A1:B2"))) == "'My sheet'.A1:B2"
-    @test string(SheetCore.SheetColumnRange{OD}(ms, SheetCore.ColumnRange("A:C"))) == "'My sheet'.A:C"
-    @test string(SheetCore.SheetColumnRange{OD}(ms, SheetCore.ColumnRange("A:A"))) == "'My sheet'.A:A"
-    @test string(SheetCore.SheetRowRange{OD}(ms, SheetCore.RowRange("2:4"))) == "'My sheet'.2:4"
-    nc = SheetCore.NonContiguousRange{OD}(ms, Union{SheetCore.CellRef,SheetCore.CellRange}[
-        SheetCore.CellRange("A1:A2"), SheetCore.CellRange("B1:B2")])
+    @test string(SheetCore.SheetCellRange{OD}(ms, SheetCore.CellRange("A1:B2"))) ==
+        "'My sheet'.A1:B2"
+    @test string(SheetCore.SheetColumnRange{OD}(ms, SheetCore.ColumnRange("A:C"))) ==
+        "'My sheet'.A:C"
+    @test string(SheetCore.SheetColumnRange{OD}(ms, SheetCore.ColumnRange("A:A"))) ==
+        "'My sheet'.A:A"
+    @test string(SheetCore.SheetRowRange{OD}(ms, SheetCore.RowRange("2:4"))) ==
+        "'My sheet'.2:4"
+    nc = SheetCore.NonContiguousRange{OD}(
+        ms,
+        Union{SheetCore.CellRef,SheetCore.CellRange}[
+            SheetCore.CellRange("A1:A2"), SheetCore.CellRange("B1:B2")
+        ],
+    )
     @test string(nc) == "'My sheet'.A1:A2~'My sheet'.B1:B2"
-    @test string(SheetCore.NonContiguousRange{XL}(ms, nc.rng)) == "'My sheet'!A1:A2,'My sheet'!B1:B2"
+    @test string(SheetCore.NonContiguousRange{XL}(ms, nc.rng)) ==
+        "'My sheet'!A1:A2,'My sheet'!B1:B2"
 end
 
 @testset "parsing in ODFStyle" begin
     P(s) = SheetCore.parse_sheet_ref(OD, s)
     # every form LibreOffice was seen to write
-    @test P("'My sheet'.A1:B2") == SheetCore.SheetCellRange{OD}("My sheet", SheetCore.CellRange("A1:B2"))
+    @test P("'My sheet'.A1:B2") ==
+        SheetCore.SheetCellRange{OD}("My sheet", SheetCore.CellRange("A1:B2"))
     @test P("'My sheet'.A1:'My sheet'.B2") == P("'My sheet'.A1:B2")
     @test P("\$'My sheet'.\$A\$1:\$B\$2") == P("'My sheet'.A1:B2")
     @test P("'My sheet'.A:C") isa SheetCore.SheetColumnRange{OD}
@@ -109,7 +129,9 @@ end
 @testset "OpenDocumentSpreadsheets binds the ODF style" begin
     @test OpenDocumentSpreadsheets.SheetCellRef === SheetCore.SheetCellRef{OD}
     @test string(OpenDocumentSpreadsheets.SheetCellRef("Sheet1!A1")) == "Sheet1.A1"
-    @test string(OpenDocumentSpreadsheets.SheetCellRange("'My sheet'.A1:'My sheet'.B2")) == "'My sheet'.A1:B2"
-    @test string(OpenDocumentSpreadsheets.parse_sheet_ref("Data!A1,Data!C3")) == "Data.A1~Data.C3"
+    @test string(OpenDocumentSpreadsheets.SheetCellRange("'My sheet'.A1:'My sheet'.B2")) ==
+        "'My sheet'.A1:B2"
+    @test string(OpenDocumentSpreadsheets.parse_sheet_ref("Data!A1,Data!C3")) ==
+        "Data.A1~Data.C3"
     @test OpenDocumentSpreadsheets.NonContiguousRange === SheetCore.NonContiguousRange{OD}
 end

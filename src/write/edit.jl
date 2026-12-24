@@ -7,7 +7,11 @@
 # can patch the file.
 
 function _require_writable(xf::ODSFile, what::AbstractString)
-    xf.writable || throw(ODSError("Can't $what: the file is read-only. Open it with `openods(…; mode=\"rw\")`, or start one with `newods()`."))
+    xf.writable || throw(
+        ODSError(
+            "Can't $what: the file is read-only. Open it with `openods(…; mode=\"rw\")`, or start one with `newods()`.",
+        ),
+    )
     _require_whole(xf, what)
     return nothing
 end
@@ -18,9 +22,14 @@ function _require_writable(ws::Worksheet, what::AbstractString)
 end
 
 # A file whose model a structural edit left half-changed is not edited or saved (`_all_or_nothing`).
-_require_whole(xf::ODSFile, what::AbstractString) = xf.broken === nothing ||
-    throw(ODSError("Can't $what: $(xf.broken) failed part-way, so the file's contents in memory are " *
-                   "only partly changed. The file on disk is as it was: open it again."))
+function _require_whole(xf::ODSFile, what::AbstractString)
+    return xf.broken === nothing || throw(
+        ODSError(
+            "Can't $what: $(xf.broken) failed part-way, so the file's contents in memory are " *
+            "only partly changed. The file on disk is as it was: open it again.",
+        ),
+    )
+end
 
 # Runs the changing part of a structural edit (`what`, as "`insertRows`"): one that fails part-way
 # leaves the model half-changed, so the file is marked and refuses edits and saves from then on.
@@ -49,9 +58,20 @@ sh["A2"] = "Paper"; sh["B2"] = 12.5
 writeods("results.ods", ods; overwrite = true)
 ```
 """
-function newods(sheetname::AbstractString = "")
-    xf = ODSFile("blank.ods", nothing, "", DEFAULT_ODF_VERSION, StyleIndex(), Worksheet[], NameDef[],
-                 SheetCore.DEFAULT_NULL_DATE, true, true, nothing)
+function newods(sheetname::AbstractString="")
+    xf = ODSFile(
+        "blank.ods",
+        nothing,
+        "",
+        DEFAULT_ODF_VERSION,
+        StyleIndex(),
+        Worksheet[],
+        NameDef[],
+        SheetCore.DEFAULT_NULL_DATE,
+        true,
+        true,
+        nothing,
+    )
     addsheet!(xf, isempty(sheetname) ? "Sheet1" : sheetname)
     return xf
 end
@@ -62,7 +82,11 @@ const _BAD_SHEETNAME_CHARS = ('[', ']', '*', '?', ':', '/', '\\')
 function _check_sheetname(xf::ODSFile, name::AbstractString)
     isempty(name) && throw(ODSError("A sheet name can't be empty."))
     for c in _BAD_SHEETNAME_CHARS
-        occursin(c, name) && throw(ODSError("The sheet name `$name` holds `$c`, which LibreOffice does not allow in sheet names."))
+        occursin(c, name) && throw(
+            ODSError(
+                "The sheet name `$name` holds `$c`, which LibreOffice does not allow in sheet names.",
+            ),
+        )
     end
     (startswith(name, '\'') || endswith(name, '\'')) &&
         throw(ODSError("A sheet name can't start or end with an apostrophe: `$name`."))
@@ -83,7 +107,7 @@ costs["A1"] = "Month"
 sheetnames(ods)           # ["Income", "Costs"]
 ```
 """
-function addsheet!(xf::ODSFile, name::AbstractString = "")
+function addsheet!(xf::ODSFile, name::AbstractString="")
     _require_writable(xf, "add a sheet")
     if isempty(name)
         n = length(_sheets(xf)) + 1
@@ -93,7 +117,16 @@ function addsheet!(xf::ODSFile, name::AbstractString = "")
         name = "Sheet$n"
     end
     _check_sheetname(xf, name)
-    ws = Worksheet(xf, String(name), length(_sheets(xf)) + 1, nothing, true, SheetStore(), nothing, ReentrantLock())
+    ws = Worksheet(
+        xf,
+        String(name),
+        length(_sheets(xf)) + 1,
+        nothing,
+        true,
+        SheetStore(),
+        nothing,
+        ReentrantLock(),
+    )
     push!(xf.sheets, ws)
     return ws
 end
@@ -103,15 +136,18 @@ end
 #
 
 function _mark_dirty!(ws::Worksheet, row::Int, col::Int)
-    ws.entry === nothing && return
+    ws.entry === nothing && return nothing
     push!(get!(Vector{Int}, ws.dirty, row), col)
-    return
+    return nothing
 end
 
 # Sets one cell to `v`, keeping a merge anchor's spans and, when it fits, the cell's style.
 function _set_cell!(ws::Worksheet, row::Int, col::Int, v)
-    (1 <= row <= SheetCore.MAX_ROWS && 1 <= col <= SheetCore.MAX_COLS) ||
-        throw(ODSError("Cell ($row, $col) is outside the sheet (at most $(SheetCore.MAX_ROWS) rows and $(SheetCore.MAX_COLS) columns)."))
+    (1 <= row <= SheetCore.MAX_ROWS && 1 <= col <= SheetCore.MAX_COLS) || throw(
+        ODSError(
+            "Cell ($row, $col) is outside the sheet (at most $(SheetCore.MAX_ROWS) rows and $(SheetCore.MAX_COLS) columns).",
+        ),
+    )
     s = _cached_store(ws)
     isempty(s.arrays) || _clear_arrays!(s, row:row, col:col, "Writing to")
     old = cell_data(s, row, col)
@@ -119,10 +155,23 @@ function _set_cell!(ws::Worksheet, row::Int, col::Int, v)
     d = if old === nothing
         (v === missing || v === nothing) && return v      # nothing to remove
         style, covered, cs, rs = _empty_cell_base(ws, row, col)
-        encode_value(v, choose_style(styles, style, v), s.pool; colspan = cs, rowspan = rs, covered = covered != 0)
+        encode_value(
+            v,
+            choose_style(styles, style, v),
+            s.pool;
+            colspan=cs,
+            rowspan=rs,
+            covered=covered != 0,
+        )
     else
-        encode_value(v, choose_style(styles, old.style, v), s.pool; colspan = old.colspan, rowspan = old.rowspan,
-                     covered = (old.flags & F_COVERED) != 0)
+        encode_value(
+            v,
+            choose_style(styles, old.style, v),
+            s.pool;
+            colspan=old.colspan,
+            rowspan=old.rowspan,
+            covered=(old.flags & F_COVERED) != 0,
+        )
     end
     store_set!(s, row, col, d)
     get_odsfile(ws).changed = true
@@ -135,42 +184,60 @@ end
 # Array formulas
 #
 
-_covers(rows, cols, a::CellRange) = all(in(rows), row_number(a.start):row_number(a.stop)) &&
-                                    all(in(cols), column_number(a.start):column_number(a.stop))
+function _covers(rows, cols, a::CellRange)
+    return all(in(rows), row_number(a.start):row_number(a.stop)) &&
+           all(in(cols), column_number(a.start):column_number(a.stop))
+end
 
 # A write to rows × cols replaces the array formulas it covers whole, so they are dropped; one it
 # reaches only in part is an error, as LibreOffice refuses to change part of an array. `what`
 # begins the message ("Writing to", which the cells follow).
 function _clear_arrays!(s::SheetStore, rows, cols, what::AbstractString)
-    isempty(s.arrays) && return
+    isempty(s.arrays) && return nothing
     whole = 0
     for a in s.arrays
-        (any(in(rows), row_number(a.start):row_number(a.stop)) &&
-         any(in(cols), column_number(a.start):column_number(a.stop))) || continue
-        _covers(rows, cols, a) ||
-            throw(ODSError("$what $(_block_text(rows, cols)) would change only part of the array formula in $a: " *
-                           "LibreOffice doesn't allow that. Change or delete the whole array."))
+        (
+            any(in(rows), row_number(a.start):row_number(a.stop)) &&
+            any(in(cols), column_number(a.start):column_number(a.stop))
+        ) || continue
+        _covers(rows, cols, a) || throw(
+            ODSError(
+                "$what $(_block_text(rows, cols)) would change only part of the array formula in $a: " *
+                "LibreOffice doesn't allow that. Change or delete the whole array.",
+            ),
+        )
         whole += 1
     end
     whole == 0 || filter!(a -> !_covers(rows, cols, a), s.arrays)
-    return
+    return nothing
 end
 
 # Before a write to rows × cols: the array formulas it covers whole go, and one it reaches in part
 # is an error (before anything is written).
 function _clear_block_arrays!(ws::Worksheet, rows, cols)
     s = _cached_store(ws)
-    (isempty(s.arrays) || isempty(rows) || isempty(cols)) && return
+    (isempty(s.arrays) || isempty(rows) || isempty(cols)) && return nothing
     _clear_arrays!(s, rows, cols, "Writing to")
-    return
+    return nothing
 end
 
-_block_text(rows, cols) = length(rows) == 1 && length(cols) == 1 ? string(CellRef(first(rows), first(cols))) :
-    string(CellRef(minimum(rows), minimum(cols)), ':', CellRef(maximum(rows), maximum(cols)))
+function _block_text(rows, cols)
+    return if length(rows) == 1 && length(cols) == 1
+        string(CellRef(first(rows), first(cols)))
+    else
+        string(
+            CellRef(minimum(rows), minimum(cols)),
+            ':',
+            CellRef(maximum(rows), maximum(cols)),
+        )
+    end
+end
 
 # Writes the stored formula `f` as one array formula over rows × cols (ranges): the first cell holds
 # it, and the area's other cells are emptied (LibreOffice fills them when it calculates).
-function _set_array_formula!(ws::Worksheet, rows::UnitRange{Int}, cols::UnitRange{Int}, f::String)
+function _set_array_formula!(
+    ws::Worksheet, rows::UnitRange{Int}, cols::UnitRange{Int}, f::String
+)
     s = _cached_store(ws)
     _clear_arrays!(s, rows, cols, "The array formula in")
     for c in cols, r in rows
@@ -178,9 +245,11 @@ function _set_array_formula!(ws::Worksheet, rows::UnitRange{Int}, cols::UnitRang
     end
     _set_formula_cell!(ws, first(rows), first(cols), f)
     a = CellRange(CellRef(first(rows), first(cols)), CellRef(last(rows), last(cols)))
-    i = searchsortedfirst(s.arrays, a; by = x -> (row_number(x.start), column_number(x.start)))
+    i = searchsortedfirst(
+        s.arrays, a; by=x -> (row_number(x.start), column_number(x.start))
+    )
     insert!(s.arrays, i, a)
-    return
+    return nothing
 end
 
 """
@@ -225,14 +294,21 @@ function setdata!(ws::Worksheet, ref::CellRef, value)
     _require_writable(ws, "write to a cell")
     return _set_cell!(ws, row_number(ref), column_number(ref), value)
 end
-setdata!(ws::Worksheet, row::Integer, col::Integer, value) = setdata!(ws, CellRef(row, col), value)
+function setdata!(ws::Worksheet, row::Integer, col::Integer, value)
+    return setdata!(ws, CellRef(row, col), value)
+end
 
-function setdata!(ws::Worksheet, ref::CellRef, value::AbstractVector, dim::Integer = 2)
+function setdata!(ws::Worksheet, ref::CellRef, value::AbstractVector, dim::Integer=2)
     _require_writable(ws, "write to a cell")
-    dim in (1, 2) || throw(ODSError("`dim` must be 1 (down a column) or 2 (along a row), not $dim."))
+    dim in (1, 2) ||
+        throw(ODSError("`dim` must be 1 (down a column) or 2 (along a row), not $dim."))
     r, c = row_number(ref), column_number(ref)
     n = length(value)
-    dim == 2 ? _clear_block_arrays!(ws, r:r, c:c+n-1) : _clear_block_arrays!(ws, r:r+n-1, c:c)
+    if dim == 2
+        _clear_block_arrays!(ws, r:r, c:(c + n - 1))
+    else
+        _clear_block_arrays!(ws, r:(r + n - 1), c:c)
+    end
     for (k, x) in enumerate(value)
         dim == 2 ? _set_cell!(ws, r, c + k - 1, x) : _set_cell!(ws, r + k - 1, c, x)
     end
@@ -242,9 +318,11 @@ end
 function setdata!(ws::Worksheet, ref::CellRef, value::AbstractMatrix)
     _require_writable(ws, "write to a cell")
     r, c = row_number(ref), column_number(ref)
-    _clear_block_arrays!(ws, r:r+size(value, 1)-1, c:c+size(value, 2)-1)
+    _clear_block_arrays!(ws, r:(r + size(value, 1) - 1), c:(c + size(value, 2) - 1))
     for j in axes(value, 2), i in axes(value, 1)
-        _set_cell!(ws, r + i - first(axes(value, 1)), c + j - first(axes(value, 2)), value[i, j])
+        _set_cell!(
+            ws, r + i - first(axes(value, 1)), c + j - first(axes(value, 2)), value[i, j]
+        )
     end
     return value
 end
@@ -261,18 +339,34 @@ end
 function _set_block!(ws::Worksheet, rows, cols, value)
     _clear_block_arrays!(ws, rows, cols)
     if value isa AbstractMatrix
-        size(value) == (length(rows), length(cols)) ||
-            throw(ODSError("A $(size(value, 1))×$(size(value, 2)) matrix doesn't fit a $(length(rows))×$(length(cols)) range."))
+        size(value) == (length(rows), length(cols)) || throw(
+            ODSError(
+                "A $(size(value, 1))×$(size(value, 2)) matrix doesn't fit a $(length(rows))×$(length(cols)) range.",
+            ),
+        )
         for (j, c) in enumerate(cols), (i, r) in enumerate(rows)
-            _set_cell!(ws, r, c, value[first(axes(value, 1)) + i - 1, first(axes(value, 2)) + j - 1])
+            _set_cell!(
+                ws,
+                r,
+                c,
+                value[first(axes(value, 1)) + i - 1, first(axes(value, 2)) + j - 1],
+            )
         end
     elseif value isa AbstractVector
         if length(rows) == 1 && length(cols) == length(value)
-            for (k, c) in enumerate(cols); _set_cell!(ws, first(rows), c, value[firstindex(value) + k - 1]); end
+            for (k, c) in enumerate(cols)
+                _set_cell!(ws, first(rows), c, value[firstindex(value) + k - 1])
+            end
         elseif length(cols) == 1 && length(rows) == length(value)
-            for (k, r) in enumerate(rows); _set_cell!(ws, r, first(cols), value[firstindex(value) + k - 1]); end
+            for (k, r) in enumerate(rows)
+                _set_cell!(ws, r, first(cols), value[firstindex(value) + k - 1])
+            end
         else
-            throw(ODSError("A vector of $(length(value)) values doesn't fit a $(length(rows))×$(length(cols)) range: give a range of one row or one column of that length."))
+            throw(
+                ODSError(
+                    "A vector of $(length(value)) values doesn't fit a $(length(rows))×$(length(cols)) range: give a range of one row or one column of that length.",
+                ),
+            )
         end
     else
         for c in cols, r in rows
@@ -282,10 +376,23 @@ function _set_block!(ws::Worksheet, rows, cols, value)
     return value
 end
 
-setdata!(ws::Worksheet, s::SheetCellRef, value) = (do_sheet_names_match(ws, s); setdata!(ws, s.cellref, value))
-setdata!(ws::Worksheet, s::SheetCellRange, value) = (do_sheet_names_match(ws, s); setdata!(ws, s.rng, value))
-setdata!(ws::Worksheet, rng::Union{ColumnRange,RowRange,SheetColumnRange,SheetRowRange,NonContiguousRange}, value) =
-    throw(ODSError("Writing to whole columns, whole rows or lists of ranges is not supported; give a cell or a cell range."))
+function setdata!(ws::Worksheet, s::SheetCellRef, value)
+    return (do_sheet_names_match(ws, s); setdata!(ws, s.cellref, value))
+end
+function setdata!(ws::Worksheet, s::SheetCellRange, value)
+    return (do_sheet_names_match(ws, s); setdata!(ws, s.rng, value))
+end
+function setdata!(
+    ws::Worksheet,
+    rng::Union{ColumnRange,RowRange,SheetColumnRange,SheetRowRange,NonContiguousRange},
+    value,
+)
+    return throw(
+        ODSError(
+            "Writing to whole columns, whole rows or lists of ranges is not supported; give a cell or a cell range.",
+        ),
+    )
+end
 
 function setdata!(ws::Worksheet, ref::AbstractString, value)
     _require_writable(ws, "write to a cell")
@@ -298,7 +405,11 @@ function setdata!(ws::Worksheet, ref::AbstractString, value)
     typed === nothing || return setdata!(ws, typed, value)
     # a defined name, the sheet's or the file's, that refers to cells; a name can't read
     # as a reference, so references are tried first: they need no names read
-    dn = something(_find_name(_local_names(ws), ref), _find_name(_wb_names(get_odsfile(ws)), ref), Some(nothing))
+    dn = something(
+        _find_name(_local_names(ws), ref),
+        _find_name(_wb_names(get_odsfile(ws)), ref),
+        Some(nothing),
+    )
     dn === nothing && throw(ODSError("`$ref` is not a cell or cell range to write to."))
     v, _, isformula = _name_value(dn)
     (isformula || !is_defined_name_value_a_reference(v)) &&
@@ -306,25 +417,40 @@ function setdata!(ws::Worksheet, ref::AbstractString, value)
     # the cells the name refers to, on the sheet its reference names
     return setdata!(getsheet(get_odsfile(ws), v.sheet), v, value)
 end
-setdata!(ws::Worksheet, ref::AbstractString, value::AbstractVector, dim::Integer) =
-    setdata!(ws, CellRef(something(_plain_ref(ref), ref)), value, dim)
+function setdata!(ws::Worksheet, ref::AbstractString, value::AbstractVector, dim::Integer)
+    return setdata!(ws, CellRef(something(_plain_ref(ref), ref)), value, dim)
+end
 
 # indexed forms, as XLSX.jl
 _as_range(x::Integer) = x:x
 _as_range(x::AbstractVector{<:Integer}) = x
 _as_range(x::AbstractRange{<:Integer}) = x
 
-Base.setindex!(ws::Worksheet, v, ref::Union{AbstractString,CellRef,CellRange,SheetCellRef,SheetCellRange}) = setdata!(ws, ref, v)
-function Base.setindex!(ws::Worksheet, v::AbstractVector, ref::Union{AbstractString,CellRef}; dim::Integer = 2)
+function Base.setindex!(
+    ws::Worksheet,
+    v,
+    ref::Union{AbstractString,CellRef,CellRange,SheetCellRef,SheetCellRange},
+)
+    return setdata!(ws, ref, v)
+end
+function Base.setindex!(
+    ws::Worksheet, v::AbstractVector, ref::Union{AbstractString,CellRef}; dim::Integer=2
+)
     ref isa CellRef && return setdata!(ws, ref, v, dim)
     p = _plain_ref(ref)
     p !== nothing && is_valid_cellname(p) && return setdata!(ws, CellRef(p), v, dim)
     return setdata!(ws, ref, v)          # a range: the vector must fit it
 end
-function Base.setindex!(ws::Worksheet, v, r::Union{Integer,AbstractVector{<:Integer}}, c::Union{Integer,AbstractVector{<:Integer}})
+function Base.setindex!(
+    ws::Worksheet,
+    v,
+    r::Union{Integer,AbstractVector{<:Integer}},
+    c::Union{Integer,AbstractVector{<:Integer}},
+)
     _require_writable(ws, "write to a cell")
     if r isa Integer && c isa Integer
-        v isa AbstractArray && throw(ODSError("A single cell takes a single value, not a $(typeof(v))."))
+        v isa AbstractArray &&
+            throw(ODSError("A single cell takes a single value, not a $(typeof(v))."))
         return _set_cell!(ws, Int(r), Int(c), v)
     end
     return _set_block!(ws, _as_range(r), _as_range(c), v)
@@ -337,12 +463,18 @@ end
 # as the getters read them).
 const _SetIndex = Union{Integer,AbstractVector{<:Integer}}
 
-setdata!(ws::Worksheet, row::Integer, ::Colon, v::AbstractVector) = setdata!(ws, CellRef(row, 1), v, 2)
-setdata!(ws::Worksheet, ::Colon, col::Integer, v::AbstractVector) = setdata!(ws, CellRef(1, col), v, 1)
+function setdata!(ws::Worksheet, row::Integer, ::Colon, v::AbstractVector)
+    return setdata!(ws, CellRef(row, 1), v, 2)
+end
+function setdata!(ws::Worksheet, ::Colon, col::Integer, v::AbstractVector)
+    return setdata!(ws, CellRef(1, col), v, 1)
+end
 function setdata!(ws::Worksheet, rows::_SetIndex, ::Colon, v)
     _require_writable(ws, "write to a row")
     dim = get_dimension(ws)
-    return _set_block!(ws, _as_range(rows), column_number(dim.start):column_number(dim.stop), v)
+    return _set_block!(
+        ws, _as_range(rows), column_number(dim.start):column_number(dim.stop), v
+    )
 end
 function setdata!(ws::Worksheet, ::Colon, cols::_SetIndex, v)
     _require_writable(ws, "write to a column")
@@ -398,8 +530,14 @@ setFormula(sh, "D2:D4"; val = "=A2*2")                       # =A2*2, =A3*2, =A4
 setFormula(sh, "E2:E4"; val = "=A2:A4*B2:B4", array = true)  # one formula, three results
 ```
 """
-function setFormula(ws::Worksheet, ref::CellRef; val::AbstractString, raw::Bool = false, array::Bool = false,
-                    spill = nothing)
+function setFormula(
+    ws::Worksheet,
+    ref::CellRef;
+    val::AbstractString,
+    raw::Bool=false,
+    array::Bool=false,
+    spill=nothing,
+)
     _require_writable(ws, "write a formula")
     raw || (val = _structured_refs(val, ws, CellRange(ref, ref)))
     f = _stored_formula(val, raw, spill)
@@ -407,9 +545,17 @@ function setFormula(ws::Worksheet, ref::CellRef; val::AbstractString, raw::Bool 
     array ? _set_array_formula!(ws, r:r, c:c, f) : _set_formula_cell!(ws, r, c, f)
     return f
 end
-setFormula(ws::Worksheet, row::Integer, col::Integer; kw...) = setFormula(ws, CellRef(row, col); kw...)
-function setFormula(ws::Worksheet, rng::CellRange; val::AbstractString, raw::Bool = false, array::Bool = false,
-                    spill = nothing)
+function setFormula(ws::Worksheet, row::Integer, col::Integer; kw...)
+    return setFormula(ws, CellRef(row, col); kw...)
+end
+function setFormula(
+    ws::Worksheet,
+    rng::CellRange;
+    val::AbstractString,
+    raw::Bool=false,
+    array::Bool=false,
+    spill=nothing,
+)
     _require_writable(ws, "write a formula")
     rows = row_number(rng.start):row_number(rng.stop)
     if !raw && occursin('[', val)
@@ -426,7 +572,14 @@ function setFormula(ws::Worksheet, rng::CellRange; val::AbstractString, raw::Boo
     else
         _clear_block_arrays!(ws, rows, cols)
         for c in cols, r in rows
-            _set_formula_cell!(ws, r, c, rewrite_formula(f, CopyMove(r - first(rows), c - first(cols)), RefContext(ws.name)))
+            _set_formula_cell!(
+                ws,
+                r,
+                c,
+                rewrite_formula(
+                    f, CopyMove(r - first(rows), c - first(cols)), RefContext(ws.name)
+                ),
+            )
         end
     end
     return nothing
@@ -434,13 +587,22 @@ end
 
 # `val` as stored: checked, and translated from LibreOffice's notation unless `raw`.
 function _stored_formula(val::AbstractString, raw::Bool, spill)
-    spill === nothing ||
-        throw(ODSError("`spill` is not available: LibreOffice's array formulas fill a fixed range, and don't spill " *
-                       "into the cells next to them. Give the range the results fill and `array=true`, as in " *
-                       "`setFormula(sheet, \"E1:E3\"; val = \"=UNIQUE(A1:A9)\", array = true)`."))
+    spill === nothing || throw(
+        ODSError(
+            "`spill` is not available: LibreOffice's array formulas fill a fixed range, and don't spill " *
+            "into the cells next to them. Give the range the results fill and `array=true`, as in " *
+            "`setFormula(sheet, \"E1:E3\"; val = \"=UNIQUE(A1:A9)\", array = true)`.",
+        ),
+    )
     f = raw ? String(val) : ui_to_openformula(val)
-    raw && !occursin(r"^[A-Za-z][A-Za-z0-9_.-]*:=", f) && !startswith(f, "=") &&
-        throw(ODSError("A raw formula must start with its namespace and `=`, such as `of:=…`: got `$val`."))
+    raw &&
+        !occursin(r"^[A-Za-z][A-Za-z0-9_.-]*:=", f) &&
+        !startswith(f, "=") &&
+        throw(
+            ODSError(
+                "A raw formula must start with its namespace and `=`, such as `of:=…`: got `$val`.",
+            ),
+        )
     _check_xml_text(f)
     return f
 end
@@ -450,14 +612,25 @@ function _set_formula_cell!(ws::Worksheet, r::Int, c::Int, f::String)
     s = _cached_store(ws)
     isempty(s.arrays) || _clear_arrays!(s, r:r, c:c, "Writing a formula to")
     old = cell_data(s, r, c)
-    style, covered, cs, rs = old === nothing ? _empty_cell_base(ws, r, c) :
+    style, covered, cs, rs = if old === nothing
+        _empty_cell_base(ws, r, c)
+    else
         (old.style, old.flags & F_COVERED, old.colspan, old.rowspan)
+    end
     d = CellData(CK_EMPTY, covered, style, UInt64(0), NO_TEXT, intern!(s.pool, f), cs, rs)
     store_set!(s, r, c, d)
     get_odsfile(ws).changed = true
     _after_cell_edit!(ws, r, c, old, d)
     _mark_dirty!(ws, r, c)
-    return
+    return nothing
+end
+function setFormula(
+    ws::Worksheet, ref::Union{AbstractString,CellRef,CellRange}, val::AbstractString; kw...
+)
+    return setFormula(ws, ref; val, kw...)
+end
+function setFormula(ws::Worksheet, row::Integer, col::Integer, val::AbstractString; kw...)
+    return setFormula(ws, row, col; val, kw...)
 end
 function setFormula(ws::Worksheet, ref::AbstractString; kw...)
     p = _plain_ref(ref)
@@ -469,5 +642,5 @@ function setFormula(ws::Worksheet, ref::AbstractString; kw...)
     do_sheet_names_match(ws, typed)
     typed isa SheetCellRef && return setFormula(ws, typed.cellref; kw...)
     typed isa SheetCellRange && return setFormula(ws, typed.rng; kw...)
-    throw(ODSError("`$ref` is not a cell or cell range for a formula."))
+    return throw(ODSError("`$ref` is not a cell or cell range for a formula."))
 end

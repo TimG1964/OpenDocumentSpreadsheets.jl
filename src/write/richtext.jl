@@ -22,7 +22,8 @@ function _run_props(st::StyleIndex, run::RichTextRun)
     for kv in _under_props(a)
         push!(ch, kv)
     end
-    get(a, :strike, false) in (true, 1) && push!(ch, _STRIKE_KEYS[1] => "solid", _STRIKE_KEYS[2] => "single")
+    get(a, :strike, false) in (true, 1) &&
+        push!(ch, _STRIKE_KEYS[1] => "solid", _STRIKE_KEYS[2] => "single")
     v = get(a, :vertAlign, nothing)
     v == "superscript" && push!(ch, "style:text-position" => "super 58%")       # LibreOffice's
     v == "subscript" && push!(ch, "style:text-position" => "sub 58%")
@@ -38,7 +39,18 @@ function _run_props(st::StyleIndex, run::RichTextRun)
     io = IOBuffer()
     for (k, val) in ch
         val === nothing && continue
-        print(io, ' ', k, "=\"", k == "style:font-name" || startswith(k, "style:font-name-") ? val : sprint(_escape_attr, val), '"')
+        print(
+            io,
+            ' ',
+            k,
+            "=\"",
+            if k == "style:font-name" || startswith(k, "style:font-name-")
+                val
+            else
+                sprint(_escape_attr, val)
+            end,
+            '"',
+        )
     end
     return String(take!(io))
 end
@@ -46,7 +58,7 @@ end
 # The text style holding `props`: its name, one per set of properties.
 function _text_style!(st::StyleIndex, props::String)
     i = findfirst(==(props), st.texts)
-    i === nothing && (push!(st.texts, props); i = length(st.texts))
+    i === nothing && (push!(st.texts, props); i=length(st.texts))
     return "TR$i"
 end
 
@@ -55,7 +67,14 @@ function text_styles_xml(st::StyleIndex)
     isempty(st.texts) && return ""
     io = IOBuffer()
     for (i, p) in enumerate(st.texts)
-        print(io, "<style:style style:name=\"TR", i, "\" style:family=\"text\"><style:text-properties", p, "/></style:style>")
+        print(
+            io,
+            "<style:style style:name=\"TR",
+            i,
+            "\" style:family=\"text\"><style:text-properties",
+            p,
+            "/></style:style>",
+        )
     end
     return String(take!(io))
 end
@@ -63,12 +82,12 @@ end
 # A run's text: escaped, its runs of spaces and tabs as `_write_paragraphs` writes them.
 # Its spaces by its place in the paragraph: a padding character on a side that is not the paragraph's
 # edge makes a single space there plain, as `_write_paragraphs` writes one inside a paragraph.
-function _run_text(io::IO, s::AbstractString; atstart::Bool = true, atend::Bool = true)
-    isempty(s) && return
+function _run_text(io::IO, s::AbstractString; atstart::Bool=true, atend::Bool=true)
+    isempty(s) && return nothing
     t = sprint(_write_paragraphs, (atstart ? "" : "x") * s * (atend ? "" : "x"))     # "<text:p>…</text:p>"
     a = ncodeunits("<text:p>") + 1 + (atstart ? 0 : 1)
     b = ncodeunits(t) - ncodeunits("</text:p>") - (atend ? 0 : 1)
-    print(io, SubString(t, a, prevind(t, b + 1)))
+    return print(io, SubString(t, a, prevind(t, b + 1)))
 end
 
 # The paragraphs of a rich string: a paragraph per line, a span per run with attributes.
@@ -77,7 +96,8 @@ function _rich_paragraphs(st::StyleIndex, rts::RichTextString)
     for run in rts.runs
         props = _run_props(st, run)
         name = isempty(props) ? "" : _text_style!(st, props)
-        for (k, part) in enumerate(eachsplit(replace(run.text, "\r\n" => "\n", '\r' => '\n'), '\n'))
+        for (k, part) in
+            enumerate(eachsplit(replace(run.text, "\r\n" => "\n", '\r' => '\n'), '\n'))
             k > 1 && push!(paras, Tuple{String,String}[])
             isempty(part) || push!(paras[end], (String(part), name))
         end
@@ -91,7 +111,7 @@ function _rich_paragraphs(st::StyleIndex, rts::RichTextString)
         print(io, "<text:p>")
         for (i, (t, name)) in enumerate(pieces)
             isempty(name) || print(io, "<text:span text:style-name=\"", name, "\">")
-            _run_text(io, t; atstart = i == 1, atend = i == length(pieces))
+            _run_text(io, t; atstart=i == 1, atend=i == length(pieces))
             isempty(name) || print(io, "</text:span>")
         end
         print(io, "</text:p>")
@@ -101,8 +121,15 @@ end
 
 # The attributes `setFont` can give a whole cell: all but super- and subscript, an underline's colour
 # and underlines other than single and double.
-_cell_font_atts(a) = a === nothing ||
-    all(k -> k === :vertAlign ? a[k] == "baseline" : k === :under ? _underline(a[k]) in (nothing, :sng, :dbl) : k !== :underColor, keys(a))
+function _cell_font_atts(a)
+    return a === nothing || all(k -> if k === :vertAlign
+        a[k] == "baseline"
+    elseif k === :under
+        _underline(a[k]) in (nothing, :sng, :dbl)
+    else
+        k !== :underColor
+    end, keys(a))
+end
 
 # A rich string written to cell (r, c), as XLSX.jl writes one: a single run (or runs without
 # attributes) as plain text, the run's attributes the cell's font; more as spans.
@@ -131,7 +158,16 @@ function _set_cell!(ws::Worksheet, row::Int, col::Int, rts::RichTextString)
     st = get_odsfile(ws).styles
     push!(st.rich, _rich_paragraphs(st, rts))
     push!(st.richinfo, ("", _text_of(s.pool, d)::String))                          # a rich string: no link
-    new = CellData(CK_STRING, (d.flags & F_COVERED) | F_RICH, d.style, UInt64(length(st.rich)), d.text, NO_TEXT, d.colspan, d.rowspan)
+    new = CellData(
+        CK_STRING,
+        (d.flags & F_COVERED) | F_RICH,
+        d.style,
+        UInt64(length(st.rich)),
+        d.text,
+        NO_TEXT,
+        d.colspan,
+        d.rowspan,
+    )
     store_set!(s, row, col, new)
     _after_cell_edit!(ws, row, col, d, new)
     return rts
@@ -156,14 +192,23 @@ function _text_atts(p::Dict{String,String})
             rgb === nothing || push!(a, :underColor => rgb)
         end
     end
-    (get(p, "style:text-line-through-style", "none") != "none" || get(p, "style:text-line-through-type", "none") != "none") &&
-        push!(a, :strike => true)
+    (
+        get(p, "style:text-line-through-style", "none") != "none" ||
+        get(p, "style:text-line-through-type", "none") != "none"
+    ) && push!(a, :strike => true)
     pos = get(p, "style:text-position", nothing)
     if pos !== nothing
         f = split(pos)
         e = isempty(f) ? "0%" : f[1]
-        e == "super" || (endswith(e, "%") && something(tryparse(Float64, chop(e)), 0.0) > 0) ? push!(a, :vertAlign => "superscript") :
-        e == "sub" || (endswith(e, "%") && something(tryparse(Float64, chop(e)), 0.0) < 0) ? push!(a, :vertAlign => "subscript") : nothing
+        if e == "super" ||
+            (endswith(e, "%") && something(tryparse(Float64, chop(e)), 0.0) > 0)
+            push!(a, :vertAlign => "superscript")
+        elseif e == "sub" ||
+            (endswith(e, "%") && something(tryparse(Float64, chop(e)), 0.0) < 0)
+            push!(a, :vertAlign => "subscript")
+        else
+            nothing
+        end
     end
     c = get(p, "fo:color", nothing)
     if c !== nothing
@@ -180,18 +225,16 @@ function _text_atts(p::Dict{String,String})
     return isempty(a) ? nothing : a
 end
 
-
 # The runs of a cell's paragraphs (`text:p` elements' XML), each span's attributes from `styles`. A line
 # break between paragraphs starts the next paragraph's first run; runs alike are joined.
 function _paragraph_runs(paras::AbstractString, styles)
-    doc = parse(XML.Node, "<r" * _xmlns(("text", "xlink")) * ">" *
-                          String(paras) * "</r>")
+    doc = parse(XML.Node, "<r" * _xmlns(("text", "xlink")) * ">" * String(paras) * "</r>")
     root = only(c for c in XML.children(doc) if XML.nodetype(c) === XML.Element)
     runs = Tuple{String,Union{Nothing,Vector{Pair{Symbol,Any}}}}[]
     pending = Ref(0)                                  # line breaks waiting for the next text
     function add!(t, a)
-        isempty(t) && return
-        pending[] > 0 && (t = repeat("\n", pending[]) * t; pending[] = 0)
+        isempty(t) && return nothing
+        pending[] > 0 && (t=repeat("\n", pending[]) * t; pending[]=0)
         if !isempty(runs) && runs[end][2] == a
             runs[end] = (runs[end][1] * t, a)
         else
@@ -207,7 +250,11 @@ function _paragraph_runs(paras::AbstractString, styles)
                 tg = XML.tag(c)
                 if tg == "text:span"
                     nm = get(attrs(c), "text:style-name", nothing)
-                    sa = nm === nothing ? nothing : _text_atts(get(styles, nm, Dict{String,String}()))
+                    sa = if nm === nothing
+                        nothing
+                    else
+                        _text_atts(get(styles, nm, Dict{String,String}()))
+                    end
                     walk(c, sa === nothing ? a : sa)
                 elseif tg == "text:s"
                     add!(repeat(" ", _space_count(get(attrs(c), "text:c", nothing))), a)
@@ -239,10 +286,18 @@ function _file_text_styles(xf)
     st = xf.styles
     st.filetexts[1] === nothing || return st.filetexts[1]
     d = Dict{String,Dict{String,String}}()
-    src = xf.container === nothing ? "" : xf.container.zip === nothing ? xf.content : read_part_text(xf.container, "content.xml")
+    src = if xf.container === nothing
+        ""
+    elseif xf.container.zip === nothing
+        xf.content
+    else
+        read_part_text(xf.container, "content.xml")
+    end
     b = findfirst("<office:body", src)
     head = b === nothing ? src : SubString(src, 1, first(b))
-    for m in eachmatch(r"<style:style\b[^>]*\bstyle:family=\"text\"[^>]*>.*?</style:style>"s, head)
+    for m in eachmatch(
+        r"<style:style\b[^>]*\bstyle:family=\"text\"[^>]*>.*?</style:style>"s, head
+    )
         nm = _tag_attr(m.match, "style:name")
         nm === nothing && continue
         tp = match(r"<style:text-properties\b[^>]*>", m.match)
@@ -253,7 +308,12 @@ function _file_text_styles(xf)
 end
 
 # The attributes in `p` (a start tag, or attributes alone), unescaped.
-_props_dict(p::AbstractString) = Dict{String,String}(String(m.captures[1]) => _unquote_attr(m.captures[2]) for m in eachmatch(_ATTR_RX, p))
+function _props_dict(p::AbstractString)
+    return Dict{String,String}(
+        String(m.captures[1]) => _unquote_attr(m.captures[2]) for
+        m in eachmatch(_ATTR_RX, p)
+    )
+end
 
 """
     getRichTextString(sheet, ref) -> Union{RichTextString, Nothing}
@@ -285,11 +345,14 @@ function getRichTextString(ws::Worksheet, ref::CellRef)
     return _rich_string(runs)
 end
 getRichTextString(ws::Worksheet, ref::AbstractString) = getRichTextString(ws, CellRef(ref))
-getRichTextString(ws::Worksheet, row::Integer, col::Integer) = getRichTextString(ws, CellRef(row, col))
+function getRichTextString(ws::Worksheet, row::Integer, col::Integer)
+    return getRichTextString(ws, CellRef(row, col))
+end
 function getRichTextString(xf::ODSFile, ref::AbstractString)
     s = replace(String(ref), '!' => '.')
     i = findlast('.', s)
-    i === nothing && throw(ODSError("Give the sheet and cell: \"Sheet1!A1\" or \"Sheet1.A1\"."))
+    i === nothing &&
+        throw(ODSError("Give the sheet and cell: \"Sheet1!A1\" or \"Sheet1.A1\"."))
     sheet = strip(s[1:prevind(s, i)], '\'')
     return getRichTextString(xf[String(sheet)], CellRef(s[nextind(s, i):end]))
 end
@@ -311,44 +374,15 @@ function _file_rich(ws::Worksheet)
     ws.filerich === nothing || return ws.filerich
     runs = Tuple{Int,Int,Int,Int,String,String}[]
     if ws.entry !== nothing
-        node = ws.entry.node
-        src = parent(XML.sourcetext(node))
-        row = Ref(0)
-        walk(n::XML.LazyNode) = begin
-            cur = XML.Cursor(n)
-            XML.next!(cur)
-            XML.for_each_child!(cur) do ch
-                XML.nodetype(ch) === XML.Element || return
-                t = XML.tag(ch)
-                if t == "table:table-row"
-                    nrows = min(_repeat_attr(ch, "table:number-rows-repeated"), SheetCore.MAX_ROWS - row[])
-                    r0 = row[] + 1
-                    row[] += nrows
-                    rc = XML.Cursor(XML.LazyNode(ch))
-                    XML.next!(rc)
-                    col = 0
-                    XML.for_each_child!(rc) do cc
-                        XML.nodetype(cc) === XML.Element || return
-                        if XML.tag(cc) in ("table:table-cell", "table:covered-table-cell")
-                            k = _repeat_attr(cc, "table:number-columns-repeated")
-                            cl = XML.LazyNode(cc)
-                            sp = XML.sourcespan(cl)
-                            if occursin("<text:span", SubString(src, first(sp), last(sp)))
-                                paras = String(_cell_paras(src, cl))
-                                text = join(t for (t, _) in _paragraph_runs(paras, Dict{String,Dict{String,String}}()))
-                                push!(runs, (r0, nrows, col + 1, k, paras, text))
-                            end
-                            col += k
-                        end
-                        XML.skip_element!(cc)
-                    end
-                elseif t in _ROW_CONTAINERS
-                    walk(XML.LazyNode(ch))
-                end
-                XML.skip_element!(ch)
-            end
+        _each_file_cell(ws.entry.node, "<text:span") do cell, src, rows, cols
+            paras = String(_cell_paras(src, cell))
+            text = join(
+                t for (t, _) in _paragraph_runs(paras, Dict{String,Dict{String,String}}())
+            )
+            return push!(
+                runs, (first(rows), length(rows), first(cols), length(cols), paras, text)
+            )
         end
-        walk(node)
     end
     ws.filerich = runs
     return runs

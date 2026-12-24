@@ -46,14 +46,27 @@ const _VISIBLE = "visible"
 _start(r::ColFormat) = Int(r.col)
 _start(r::RowFormat) = Int(r.row)
 _stop(r::Union{ColFormat,RowFormat}) = _start(r) + Int(r.count) - 1
-_respan(r::ColFormat, a::Integer, n::Integer) = ColFormat(a, n, r.style, r.default, r.visibility)
-_respan(r::RowFormat, a::Integer, n::Integer) = RowFormat(a, n, r.style, r.default, r.visibility, r.ncells)
+function _respan(r::ColFormat, a::Integer, n::Integer)
+    return ColFormat(a, n, r.style, r.default, r.visibility)
+end
+function _respan(r::RowFormat, a::Integer, n::Integer)
+    return RowFormat(a, n, r.style, r.default, r.visibility, r.ncells)
+end
 _blank(::Type{ColFormat}, a::Integer, n::Integer) = ColFormat(a, n, "", -1, _VISIBLE)
 _blank(::Type{RowFormat}, a::Integer, n::Integer) = RowFormat(a, n, "", -1, _VISIBLE, 0)
-_same_format(a::ColFormat, b::ColFormat) = a.style == b.style && a.default == b.default && a.visibility == b.visibility
-_same_format(a::RowFormat, b::RowFormat) = a.style == b.style && a.default == b.default && a.visibility == b.visibility && a.ncells == b.ncells
+function _same_format(a::ColFormat, b::ColFormat)
+    return a.style == b.style && a.default == b.default && a.visibility == b.visibility
+end
+function _same_format(a::RowFormat, b::RowFormat)
+    return a.style == b.style &&
+           a.default == b.default &&
+           a.visibility == b.visibility &&
+           a.ncells == b.ncells
+end
 _isblank(r::ColFormat) = isempty(r.style) && r.default < 0 && r.visibility == _VISIBLE
-_isblank(r::RowFormat) = isempty(r.style) && r.default < 0 && r.visibility == _VISIBLE && r.ncells == 0
+function _isblank(r::RowFormat)
+    return isempty(r.style) && r.default < 0 && r.visibility == _VISIBLE && r.ncells == 0
+end
 
 """
     LineGroup(first, last, depth, display)
@@ -97,11 +110,29 @@ mutable struct SheetFormats
     title_rows::Union{Nothing,UnitRange{Int}}
     title_cols::Union{Nothing,UnitRange{Int}}
 end
-SheetFormats() = SheetFormats(RowData[], ColFormat[], RowFormat[], false, UnitRange{Int}[],
-                              Tuple{UnitRange{Int},UnitRange{Int}}[], LineGroup[], LineGroup[], false, nothing, nothing)
+function SheetFormats()
+    return SheetFormats(
+        RowData[],
+        ColFormat[],
+        RowFormat[],
+        false,
+        UnitRange{Int}[],
+        Tuple{UnitRange{Int},UnitRange{Int}}[],
+        LineGroup[],
+        LineGroup[],
+        false,
+        nothing,
+        nothing,
+    )
+end
 
 # Whether formats changed since the sheet was read.
-_formats_touched(f::SheetFormats) = f.cols_touched || !isempty(f.rows_touched) || !isempty(f.rects) || f.groups_touched
+function _formats_touched(f::SheetFormats)
+    return f.cols_touched ||
+           !isempty(f.rows_touched) ||
+           !isempty(f.rects) ||
+           f.groups_touched
+end
 
 #
 # Run lists
@@ -143,7 +174,9 @@ end
 Replace the runs over `a:b` by `f(run)` (each run cut to `a:b` first), extending the list with
 blank runs where it ends before `b`. Alike neighbours are merged.
 """
-function set_formats!(f::Function, v::Vector{T}, a::Int, b::Int) where {T<:Union{ColFormat,RowFormat}}
+function set_formats!(
+    f::Function, v::Vector{T}, a::Int, b::Int
+) where {T<:Union{ColFormat,RowFormat}}
     stop = isempty(v) ? 0 : _stop(v[end])
     stop < b && push!(v, _blank(T, stop + 1, b - stop))
     i = _fmt_index(v, a)
@@ -152,7 +185,8 @@ function set_formats!(f::Function, v::Vector{T}, a::Int, b::Int) where {T<:Union
     while j <= length(v) && _start(v[j]) <= b
         r = v[j]
         _start(r) < a && push!(out, _respan(r, _start(r), a - _start(r)))
-        lo = max(_start(r), a); hi = min(_stop(r), b)
+        lo = max(_start(r), a)
+        hi = min(_stop(r), b)
         push!(out, f(_respan(r, lo, hi - lo + 1)))
         _stop(r) > b && push!(out, _respan(r, b + 1, _stop(r) - b))
         j += 1
@@ -173,7 +207,8 @@ function _runs_minus(runs::Vector{CellRun}, vals::Vector{CellRun})
     out = CellRun[]
     j = 1
     for r in runs
-        a = Int(r.col); b = _lastcol(r)
+        a = Int(r.col)
+        b = _lastcol(r)
         while j <= length(vals) && _lastcol(vals[j]) < a
             j += 1
         end
@@ -211,16 +246,19 @@ function read_formats(node::XML.LazyNode{String}, styles::StyleIndex, store::She
     nextrow = 1
     runs = CellRun[]
     open = Tuple{Int,Int,Bool,Bool}[]     # groups being read: (depth in the XML, first line, rows?, display)
-    endgroups!(d) = while !isempty(open) && abs(open[end][1]) >= d
-        xd, a, isrow, disp = pop!(open)
-        last = isrow ? nextrow - 1 : (isempty(f.cols) ? 0 : _stop(f.cols[end]))
-        if xd < 0                # the print titles (the depth is kept negative)
-            last >= a && (isrow ? (f.title_rows = a:last) : (f.title_cols = a:last))
-        else
-            depth = count(g -> g[3] == isrow && g[1] > 0, open) + 1
-            last >= a && push!(isrow ? f.rowgroups : f.colgroups, LineGroup(a, last, depth, disp))
+    endgroups!(d) =
+        while !isempty(open) && abs(open[end][1]) >= d
+            xd, a, isrow, disp = pop!(open)
+            last = isrow ? nextrow - 1 : (isempty(f.cols) ? 0 : _stop(f.cols[end]))
+            if xd < 0                # the print titles (the depth is kept negative)
+                last >= a && (isrow ? (f.title_rows = a:last) : (f.title_cols = a:last))
+            else
+                depth = count(g -> g[3] == isrow && g[1] > 0, open) + 1
+                last >= a && push!(
+                    isrow ? f.rowgroups : f.colgroups, LineGroup(a, last, depth, disp)
+                )
+            end
         end
-    end
     while XML.next!(c) !== nothing && XML.depth(c) > 1
         XML.nodetype(c) === XML.Element || continue
         endgroups!(XML.depth(c))
@@ -231,12 +269,28 @@ function read_formats(node::XML.LazyNode{String}, styles::StyleIndex, store::She
             for (k, v) in XML.eachattribute!(c)
                 k == "table:display" && (disp = v != "false")
             end
-            push!(open, (XML.depth(c), isrow ? nextrow : (isempty(f.cols) ? 1 : _stop(f.cols[end]) + 1), isrow, disp))
+            push!(
+                open,
+                (
+                    XML.depth(c),
+                    isrow ? nextrow : (isempty(f.cols) ? 1 : _stop(f.cols[end]) + 1),
+                    isrow,
+                    disp,
+                ),
+            )
             continue
         end
         if t == "table:table-header-rows" || t == "table:table-header-columns"
             isrow = t == "table:table-header-rows"
-            push!(open, (-XML.depth(c), isrow ? nextrow : (isempty(f.cols) ? 1 : _stop(f.cols[end]) + 1), isrow, true))
+            push!(
+                open,
+                (
+                    -XML.depth(c),
+                    isrow ? nextrow : (isempty(f.cols) ? 1 : _stop(f.cols[end]) + 1),
+                    isrow,
+                    true,
+                ),
+            )
             continue
         end
         if t == "table:table-row"
@@ -250,13 +304,17 @@ function read_formats(node::XML.LazyNode{String}, styles::StyleIndex, store::She
         end
     end
     endgroups!(0)
-    sort!(f.rowgroups; by = g -> (g.first, g.depth)); sort!(f.colgroups; by = g -> (g.first, g.depth))
+    sort!(f.rowgroups; by=g -> (g.first, g.depth))
+    sort!(f.colgroups; by=g -> (g.first, g.depth))
     return f
 end
 
 # (repeat, style name, default cell style id, visibility) of a table:table-column or -row.
 function _line_attrs(c, styles::StyleIndex, repeatkey::AbstractString)
-    n = 1; style = ""; default = Int32(-1); vis = _VISIBLE
+    n = 1
+    style = ""
+    default = Int32(-1)
+    vis = _VISIBLE
     for (k, v) in XML.eachattribute!(c)
         if k == repeatkey
             n = _file_count(v, 1, 1, SheetCore.MAX_ROWS)
@@ -277,21 +335,31 @@ function _read_col_format!(f::SheetFormats, c, styles::StyleIndex)
     n = clamp(n, 0, SheetCore.MAX_COLS - first + 1)
     n > 0 && _push_format!(f.cols, ColFormat(first, n, style, default, vis))
     XML.skip_element!(c)
-    return
+    return nothing
 end
 
-function _read_row_formats!(f::SheetFormats, c, styles::StyleIndex, store::SheetStore, rowno::Int, runs::Vector{CellRun})
+function _read_row_formats!(
+    f::SheetFormats,
+    c,
+    styles::StyleIndex,
+    store::SheetStore,
+    rowno::Int,
+    runs::Vector{CellRun},
+)
     n, style, default, vis = _line_attrs(c, styles, "table:number-rows-repeated")
     n = min(n, SheetCore.MAX_ROWS - rowno + 1)
     n <= 0 && (XML.skip_element!(c); return rowno)
     empty!(runs)
     col = 1
     XML.for_each_child!(c) do ch
-        XML.nodetype(ch) === XML.Element || return
+        XML.nodetype(ch) === XML.Element || return nothing
         t = XML.tag(ch)
         covered = t == "table:covered-table-cell"
         if covered || t == "table:table-cell"
-            k = 1; s = Int32(-1); cs = 1; rs = 1
+            k = 1
+            s = Int32(-1)
+            cs = 1
+            rs = 1
             for (key, v) in XML.eachattribute!(ch)
                 if key == "table:number-columns-repeated"
                     k = _file_count(v, 1, 1, SheetCore.MAX_ROWS)
@@ -305,11 +373,27 @@ function _read_row_formats!(f::SheetFormats, c, styles::StyleIndex, store::Sheet
             end
             k = min(k, SheetCore.MAX_COLS - col + 1)
             if k > 0 && (s >= 0 || covered || cs > 1 || rs > 1)
-                push!(runs, CellRun(col, k, CellData(CK_EMPTY, covered ? F_COVERED : 0x00, s, UInt64(0), NO_TEXT, NO_TEXT, cs, rs)))
+                push!(
+                    runs,
+                    CellRun(
+                        col,
+                        k,
+                        CellData(
+                            CK_EMPTY,
+                            covered ? F_COVERED : 0x00,
+                            s,
+                            UInt64(0),
+                            NO_TEXT,
+                            NO_TEXT,
+                            cs,
+                            rs,
+                        ),
+                    ),
+                )
             end
             col += max(k, 0)
         end
-        XML.skip_element!(ch)
+        return XML.skip_element!(ch)
     end
     _push_format!(f.rows, RowFormat(rowno, n, style, default, vis, col - 1))
     isempty(runs) || _add_format_rows!(f.cells, rowno, n, runs, store)
@@ -317,7 +401,9 @@ function _read_row_formats!(f::SheetFormats, c, styles::StyleIndex, store::Sheet
 end
 
 # Adds the formatted cells `runs` of rows r0 … r0+n-1, without the cells the store holds.
-function _add_format_rows!(cells::Vector{RowData}, r0::Int, n::Int, runs::Vector{CellRun}, store::SheetStore)
+function _add_format_rows!(
+    cells::Vector{RowData}, r0::Int, n::Int, runs::Vector{CellRun}, store::SheetStore
+)
     r1 = r0 + n - 1
     a = r0
     i = _first_row_index(store, r0)

@@ -46,12 +46,22 @@ function _build_stylesheet(styles::StyleIndex)
     for xml in styles.xmls
         _scan_styles!(raw, cells, default_data, hidden, xml)
     end
-    datainfo = Dict{String,DataStyleInfo}(name => _resolve_data_style(raw, name, 0) for name in keys(raw))
+    datainfo = Dict{String,DataStyleInfo}(
+        name => _resolve_data_style(raw, name, 0) for name in keys(raw)
+    )
     typed = Dict{Int32,Symbol}(id => kind for (kind, id) in styles.added)
     n = length(styles.names)
-    sh = StyleSheet(; cells = Vector{CellStyle}(undef, n), automatic = fill(false, n), datastyles = datas, datainfo, lines,
-                    default_cell = defaults[1], faces, display)
-    for id in 0:n-1
+    sh = StyleSheet(;
+        cells=Vector{CellStyle}(undef, n),
+        automatic=fill(false, n),
+        datastyles=datas,
+        datainfo,
+        lines,
+        default_cell=defaults[1],
+        faces,
+        display,
+    )
+    for id in 0:(n - 1)
         name = styles.names[id + 1]
         kind = get(typed, Int32(id), nothing)
         cs, auto = if kind !== nothing
@@ -70,13 +80,20 @@ end
 
 # Every table-cell, table-column and table-row style and data style of a document (up to
 # office:body), with their source.
-function _scan_full_styles!(parsed, datas, lines::Vector{LineStyles}, defaults::Vector{CellStyle}, faces::Set{String},
-                            display::Dict{String,String}, xml::AbstractString)
+function _scan_full_styles!(
+    parsed,
+    datas,
+    lines::Vector{LineStyles},
+    defaults::Vector{CellStyle},
+    faces::Set{String},
+    display::Dict{String,String},
+    xml::AbstractString,
+)
     c = XML.Cursor(xml)
     while XML.next!(c) !== nothing
         XML.nodetype(c) === XML.Element && break
     end
-    XML.nodetype(c) === XML.Element || return
+    XML.nodetype(c) === XML.Element || return nothing
     rootdepth = XML.depth(c)
     while XML.next!(c) !== nothing
         XML.depth(c) <= rootdepth && break
@@ -86,9 +103,10 @@ function _scan_full_styles!(parsed, datas, lines::Vector{LineStyles}, defaults::
         if t == "office:styles" || t == "office:automatic-styles"
             auto = t == "office:automatic-styles"
             XML.for_each_child!(c) do ch
-                XML.nodetype(ch) === XML.Element || return
+                XML.nodetype(ch) === XML.Element || return nothing
                 tag = XML.tag(ch)
-                if tag == "style:style" || (startswith(tag, "number:") && endswith(tag, "-style"))
+                if tag == "style:style" ||
+                    (startswith(tag, "number:") && endswith(tag, "-style"))
                     text = XML.sourcetext(XML.LazyNode(ch))
                     attrs = _start_attrs(text)
                     name = XML.unescape(something(_attr_of(attrs, "style:name"), ""))
@@ -101,16 +119,23 @@ function _scan_full_styles!(parsed, datas, lines::Vector{LineStyles}, defaults::
                                 display[dn === nothing ? name : XML.unescape(dn)] = name
                             end
                         elseif fam == "table-column" || fam == "table-row"
-                            isempty(name) || _add_line_style!(lines[fam == "table-column" ? 1 : 2], name, attrs, text, auto)
+                            isempty(name) || _add_line_style!(
+                                lines[fam == "table-column" ? 1 : 2],
+                                name,
+                                attrs,
+                                text,
+                                auto,
+                            )
                         end
                     elseif !isempty(name)
                         datas[name] = String(text)
                     end
                 elseif tag == "style:default-style"
                     text = XML.sourcetext(XML.LazyNode(ch))
-                    _attr_of(_start_attrs(text), "style:family") == "table-cell" && (defaults[1] = parse_cell_style(text))
+                    _attr_of(_start_attrs(text), "style:family") == "table-cell" &&
+                        (defaults[1] = parse_cell_style(text))
                 end
-                XML.skip_element!(ch)
+                return XML.skip_element!(ch)
             end
         elseif t == "office:font-face-decls"
             XML.for_each_child!(c) do ch
@@ -119,19 +144,25 @@ function _scan_full_styles!(parsed, datas, lines::Vector{LineStyles}, defaults::
                         k == "style:name" && push!(faces, String(v))
                     end
                 end
-                XML.skip_element!(ch)
+                return XML.skip_element!(ch)
             end
         else
             XML.skip_element!(c)
         end
     end
-    return
+    return nothing
 end
 
 # A column or row style as read: its properties element; an automatic style that says
 # nothing else can be shared by equal new ones.
-function _add_line_style!(ls::LineStyles, name::AbstractString, attrs, text::AbstractString, auto::Bool)
-    tag = ls.family == "table-column" ? "style:table-column-properties" : "style:table-row-properties"
+function _add_line_style!(
+    ls::LineStyles, name::AbstractString, attrs, text::AbstractString, auto::Bool
+)
+    tag = if ls.family == "table-column"
+        "style:table-column-properties"
+    else
+        "style:table-row-properties"
+    end
     props = PropSet()
     other = length(attrs) > 2                  # more than its name and family
     inner = _inner_xml(text)
@@ -139,20 +170,20 @@ function _add_line_style!(ls::LineStyles, name::AbstractString, attrs, text::Abs
         c = XML.Cursor(string("<x>", inner, "</x>"))
         XML.next!(c)
         XML.for_each_child!(c) do ch
-            XML.nodetype(ch) === XML.Element || return
+            XML.nodetype(ch) === XML.Element || return nothing
             ctext = XML.sourcetext(XML.LazyNode(ch))
             if XML.tag(ch) == tag
-                props = PropSet(sort!(_start_attrs(ctext); by = first), _inner_xml(ctext))
+                props = PropSet(sort!(_start_attrs(ctext); by=first), _inner_xml(ctext))
             else
                 other = true
             end
-            XML.skip_element!(ch)
+            return XML.skip_element!(ch)
         end
     end
     n = XML.unescape(name)
     ls.props[n] = props
     auto && !other && !haskey(ls.dedup, props) && (ls.dedup[props] = n)
-    return
+    return nothing
 end
 
 """
@@ -192,7 +223,6 @@ function add_font_face!(styles::StyleIndex, name::AbstractString)
     return n
 end
 
-
 """
     added_faces_xml(styles) -> String
 
@@ -210,8 +240,11 @@ function faces_xml(names)
     isempty(names) && return ""
     io = IOBuffer()
     for n in names
-        print(io, "<style:font-face style:name=\""); _escape_attr(io, n)
-        print(io, "\" svg:font-family=\""); _escape_attr(io, occursin(' ', n) ? "'$n'" : n); print(io, "\"/>")
+        print(io, "<style:font-face style:name=\"")
+        _escape_attr(io, n)
+        print(io, "\" svg:font-family=\"")
+        _escape_attr(io, occursin(' ', n) ? "'$n'" : n)
+        print(io, "\"/>")
     end
     return String(take!(io))
 end
@@ -221,7 +254,9 @@ end
 
 The properties of column (`family = 1`) or row (`2`) style `name` (empty if unknown).
 """
-line_props(styles::StyleIndex, family::Int, name::AbstractString) = get(stylesheet(styles).lines[family].props, name, PropSet())
+function line_props(styles::StyleIndex, family::Int, name::AbstractString)
+    return get(stylesheet(styles).lines[family].props, name, PropSet())
+end
 
 function _attr_of(attrs::Vector{Pair{String,String}}, name::AbstractString)
     for (k, v) in attrs
@@ -247,7 +282,9 @@ function _effective_info(styles::StyleIndex, sh::StyleSheet, cs::CellStyle)
 end
 
 # Adds a style to the index (and to the sheet, if built). Returns its id.
-function _register_style!(styles::StyleIndex, name::String, info::DataStyleInfo, cs::CellStyle)
+function _register_style!(
+    styles::StyleIndex, name::String, info::DataStyleInfo, cs::CellStyle
+)
     push!(styles.names, name)
     push!(styles.info, info)
     id = Int32(length(styles.names) - 1)
@@ -297,7 +334,9 @@ end
 
 # LibreOffice's "Standard" number format, as it writes it (N0 in its styles.xml).
 const _GENERAL_DATA_STYLE = """<number:number-style style:name="\$NAME"><number:number number:min-integer-digits="1"/></number:number-style>"""
-general_data_style!(styles::StyleIndex) = add_data_style!(styles, _GENERAL_DATA_STYLE, DataStyleInfo(DK_NUMBER, 0, false))
+function general_data_style!(styles::StyleIndex)
+    return add_data_style!(styles, _GENERAL_DATA_STYLE, DataStyleInfo(DK_NUMBER, 0, false))
+end
 
 """
     UsedStyles(ids, cols, rows)
@@ -336,23 +375,44 @@ column, row, data and cell styles added by formatting. With `used` (`UsedStyles`
 the added cell, column and row styles the sheets refer to are written, with the data
 styles those need: styles left behind by successive setters are dropped.
 """
-function added_styles_xml(styles::StyleIndex, used::Union{Nothing,UsedStyles} = nothing)
+function added_styles_xml(styles::StyleIndex, used::Union{Nothing,UsedStyles}=nothing)
     typed = typed_styles_xml(styles) * text_styles_xml(styles)        # with rich text's text styles
     sh = styles.sheet[1]
-    (sh === nothing || (isempty(sh.added) && isempty(sh.added_data) && all(ls -> isempty(ls.added), sh.lines))) && return typed
+    (
+        sh === nothing || (
+            isempty(sh.added) &&
+            isempty(sh.added_data) &&
+            all(ls -> isempty(ls.added), sh.lines)
+        )
+    ) && return typed
     cells = used === nothing ? sh.added : filter(id -> id in used.ids, sh.added)
     io = IOBuffer()
     print(io, typed)
     for (k, ls) in enumerate(sh.lines), name in ls.added
         used === nothing || name in (k == 1 ? used.cols : used.rows) || continue
-        print(io, "<style:style style:name=\""); _escape_attr(io, name); print(io, "\" style:family=\"", ls.family, "\">")
-        _write_props(io, ls.family == "table-column" ? "style:table-column-properties" : "style:table-row-properties", ls.props[name])
+        print(io, "<style:style style:name=\"")
+        _escape_attr(io, name)
+        print(io, "\" style:family=\"", ls.family, "\">")
+        _write_props(
+            io,
+            if ls.family == "table-column"
+                "style:table-column-properties"
+            else
+                "style:table-row-properties"
+            end,
+            ls.props[name],
+        )
         print(io, "</style:style>")
     end
     named = _named_data_styles(sh)          # these go to office:styles, with the named styles
-    keep = used === nothing ? nothing : _data_closure(sh, (sh.cells[id + 1].datastyle for id in cells))
+    keep = if used === nothing
+        nothing
+    else
+        _data_closure(sh, (sh.cells[id + 1].datastyle for id in cells))
+    end
     for name in sh.added_data
-        (name in named || (keep !== nothing && !(name in keep))) || print(io, sh.datastyles[name])
+        (name in named || (keep !== nothing && !(name in keep))) ||
+            print(io, sh.datastyles[name])
     end
     for id in cells
         write_cell_style(io, style_name(styles, id), sh.cells[id + 1])
@@ -382,8 +442,16 @@ function retyped_style(styles::StyleIndex, old::Int32, kind::Union{Nothing,Symbo
         # an automatic style keeps its parent; a named style becomes the parent
         base = auto ? cs : CellStyle(style_name(styles, old))
         ds = if kind === nothing
-            pinfo = isempty(base.parent) ? style_info(styles, 0) : style_info(styles, style_id(styles, base.parent))
-            pinfo.kind in (DK_DATE, DK_TIME, DK_BOOLEAN) ? general_data_style!(styles) : ""
+            pinfo = if isempty(base.parent)
+                style_info(styles, 0)
+            else
+                style_info(styles, style_id(styles, base.parent))
+            end
+            if pinfo.kind in (DK_DATE, DK_TIME, DK_BOOLEAN)
+                general_data_style!(styles)
+            else
+                ""
+            end
         else
             style_name(styles, typed_style_id(styles, kind)) * "-N"
         end

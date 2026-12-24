@@ -100,7 +100,7 @@ end
 # Read `n` digits starting at `i`; returns (value, next index) or (-1, i) on failure.
 @inline function _digits(s, i::Int, n::Int)
     v = 0
-    for k in i:i+n-1
+    for k in i:(i + n - 1)
         k > ncodeunits(s) && return -1, i
         b = codeunit(s, k)
         UInt8('0') <= b <= UInt8('9') || return -1, i
@@ -152,7 +152,8 @@ function parse_odf_date(s::AbstractString)
     i = 1
     neg = false
     if codeunit(s, 1) == UInt8('-')
-        neg = true; i = 2
+        neg = true
+        i = 2
     elseif codeunit(s, 1) == UInt8('+')
         i = 2
     end
@@ -165,18 +166,24 @@ function parse_odf_date(s::AbstractString)
     (1 <= j - i <= 9 && j <= n && codeunit(s, j) == UInt8('-')) || return nothing
     y = parse(Int64, SubString(s, i, j - 1))
     neg && (y = -y)
-    m, j = _digits(s, j + 1, 2); m < 0 && return nothing
+    m, j = _digits(s, j + 1, 2)
+    m < 0 && return nothing
     (j <= n && codeunit(s, j) == UInt8('-')) || return nothing
-    d, j = _digits(s, j + 1, 2); d < 0 && return nothing
+    d, j = _digits(s, j + 1, 2)
+    d < 0 && return nothing
     (1 <= m <= 12 && 1 <= d <= Dates.daysinmonth(y, m)) || return nothing
     j > n && return Dates.Date(y, m, d)
     codeunit(s, j) == UInt8('T') || return nothing
-    hh, j = _digits(s, j + 1, 2); hh < 0 && return nothing
+    hh, j = _digits(s, j + 1, 2)
+    hh < 0 && return nothing
     (j <= n && codeunit(s, j) == UInt8(':')) || return nothing
-    mm, j = _digits(s, j + 1, 2); mm < 0 && return nothing
-    ss = 0; ms = 0
+    mm, j = _digits(s, j + 1, 2)
+    mm < 0 && return nothing
+    ss = 0
+    ms = 0
     if j <= n && codeunit(s, j) == UInt8(':')
-        ss, j = _digits(s, j + 1, 2); ss < 0 && return nothing
+        ss, j = _digits(s, j + 1, 2)
+        ss < 0 && return nothing
         if j <= n && codeunit(s, j) == UInt8('.')
             k = j + 1
             while k <= n && UInt8('0') <= codeunit(s, k) <= UInt8('9')
@@ -189,7 +196,11 @@ function parse_odf_date(s::AbstractString)
     end
     (hh <= 24 && mm <= 59 && ss <= 60) || return nothing
     # anything left is a time zone (Z, +hh:mm, -hh:mm): not modelled
-    return Dates.DateTime(y, m, d) + Dates.Hour(hh) + Dates.Minute(mm) + Dates.Second(ss) + Dates.Millisecond(ms)
+    return Dates.DateTime(y, m, d) +
+           Dates.Hour(hh) +
+           Dates.Minute(mm) +
+           Dates.Second(ss) +
+           Dates.Millisecond(ms)
 end
 
 """
@@ -205,7 +216,8 @@ function parse_odf_duration(s::AbstractString)
     i = 1
     neg = false
     if n >= 1 && codeunit(s, 1) == UInt8('-')
-        neg = true; i = 2
+        neg = true
+        i = 2
     elseif n >= 1 && codeunit(s, 1) == UInt8('+')
         i = 2
     end
@@ -218,26 +230,35 @@ function parse_odf_duration(s::AbstractString)
         b = codeunit(s, i)
         if b == UInt8('T')
             intime && return nothing
-            intime = true; i += 1
+            intime = true
+            i += 1
             continue
         end
         j = i
-        while j <= n && (UInt8('0') <= codeunit(s, j) <= UInt8('9') || codeunit(s, j) == UInt8('.') || codeunit(s, j) == UInt8(','))
+        while j <= n && (
+            UInt8('0') <= codeunit(s, j) <= UInt8('9') ||
+            codeunit(s, j) == UInt8('.') ||
+            codeunit(s, j) == UInt8(',')
+        )
             j += 1
         end
         (j > i && j <= n) || return nothing
         numtext = replace(SubString(s, i, j - 1), ',' => '.')
         unit = codeunit(s, j)
         if occursin('.', numtext)
-            x = tryparse(Float64, numtext); x === nothing && return nothing
+            x = tryparse(Float64, numtext)
+            x === nothing && return nothing
             # whole part exact, fraction rounded to the nanosecond
             whole = floor(Int128, x)
             fracns(mult) = round(Int128, (x - whole) * mult)
-            mult = _duration_unit_ns(unit, intime); mult == 0 && return nothing
+            mult = _duration_unit_ns(unit, intime)
+            mult == 0 && return nothing
             total += whole * mult + fracns(mult)
         else
-            v = tryparse(Int128, numtext); v === nothing && return nothing
-            mult = _duration_unit_ns(unit, intime); mult == 0 && return nothing
+            v = tryparse(Int128, numtext)
+            v === nothing && return nothing
+            mult = _duration_unit_ns(unit, intime)
+            mult == 0 && return nothing
             total += v * mult
         end
         any = true
@@ -278,9 +299,13 @@ The Julia value of a time cell holding `ns` nanoseconds: a `Dates.Time` from 0 t
 under 24 hours, otherwise a canonical `Dates.CompoundPeriod` (for example `1 day, 12 hours`
 or `-1 hour`).
 """
-duration_value(ns::Integer) =
-    0 <= ns < _NS_PER_DAY ? Dates.Time(Dates.Nanosecond(ns)) :
-                            Dates.canonicalize(Dates.CompoundPeriod(Dates.Nanosecond(ns)))
+function duration_value(ns::Integer)
+    return if 0 <= ns < _NS_PER_DAY
+        Dates.Time(Dates.Nanosecond(ns))
+    else
+        Dates.canonicalize(Dates.CompoundPeriod(Dates.Nanosecond(ns)))
+    end
+end
 
 #
 # From stored form to value
@@ -292,11 +317,17 @@ duration_value(ns::Integer) =
 Call `f` on the Julia value of `d` (its text in `pool`), in a branch per value type, so that
 `f` sees a concrete type (a function barrier for the table readers). Returns what `f` returns.
 """
-@inline function _with_cell_value(f::F, d::CellData, styles::StyleIndex, pool::TextPool) where {F}
+@inline function _with_cell_value(
+    f::F, d::CellData, styles::StyleIndex, pool::TextPool
+) where {F}
     k = d.kind
     if k === CK_FLOAT || k === CK_PERCENT || k === CK_CURRENCY
         x = reinterpret(Float64, d.bits)
         if (d.flags & F_INTLIKE) != 0 && !shows_decimals(style_info(styles, d.style))
+            # an integer written here that a Float64 can't hold has its digits kept as text
+            k === CK_FLOAT &&
+                d.text != NO_TEXT &&
+                return f(parse(Int64, pooltext(pool, d.text)::String))
             return f(Int64(x))
         end
         return f(x)
@@ -323,11 +354,22 @@ Call `f` on the Julia value of `d` (its text in `pool`), in a branch per value t
     return f(missing)     # empty, error
 end
 
-cell_value(d::CellData, styles::StyleIndex, pool::TextPool) = _with_cell_value(identity, d, styles, pool)
+function cell_value(d::CellData, styles::StyleIndex, pool::TextPool)
+    return _with_cell_value(identity, d, styles, pool)
+end
 
-const _KIND_SYMBOLS = Dict(CK_EMPTY => :empty, CK_FLOAT => :float, CK_PERCENT => :percentage,
-    CK_CURRENCY => :currency, CK_DATE => :date, CK_DATETIME => :date, CK_TIME => :time,
-    CK_BOOL => :boolean, CK_STRING => :string, CK_ERROR => :error)
+const _KIND_SYMBOLS = Dict(
+    CK_EMPTY => :empty,
+    CK_FLOAT => :float,
+    CK_PERCENT => :percentage,
+    CK_CURRENCY => :currency,
+    CK_DATE => :date,
+    CK_DATETIME => :date,
+    CK_TIME => :time,
+    CK_BOOL => :boolean,
+    CK_STRING => :string,
+    CK_ERROR => :error,
+)
 
 #
 # Public cell types
@@ -381,9 +423,18 @@ struct EmptyCell <: AbstractCell
 end
 
 function Cell(ref::CellRef, d::CellData, styles::StyleIndex, pool::TextPool)
-    Cell(ref, _KIND_SYMBOLS[d.kind], cell_value(d, styles, pool), _formula_of(pool, d), style_name(styles, d.style),
-         d.kind === CK_CURRENCY ? _text_of(pool, d) : nothing, d.kind === CK_ERROR ? _text_of(pool, d) : nothing,
-         Int(d.colspan), Int(d.rowspan), (d.flags & F_COVERED) != 0)
+    return Cell(
+        ref,
+        _KIND_SYMBOLS[d.kind],
+        cell_value(d, styles, pool),
+        _formula_of(pool, d),
+        style_name(styles, d.style),
+        d.kind === CK_CURRENCY ? _text_of(pool, d) : nothing,
+        d.kind === CK_ERROR ? _text_of(pool, d) : nothing,
+        Int(d.colspan),
+        Int(d.rowspan),
+        (d.flags & F_COVERED) != 0,
+    )
 end
 
 SheetCore.row_number(c::AbstractCell) = SheetCore.row_number(c.ref)
@@ -391,9 +442,18 @@ SheetCore.column_number(c::AbstractCell) = SheetCore.column_number(c.ref)
 Base.isempty(::EmptyCell) = true
 Base.isempty(c::Cell) = c.datatype === :empty && c.formula === nothing
 
-Base.:(==)(a::Cell, b::Cell) = a.ref == b.ref && a.datatype == b.datatype && isequal(a.value, b.value) &&
-    a.formula == b.formula && a.style == b.style && a.currency == b.currency && a.error == b.error &&
-    a.colspan == b.colspan && a.rowspan == b.rowspan && a.covered == b.covered
+function Base.:(==)(a::Cell, b::Cell)
+    return a.ref == b.ref &&
+           a.datatype == b.datatype &&
+           isequal(a.value, b.value) &&
+           a.formula == b.formula &&
+           a.style == b.style &&
+           a.currency == b.currency &&
+           a.error == b.error &&
+           a.colspan == b.colspan &&
+           a.rowspan == b.rowspan &&
+           a.covered == b.covered
+end
 Base.hash(c::Cell, h::UInt) = hash((c.ref, c.datatype, c.value, c.formula, c.style), h)
 
 Base.show(io::IO, c::EmptyCell) = print(io, "EmptyCell(", c.ref, ")")
@@ -401,5 +461,5 @@ function Base.show(io::IO, c::Cell)
     print(io, "Cell(", c.ref, ", :", c.datatype, ", ", repr(c.value))
     c.formula === nothing || print(io, ", formula=", repr(c.formula))
     c.error === nothing || print(io, ", error=", repr(c.error))
-    print(io, ")")
+    return print(io, ")")
 end

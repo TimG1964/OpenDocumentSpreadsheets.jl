@@ -46,7 +46,7 @@ function clearFormulaValues end
 
 function clearFormulaValues(xf::ODSFile)
     _require_writable(xf, "clear formula values")
-    return sum(clearFormulaValues, _sheets(xf); init = 0)
+    return sum(clearFormulaValues, _sheets(xf); init=0)
 end
 clearFormulaValues(ws::Worksheet) = clearFormulaValues(ws, :)
 function clearFormulaValues(ws::Worksheet, target...)
@@ -65,20 +65,24 @@ end
 
 # Clears the results of the formulas in `areas`, and of the array formulas that reach into them.
 # Returns how many had one. `undo`, if given, gets each cell emptied: (row, column, what it held).
-function _clear_formula_values!(ws::Worksheet, areas::Vector{_Area}, undo = nothing)
+function _clear_formula_values!(ws::Worksheet, areas::Vector{_Area}, undo=nothing)
     s = _cached_store(ws)
     matrices = Dict((row_number(a.start), column_number(a.start)) => a for a in s.arrays)
     # the cells first, as clearing one changes the rows gone through
     cells = Tuple{Int,Int}[]
     for rd in s.rows, run in rd.runs
         (has_formula(run.data) && run.data.kind !== CK_EMPTY) || continue
-        for (rows, cols) in areas, r in intersect(Int(rd.row):_lastrow(rd), rows), c in intersect(Int(run.col):_lastcol(run), cols)
+        for (rows, cols) in areas,
+            r in intersect(Int(rd.row):_lastrow(rd), rows),
+            c in intersect(Int(run.col):_lastcol(run), cols)
+
             haskey(matrices, (r, c)) || push!(cells, (r, c))
         end
     end
     n = count(rc -> _clear_result!(ws, s, rc..., undo), cells)      # (a cell in two areas is cleared once)
     for a in values(matrices)
-        rows, cols = row_number(a.start):row_number(a.stop), column_number(a.start):column_number(a.stop)
+        rows, cols = row_number(a.start):row_number(a.stop),
+        column_number(a.start):column_number(a.stop)
         any(b -> !isdisjoint(rows, b[1]) && !isdisjoint(cols, b[2]), areas) || continue
         had = false
         for c in cols, r in rows
@@ -93,8 +97,20 @@ end
 function _clear_result!(ws::Worksheet, s::SheetStore, r::Int, c::Int, undo)
     old = cell_data(s, r, c)
     (old === nothing || old.kind === CK_EMPTY) && return false
-    d = has_formula(old) ?
-        CellData(CK_EMPTY, old.flags & F_COVERED, old.style, UInt64(0), NO_TEXT, old.formula, old.colspan, old.rowspan) : nothing
+    d = if has_formula(old)
+        CellData(
+            CK_EMPTY,
+            old.flags & F_COVERED,
+            old.style,
+            UInt64(0),
+            NO_TEXT,
+            old.formula,
+            old.colspan,
+            old.rowspan,
+        )
+    else
+        nothing
+    end
     undo === nothing || push!(undo, (r, c, old))
     store_set!(s, r, c, d)
     _after_cell_edit!(ws, r, c, old, d)
@@ -108,8 +124,14 @@ end
 
 # Whether edits may have put the saved results of formulas out of date. Hiding rows matters only to
 # two functions, which can leave hidden rows out.
-_results_out_of_date(xf::ODSFile) = !isnewfile(xf) &&
-    (xf.changed || (xf.rowshidden && (occursin("SUBTOTAL(", xf.content) || occursin("AGGREGATE(", xf.content))))
+function _results_out_of_date(xf::ODSFile)
+    return !isnewfile(xf) && (
+        xf.changed || (
+            xf.rowshidden &&
+            (occursin("SUBTOTAL(", xf.content) || occursin("AGGREGATE(", xf.content))
+        )
+    )
+end
 
 # Runs `f`, which saves the file, with every formula's result removed, and then puts them back: the
 # file open in memory still reads as it did.
@@ -118,10 +140,14 @@ function _without_results(f, xf::ODSFile)
     try
         for ws in _sheets(xf)
             # a sheet without formulas is not read for this
-            ws.store === nothing && !occursin("table:formula", XML.sourcetext(ws.entry.node)) && continue
+            ws.store === nothing &&
+                !occursin("table:formula", XML.sourcetext(ws.entry.node)) &&
+                continue
             undo = Tuple{Int,Int,CellData}[]
             push!(undone, (ws, undo, Dict(r => length(cs) for (r, cs) in ws.dirty)))
-            _clear_formula_values!(ws, _Area[(1:SheetCore.MAX_ROWS, 1:SheetCore.MAX_COLS)], undo)
+            _clear_formula_values!(
+                ws, _Area[(1:SheetCore.MAX_ROWS, 1:SheetCore.MAX_COLS)], undo
+            )
         end
         return f()
     finally

@@ -14,7 +14,7 @@
 # for julia blocks doesn't match.
 
 using OpenDocumentSpreadsheets
-import Dates
+using Dates: Dates
 
 const DOCS = joinpath(dirname(@__DIR__), "docs", "src")
 
@@ -32,7 +32,7 @@ function _docs_files(dir, block::AbstractString, written::Set{String})
         for f in union(setdiff(writes, reads), need)
             isfile(f) && rm(f)
         end
-        isempty(need) || _docs_budget()
+        return isempty(need) || _docs_budget()
     end
     union!(written, writes)
     return nothing
@@ -63,9 +63,12 @@ addDefinedName(sh, "LocalRange", "Sheet1.B1:B2")
 df = (Month = ["Jan", "Feb"], Amount = [1025.0, 1050.0], Source = ["Sales", "Grants"])   # as the Tutorial reads it
 """
 
-
 # Every page of the docs, in a fixed order.
-docs_pages() = sort([joinpath(r, f) for (r, _, fs) in walkdir(DOCS) for f in fs if endswith(f, ".md")])
+function docs_pages()
+    return sort([
+        joinpath(r, f) for (r, _, fs) in walkdir(DOCS) for f in fs if endswith(f, ".md")
+    ])
+end
 
 # A page's julia blocks, each with the screenshot markers that follow it (before the next block).
 struct DocsShot
@@ -81,7 +84,7 @@ function docs_blocks(text::AbstractString)
             words = split(strip(m.captures[2]))
             opts = Dict{String,String}()
             for w in words[2:end]
-                k, v = occursin('=', w) ? split(w, '='; limit = 2) : (w, "")
+                k, v = occursin('=', w) ? split(w, '='; limit=2) : (w, "")
                 opts[String(k)] = String(v)
             end
             push!(out[end][2], DocsShot(String(words[1]), opts))
@@ -93,18 +96,20 @@ end
 # Runs a page's blocks in `dir`, in a module of their own. `after(m, k, shots)` is called after block `k`
 # runs, with the module and the block's screenshot markers. Returns `(block number, ok, exception)` for
 # each block that runs.
-function run_docs_page(p::AbstractString, dir::AbstractString; after = (m, k, shots) -> nothing)
+function run_docs_page(
+    p::AbstractString, dir::AbstractString; after=(m, k, shots) -> nothing
+)
     blocks = docs_blocks(read(p, String))
     results = Tuple{Int,Bool,Any}[]
     isempty(blocks) && return results
     m = Module(Symbol(basename(p)))
     written = Set{String}()                    # the files this page's examples wrote
     for f in readdir(dir)                      # a page starts without another page's files
-        f in _DOCS_FIXED || rm(joinpath(dir, f); recursive = true)
+        f in _DOCS_FIXED || rm(joinpath(dir, f); recursive=true)
     end
     cd(dir) do
         Core.eval(m, :(using OpenDocumentSpreadsheets))
-        Base.include_string(m, _DOCS_PRELUDE, "prelude")
+        return Base.include_string(m, _DOCS_PRELUDE, "prelude")
     end
     for (k, (b, shots)) in enumerate(blocks)
         occursin("Pkg.add", b) && continue
@@ -112,14 +117,16 @@ function run_docs_page(p::AbstractString, dir::AbstractString; after = (m, k, sh
         occursin("using OpenDocumentSpreadsheets, ODSDecrypt", b) && continue
         # a plot made with CairoMakie (the Examples page): only where it is installed and asked for,
         # as for that page's screenshot (docs/screenshots/README.md)
-        occursin("using CairoMakie", b) && get(ENV, "ODS_DOCS_MAKIE", "") != "true" && continue
+        occursin("using CairoMakie", b) &&
+            get(ENV, "ODS_DOCS_MAKIE", "") != "true" &&
+            continue
         b = replace(b, "1_000_000" => "1_000")      # the streaming example, scaled down
         _docs_files(dir, b, written)
         err = nothing
         try
             # what an example prints (the tutorial's rows) stays out of the test output (issue #2)
             redirect_stdout(devnull) do
-                cd(() -> Base.include_string(m, b, "$(basename(p)) example $k"), dir)
+                return cd(() -> Base.include_string(m, b, "$(basename(p)) example $k"), dir)
             end
         catch e
             err = (e, catch_backtrace())
@@ -133,7 +140,7 @@ end
 # A directory with the files the docs use and never make: two pictures and the iris data set (CSV).
 # They stay there between pages and examples (`_DOCS_FIXED`).
 const _DOCS_FIXED = ("logo.png", "chart.jpg", "iris.csv")
-function docs_dir(testdir::AbstractString = @__DIR__)
+function docs_dir(testdir::AbstractString=@__DIR__)
     dir = mktempdir()
     cp(joinpath(testdir, "data", "images", "red.png"), joinpath(dir, "logo.png"))
     cp(joinpath(testdir, "data", "images", "photo.jpg"), joinpath(dir, "chart.jpg"))

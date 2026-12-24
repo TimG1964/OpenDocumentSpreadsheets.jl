@@ -21,16 +21,32 @@ _meets(g::LineGroup, a::Int, b::Int) = g.first <= b && a <= g.last
 # group deeper than 7, is refused (LibreOffice ignores it).
 function _group!(groups::Vector{LineGroup}, a::Int, b::Int, display::Bool, what)
     for g in groups
-        _meets(g, a, b) && !_holds(g, a, b) && !(a <= g.first && g.last <= b) &&
-            throw(ODSError("Can't group $what $a:$b: it crosses the group $(g.first):$(g.last), as LibreOffice refuses."))
+        _meets(g, a, b) &&
+            !_holds(g, a, b) &&
+            !(a <= g.first && g.last <= b) &&
+            throw(
+                ODSError(
+                    "Can't group $what $a:$b: it crosses the group $(g.first):$(g.last), as LibreOffice refuses.",
+                ),
+            )
     end
-    pd = maximum((g.depth for g in groups if _holds(g, a, b)); init = 0)
-    new = [(a <= g.first && g.last <= b && g.depth > pd) ? LineGroup(g.first, g.last, g.depth + 1, g.display) : g for g in groups]
+    pd = maximum((g.depth for g in groups if _holds(g, a, b)); init=0)
+    new = [
+        if (a <= g.first && g.last <= b && g.depth > pd)
+            LineGroup(g.first, g.last, g.depth + 1, g.display)
+        else
+            g
+        end for g in groups
+    ]
     push!(new, LineGroup(a, b, pd + 1, display))
-    maximum(g -> g.depth, new) > _MAX_OUTLINE_DEPTH &&
-        throw(ODSError("Can't group $what $a:$b: groups would be nested deeper than $_MAX_OUTLINE_DEPTH, the most LibreOffice allows."))
-    empty!(groups); append!(groups, sort!(new; by = g -> (g.first, g.depth)))
-    return
+    maximum(g -> g.depth, new) > _MAX_OUTLINE_DEPTH && throw(
+        ODSError(
+            "Can't group $what $a:$b: groups would be nested deeper than $_MAX_OUTLINE_DEPTH, the most LibreOffice allows.",
+        ),
+    )
+    empty!(groups)
+    append!(groups, sort!(new; by=g -> (g.first, g.depth)))
+    return nothing
 end
 
 # LibreOffice's ungrouping of a:b: the groups at the deepest level a:b meets are removed,
@@ -46,7 +62,8 @@ function _ungroup!(groups::Vector{LineGroup}, a::Int, b::Int)
         up = count(x -> x.first <= g.first && g.last <= x.last && g.depth > x.depth, gone)
         push!(keep, up == 0 ? g : LineGroup(g.first, g.last, g.depth - up, g.display))
     end
-    empty!(groups); append!(groups, sort!(keep; by = g -> (g.first, g.depth)))
+    empty!(groups)
+    append!(groups, sort!(keep; by=g -> (g.first, g.depth)))
     return true
 end
 
@@ -61,14 +78,16 @@ function _shift_groups(groups::Vector{LineGroup}, at::Int, n::Int, maxl::Int)
         a, b = g.first, g.last
         if n > 0
             if a >= at
-                a += n; b += n
+                a += n
+                b += n
             elseif b + 1 >= at
                 b += n
             end
             a > maxl && continue
             b = min(b, maxl)
         else
-            d1 = at; d2 = at - n - 1
+            d1 = at
+            d2 = at - n - 1
             if b >= d1 && a <= d2
                 (a >= d1 && b <= d2) && continue          # wholly deleted
                 if a >= d1
@@ -79,34 +98,35 @@ function _shift_groups(groups::Vector{LineGroup}, at::Int, n::Int, maxl::Int)
                     b -= d2 - d1 + 1
                 end
             elseif a > d2
-                a -= d2 - d1 + 1; b -= d2 - d1 + 1
+                a -= d2 - d1 + 1
+                b -= d2 - d1 + 1
             end
         end
         push!(out, LineGroup(a, b, g.depth, g.display))
     end
-    return sort!(out; by = g -> (g.first, g.depth))
+    return sort!(out; by=g -> (g.first, g.depth))
 end
 
 function _shift_sheet_groups!(f::SheetFormats, axis::Int, at::Int, n::Int, maxl::Int)
     gs = axis == 1 ? f.rowgroups : f.colgroups
-    isempty(gs) && return
+    isempty(gs) && return nothing
     new = _shift_groups(gs, at, n, maxl)
-    new == gs && return                         # untouched: the containers stay as they are
+    new == gs && return nothing                         # untouched: the containers stay as they are
     axis == 1 ? (f.rowgroups = new) : (f.colgroups = new)
     f.groups_touched = true                     # their containers are written again
-    return
+    return nothing
 end
 
 # Print titles through an insert or delete: as a group.
 function _shift_titles!(f::SheetFormats, axis::Int, at::Int, n::Int, maxl::Int)
     tr = axis == 1 ? f.title_rows : f.title_cols
-    tr === nothing && return
+    tr === nothing && return nothing
     g = _shift_groups([LineGroup(first(tr), last(tr), 1, true)], at, n, maxl)
     new = isempty(g) ? nothing : g[1].first:g[1].last
-    new == tr && return
+    new == tr && return nothing
     axis == 1 ? (f.title_rows = new) : (f.title_cols = new)
     f.groups_touched = true
-    return
+    return nothing
 end
 
 #
@@ -121,8 +141,13 @@ function _group_lines!(ws::Worksheet, axis::Int, x, collapsed::Bool)
     gs = axis == 1 ? f.rowgroups : f.colgroups
     for r in spans
         _group!(gs, first(r), last(r), !collapsed, what)
-        collapsed && (axis == 1 ? set_row_formats!(ws, r; visibility = "collapse") :
-                                  set_column_formats!(ws, r; visibility = "collapse"))
+        collapsed && (
+            if axis == 1
+                set_row_formats!(ws, r; visibility="collapse")
+            else
+                set_column_formats!(ws, r; visibility="collapse")
+            end
+        )
     end
     f.groups_touched = true
     return nothing
@@ -157,8 +182,12 @@ With `collapsed=true` the group is collapsed: its rows are hidden.
 
 See also [`ungroupRows`](@ref), [`getRowOutlineLevel`](@ref), [`groupColumns`](@ref).
 """
-groupRows(ws::Worksheet, rows; collapsed::Bool = false) = _group_lines!(ws, 1, rows, collapsed)
-groupRows(xf::ODSFile, ref::AbstractString; collapsed::Bool = false) = groupRows(_hide_sheet(xf, ref)...; collapsed)
+function groupRows(ws::Worksheet, rows; collapsed::Bool=false)
+    return _group_lines!(ws, 1, rows, collapsed)
+end
+function groupRows(xf::ODSFile, ref::AbstractString; collapsed::Bool=false)
+    return groupRows(_hide_sheet(xf, ref)...; collapsed)
+end
 
 """
     groupColumns(sheet, cols; collapsed=false)
@@ -166,8 +195,12 @@ groupRows(xf::ODSFile, ref::AbstractString; collapsed::Bool = false) = groupRows
 
 Group the columns `cols`, as [`groupRows`](@ref) groups rows.
 """
-groupColumns(ws::Worksheet, cols; collapsed::Bool = false) = _group_lines!(ws, 2, cols, collapsed)
-groupColumns(xf::ODSFile, ref::AbstractString; collapsed::Bool = false) = groupColumns(_hide_sheet(xf, ref)...; collapsed)
+function groupColumns(ws::Worksheet, cols; collapsed::Bool=false)
+    return _group_lines!(ws, 2, cols, collapsed)
+end
+function groupColumns(xf::ODSFile, ref::AbstractString; collapsed::Bool=false)
+    return groupColumns(_hide_sheet(xf, ref)...; collapsed)
+end
 
 """
     ungroupRows(sheet, rows)
@@ -196,8 +229,12 @@ ungroupColumns(xf::ODSFile, ref::AbstractString) = ungroupColumns(_hide_sheet(xf
 
 How many groups hold row `row`: 0 if none. Works on read-only files.
 """
-getRowOutlineLevel(ws::Worksheet, row) = _depth_at(sheet_formats(ws).rowgroups, _single_line(ws, 1, row))
-getRowOutlineLevel(xf::ODSFile, ref::AbstractString) = getRowOutlineLevel(_hide_sheet(xf, ref)...)
+function getRowOutlineLevel(ws::Worksheet, row)
+    return _depth_at(sheet_formats(ws).rowgroups, _single_line(ws, 1, row))
+end
+function getRowOutlineLevel(xf::ODSFile, ref::AbstractString)
+    return getRowOutlineLevel(_hide_sheet(xf, ref)...)
+end
 
 """
     getColumnOutlineLevel(sheet, col) -> Int
@@ -205,29 +242,44 @@ getRowOutlineLevel(xf::ODSFile, ref::AbstractString) = getRowOutlineLevel(_hide_
 
 How many groups hold column `col`: 0 if none. Works on read-only files.
 """
-getColumnOutlineLevel(ws::Worksheet, col) = _depth_at(sheet_formats(ws).colgroups, _single_line(ws, 2, col))
-getColumnOutlineLevel(xf::ODSFile, ref::AbstractString) = getColumnOutlineLevel(_hide_sheet(xf, ref)...)
+function getColumnOutlineLevel(ws::Worksheet, col)
+    return _depth_at(sheet_formats(ws).colgroups, _single_line(ws, 2, col))
+end
+function getColumnOutlineLevel(xf::ODSFile, ref::AbstractString)
+    return getColumnOutlineLevel(_hide_sheet(xf, ref)...)
+end
 
 #
 # Writing the containers
 #
 
 _groups_touched(ws::Worksheet) = ws.formats !== nothing && ws.formats.groups_touched
-_has_groups(f::Union{Nothing,SheetFormats}) = f !== nothing && !(isempty(f.rowgroups) && isempty(f.colgroups) &&
-                                                                 f.title_rows === nothing && f.title_cols === nothing)
+function _has_groups(f::Union{Nothing,SheetFormats})
+    return f !== nothing && !(
+        isempty(f.rowgroups) &&
+        isempty(f.colgroups) &&
+        f.title_rows === nothing &&
+        f.title_cols === nothing
+    )
+end
 
 # Writes a table through `write` into a string, then its groups' containers.
 function _with_groups(write::Function, out::IO, f::SheetFormats)
     io = IOBuffer()
     write(io)
     print(out, _regroup(String(take!(io)), f))
-    return
+    return nothing
 end
 
 const _GROUP_TAGS = ("table:table-row-group", "table:table-column-group")
 # Containers the rebuilt groups replace too: the print titles' (rebuilt from the sheet's titles)
 # and plain `table:table-rows`/`-columns`.
-const _OTHER_CONTAINERS = ("table:table-header-rows", "table:table-rows", "table:table-header-columns", "table:table-columns")
+const _OTHER_CONTAINERS = (
+    "table:table-header-rows",
+    "table:table-rows",
+    "table:table-header-columns",
+    "table:table-columns",
+)
 const _TITLE_DEPTH = 1000                     # the print titles, as the innermost group
 _title_tag(k::Int) = k == 1 ? "table:table-header-rows" : "table:table-header-columns"
 _close_tag(k::Int, g::LineGroup) = g.depth == _TITLE_DEPTH ? _title_tag(k) : _GROUP_TAGS[k]
@@ -242,7 +294,12 @@ mutable struct _Regroup
     done::Vector{Bool}             # all groups of the kind closed
 end
 
-_copy!(st::_Regroup, upto::Int) = (upto >= st.pos && print(st.out, SubString(st.t, st.pos, upto)); st.pos = max(st.pos, upto + 1))
+function _copy!(st::_Regroup, upto::Int)
+    return (
+        upto >= st.pos && print(st.out, SubString(st.t, st.pos, upto));
+        st.pos=max(st.pos, upto + 1)
+    )
+end
 
 function _group_tag(k::Int, g::LineGroup)
     g.depth == _TITLE_DEPTH && return "<" * _title_tag(k) * ">"
@@ -260,7 +317,7 @@ function _boundary!(st::_Regroup, k::Int, p::Int)
     for g in st.groups[k]                    # sorted by first line, outermost first
         g.first == p && (push!(op, g); print(st.out, _group_tag(k, g)))
     end
-    return
+    return nothing
 end
 
 # The next line at which a group of kind `k` starts or ends, after line p.
@@ -287,25 +344,33 @@ function _emit_lines!(st::_Regroup, k::Int, text::AbstractString, count::Int)
         p = q + 1
     end
     st.n[k] = stop
-    return
+    return nothing
 end
 
 # After the last line of kind `k`: lines added up to the groups' end, then every group closed.
 function _finish!(st::_Regroup, k::Int)
-    st.done[k] && return
+    st.done[k] && return nothing
     st.done[k] = true
-    last = maximum((g.last for g in st.groups[k]); init = 0)
+    last = maximum((g.last for g in st.groups[k]); init=0)
     if last > st.n[k]
-        _emit_lines!(st, k, k == 1 ? "<table:table-row><table:table-cell/></table:table-row>" : "<table:table-column/>",
-                     last - st.n[k])
+        _emit_lines!(
+            st,
+            k,
+            if k == 1
+                "<table:table-row><table:table-cell/></table:table-row>"
+            else
+                "<table:table-column/>"
+            end,
+            last - st.n[k],
+        )
     end
     _boundary!(st, k, typemax(Int))
-    return
+    return nothing
 end
 
 function _regroup_children!(st::_Regroup, c)
     XML.for_each_child!(c) do ch
-        XML.nodetype(ch) === XML.Element || return
+        XML.nodetype(ch) === XML.Element || return nothing
         tg = XML.tag(ch)
         ln = XML.LazyNode(ch)
         sp = XML.sourcespan(ln)
@@ -334,9 +399,9 @@ function _regroup_children!(st::_Regroup, c)
             st.n[1] > 0 && _finish!(st, 1)
             (st.n[2] > 0 || st.n[1] > 0) && _finish!(st, 2)
         end
-        XML.skip_element!(ch)
+        return XML.skip_element!(ch)
     end
-    return
+    return nothing
 end
 
 """
@@ -353,19 +418,30 @@ function _regroup(t::String, f::SheetFormats)
         if tr !== nothing
             for g in gs
                 (_holds(g, first(tr), last(tr)) || !_meets(g, first(tr), last(tr))) ||
-                    throw(ODSError("The print-title $(k == 1 ? "rows" : "columns") $tr cross the group $(g.first):$(g.last): " *
-                                   "in ODF they must lie inside a group or apart from it."))
+                    throw(
+                        ODSError(
+                            "The print-title $(k == 1 ? "rows" : "columns") $tr cross the group $(g.first):$(g.last): " *
+                            "in ODF they must lie inside a group or apart from it.",
+                        ),
+                    )
             end
             push!(v, LineGroup(first(tr), last(tr), _TITLE_DEPTH, true))
         end
-        push!(kinds, sort!(v; by = g -> (g.first, g.depth)))
+        push!(kinds, sort!(v; by=g -> (g.first, g.depth)))
     end
     c = XML.Cursor(t)
     while XML.next!(c) !== nothing
         XML.nodetype(c) === XML.Element && break
     end
-    st = _Regroup(t, IOBuffer(sizehint = ncodeunits(t) + 256), 1, [0, 0], kinds,
-                  [LineGroup[], LineGroup[]], [false, false])
+    st = _Regroup(
+        t,
+        IOBuffer(; sizehint=ncodeunits(t) + 256),
+        1,
+        [0, 0],
+        kinds,
+        [LineGroup[], LineGroup[]],
+        [false, false],
+    )
     _regroup_children!(st, c)
     _finish!(st, 2)
     _finish!(st, 1)

@@ -7,13 +7,13 @@ The manual is at <https://TimG1964.github.io/OpenDocumentSpreadsheets.jl/dev/>.
 """
 module OpenDocumentSpreadsheets
 
-import Dates
-import Parsers
+using Dates: Dates
+using Parsers: Parsers
 import PrecompileTools as PCT
-import Tables
-import Unicode
-import XML
-import ZipArchives
+using Tables: Tables
+using Unicode: Unicode
+using XML: XML
+using ZipArchives: ZipArchives
 using Printf: @printf
 using SHA: sha1                       # protection keys
 using Base64: base64encode, base64decode
@@ -21,8 +21,17 @@ using Base64: base64encode, base64decode
 # The format-independent core, shared in future with XLSX.jl. OpenDocumentSpreadsheets uses it by
 # qualified name (`SheetCore.CellRef`), or through the names imported below.
 include("core/SheetCore.jl")
-using .SheetCore: SpreadsheetError, readentry_string, readentry_prefix, CellRange, ColumnRange, RowRange,
-    is_valid_cellname, is_valid_cellrange, is_valid_column_range, is_valid_row_range
+using .SheetCore:
+    SpreadsheetError,
+    readentry_string,
+    readentry_prefix,
+    CellRange,
+    ColumnRange,
+    RowRange,
+    is_valid_cellname,
+    is_valid_cellrange,
+    is_valid_column_range,
+    is_valid_row_range
 # LibreOffice's reference notation (ODFStyle), added to the core's reference types.
 include("io/odfrefs.jl")
 # The core's public names (CellRef, getdata, DataTable, SheetCellRef, ODSError, …), bound here with
@@ -110,62 +119,175 @@ include("aliases.jl")               # XLSX.jl's names the consistency rules rena
 # Charts: a submodule, as in XLSX.jl. Bound here: the chart names XLSX.jl binds at
 # its top level, and the sparklines, which are a sheet's (cells), not a chart's.
 include("charts/Charts.jl")
-using .Charts: Charts, AbstractChart, Chart, ChartEx, ChartRef, ChartSeries, SchemeColor, getChartSchema, getChartType, getCharts,
-    getChart, getChartData, getChartRanges, addSparklines, getSparklines, deleteSparklines
+using .Charts:
+    Charts,
+    AbstractChart,
+    Chart,
+    ChartEx,
+    ChartRef,
+    ChartSeries,
+    SchemeColor,
+    getChartSchema,
+    getChartType,
+    getCharts,
+    getChart,
+    getChartData,
+    getChartRanges,
+    addSparklines,
+    getSparklines,
+    deleteSparklines
 
 export
     # files and worksheets
-    ODSFile, readods, openods, newods, writeods, saveods,
-    Worksheet, sheetnames, sheetcount, hassheet, addsheet!,
+    ODSFile,
+    readods,
+    openods,
+    newods,
+    writeods,
+    saveods,
+    Worksheet,
+    sheetnames,
+    sheetcount,
+    hassheet,
+    addsheet!,
     # cells and data
-    CellRef, SheetCellRef, row_number, column_number, eachtablerow,
-    readdata, getdata, gettable, readtable, readto,
-    iserror, geterror,
-    setdata!, setFormula, clearFormulaValues,
-    writetable, writetable!, streamods, writerow!, writerows!,
+    CellRef,
+    SheetCellRef,
+    row_number,
+    column_number,
+    eachtablerow,
+    readdata,
+    getdata,
+    gettable,
+    readtable,
+    readto,
+    gettransposedtable,
+    readtransposedtable,
+    iserror,
+    geterror,
+    setdata!,
+    setFormula,
+    clearFormulaValues,
+    writetable,
+    writetable!,
+    streamods,
+    writerow!,
+    writerows!,
     # formats
-    setFont, setBorder, setFill, setAlignment,
-    RichTextString, RichTextRun,                # rich text, as XLSX.jl exports them
-    setFormat, setUniformFormat,
-    setUniformFont, setUniformBorder, setUniformFill, setUniformAlignment, setUniformStyle,
-    getMergedCells, isMergedCell, getMergedBaseCell, mergeCells, deleteMergedCells,
-    setColumnWidth, setRowHeight, autofitColumns,
-    setCellStyle, addCellStyle,
+    setFont,
+    setBorder,
+    setFill,
+    setAlignment,
+    RichTextString,
+    RichTextRun,                # rich text, as XLSX.jl exports them
+    setFormat,
+    setUniformFormat,
+    setUniformFont,
+    setUniformBorder,
+    setUniformFill,
+    setUniformAlignment,
+    setUniformStyle,
+    getMergedCells,
+    isMergedCell,
+    getMergedBaseCell,
+    mergeCells,
+    deleteMergedCells,
+    setColumnWidth,
+    setRowHeight,
+    autofitColumns,
+    setCellStyle,
+    addCellStyle,
     # sheets
-    insertRows, insertColumns, deleteRows, deleteColumns,
-    renamesheet!, deletesheet!, copysheet!, movesheet!,
-    addDefinedName, deleteDefinedName, deleteAllDefinedNames,
-    setRowHidden, setColumnHidden, setSheetVisibility, setTabColor, deleteTabColor,
-    groupRows, groupColumns, ungroupRows, ungroupColumns,
-    freezePanes, splitFreeze, splitPanes, deletePanes, setSheetView,
-    protectSheet, unprotectSheet, setCellProtection, protectWorkbook, unprotectWorkbook,
-    setPageSetup, setPageMargins, setPrintOptions, setPrintArea, deletePrintArea, setPrintTitles, deletePrintTitles,
-    setHeaderFooter, deleteHeaderFooter, headerFooterField, headerFooterFont,
-    setDocumentProperties, setCustomProperty, deleteCustomProperty,
+    insertRows,
+    insertColumns,
+    deleteRows,
+    deleteColumns,
+    renamesheet!,
+    deletesheet!,
+    copysheet!,
+    movesheet!,
+    addDefinedName,
+    deleteDefinedName,
+    deleteAllDefinedNames,
+    setRowHidden,
+    setColumnHidden,
+    setSheetVisibility,
+    setTabColor,
+    deleteTabColor,
+    groupRows,
+    groupColumns,
+    ungroupRows,
+    ungroupColumns,
+    freezePanes,
+    splitFreeze,
+    splitPanes,
+    deletePanes,
+    setSheetView,
+    protectSheet,
+    unprotectSheet,
+    setCellProtection,
+    protectWorkbook,
+    unprotectWorkbook,
+    setPageSetup,
+    setPageMargins,
+    setPrintOptions,
+    setPrintArea,
+    deletePrintArea,
+    setPrintTitles,
+    deletePrintTitles,
+    setHeaderFooter,
+    deleteHeaderFooter,
+    headerFooterField,
+    headerFooterFont,
+    setDocumentProperties,
+    setCustomProperty,
+    deleteCustomProperty,
     # rich objects
-    addHyperlink, deleteHyperlink,
-    addComment, deleteComment,
-    addThreadedComment, addThreadedReply, setThreadedCommentResolved, deleteThreadedComment,
-    addImage, deleteImage,
-    addDataValidation, deleteDataValidation,
-    addtable!, deletetable!, settotals!, gettotals, deletetotals!, appendtable!, gettablerange,
-    renamecolumn!, resizetable!, addtablecolumn!,
-    setAutoFilter, deleteAutoFilter,
+    addHyperlink,
+    deleteHyperlink,
+    addComment,
+    deleteComment,
+    addThreadedComment,
+    addThreadedReply,
+    setThreadedCommentResolved,
+    deleteThreadedComment,
+    addImage,
+    deleteImage,
+    addDataValidation,
+    deleteDataValidation,
+    addtable!,
+    deletetable!,
+    settotals!,
+    gettotals,
+    deletetotals!,
+    appendtable!,
+    gettablerange,
+    renamecolumn!,
+    resizetable!,
+    addtablecolumn!,
+    setAutoFilter,
+    deleteAutoFilter,
     setConditionalFormat,
     # sparklines
-    addSparklines, getSparklines, deleteSparklines
+    addSparklines,
+    getSparklines,
+    deleteSparklines
 
 @static if VERSION >= v"1.11"
-    eval(Meta.parse("public getcell, getcellrange, getFormula, getArrayFormulas, getRichTextString, get_dimension, ODSError, Cell, EmptyCell, DataTable, TableRow, TableRowIterator, SheetRow, StreamWriter, StreamSheet, " *
-                    "getFont, getBorder, getFill, getAlignment, getFormat, getText, getDefaultFont, CellFont, CellFill, CellBorder, CellAlignment, CellFormat, getColumnWidth, getRowHeight, getCellStyle, " *
-                    "getDefinedNames, getAllDefinedNames, DefinedName, isRowHidden, isColumnHidden, getSheetVisibility, getTabColor, getRowOutlineLevel, getColumnOutlineLevel, getSheetView, " *
-                    "isSheetProtected, getSheetProtection, getCellProtection, isWorkbookProtected, getWorkbookProtection, " *
-                    "getPageSetup, getPageMargins, getPrintOptions, getPrintArea, getPrintTitles, getHeaderFooter, " *
-                    "getDocumentProperties, getCustomProperty, getCustomProperties, " *
-                    "getHyperlink, getHyperlinks, getComment, getComments, getThreadedComment, getThreadedComments, getImages, getDataValidation, getDataValidations, " *
-                    "Table, TableStyleInfo, table, tables, getAutoFilter, getConditionalFormats, deleteConditionalFormats, setColoredDataBars, " *
-                    "removeAutoFilter, removeHeaderFooter, removeMergedCells, removePanes, removePrintArea, removePrintTitles, removeTabColor, removetotals!, clearConditionalFormats, " *
-                    "Charts, AbstractChart, Chart, ChartEx, ChartRef, ChartSeries, SchemeColor, getChartSchema, getChartType, getCharts, getChart, getChartData, getChartRanges"))
+    eval(
+        Meta.parse(
+            "public getcell, getcellrange, getFormula, getArrayFormulas, getRichTextString, get_dimension, ODSError, Cell, EmptyCell, DataTable, TableRow, TableRowIterator, SheetRow, StreamWriter, StreamSheet, " *
+            "getFont, getBorder, getFill, getAlignment, getFormat, getText, getDefaultFont, CellFont, CellFill, CellBorder, CellAlignment, CellFormat, getColumnWidth, getRowHeight, getCellStyle, " *
+            "getDefinedNames, getAllDefinedNames, DefinedName, isRowHidden, isColumnHidden, getSheetVisibility, getTabColor, getRowOutlineLevel, getColumnOutlineLevel, getSheetView, " *
+            "isSheetProtected, getSheetProtection, getCellProtection, isWorkbookProtected, getWorkbookProtection, " *
+            "getPageSetup, getPageMargins, getPrintOptions, getPrintArea, getPrintTitles, getHeaderFooter, " *
+            "getDocumentProperties, getCustomProperty, getCustomProperties, " *
+            "getHyperlink, getHyperlinks, getComment, getComments, getThreadedComment, getThreadedComments, getImages, getDataValidation, getDataValidations, " *
+            "Table, TableStyleInfo, table, tables, getAutoFilter, getConditionalFormats, deleteConditionalFormats, setColoredDataBars, " *
+            "removeAutoFilter, removeHeaderFooter, removeMergedCells, removePanes, removePrintArea, removePrintTitles, removeTabColor, removetotals!, clearConditionalFormats, " *
+            "Charts, AbstractChart, Chart, ChartEx, ChartRef, ChartSeries, SchemeColor, getChartSchema, getChartType, getCharts, getChart, getChartData, getChartRanges",
+        ),
+    )
 end
 
 include("precompile.jl")

@@ -14,16 +14,38 @@
 
 # LibreOffice's order (as its import writes them); the generator, statistics and others come after these,
 # the user-defined properties last, by name.
-const _META_ORDER = ["dc:title", "dc:subject", "meta:initial-creator", "meta:keyword", "dc:description",
-                     "dc:creator", "meta:creation-date", "dc:date"]
-_meta_rank(tag) = something(findfirst(==(tag), _META_ORDER), tag == "meta:user-defined" ? 100 : 50)
+const _META_ORDER = [
+    "dc:title",
+    "dc:subject",
+    "meta:initial-creator",
+    "meta:keyword",
+    "dc:description",
+    "dc:creator",
+    "meta:creation-date",
+    "dc:date",
+]
+function _meta_rank(tag)
+    return something(findfirst(==(tag), _META_ORDER), tag == "meta:user-defined" ? 100 : 50)
+end
 
 # XLSX.jl's properties: (ODF element, or the user-defined property LibreOffice's import makes).
-const _DOC_PROPERTIES = (title = "dc:title", subject = "dc:subject", creator = "meta:initial-creator",
-                         keywords = "meta:keyword", description = "dc:description", lastModifiedBy = "dc:creator",
-                         category = "user:OOXMLCorePropertyCategory", contentStatus = "user:OOXMLCorePropertyContentStatus",
-                         created = "meta:creation-date", modified = "dc:date", company = "user:Company", manager = "user:Manager")
-const _MAPPED_USER = ("OOXMLCorePropertyCategory", "OOXMLCorePropertyContentStatus", "Company", "Manager")
+const _DOC_PROPERTIES = (
+    title="dc:title",
+    subject="dc:subject",
+    creator="meta:initial-creator",
+    keywords="meta:keyword",
+    description="dc:description",
+    lastModifiedBy="dc:creator",
+    category="user:OOXMLCorePropertyCategory",
+    contentStatus="user:OOXMLCorePropertyContentStatus",
+    created="meta:creation-date",
+    modified="dc:date",
+    company="user:Company",
+    manager="user:Manager",
+)
+const _MAPPED_USER = (
+    "OOXMLCorePropertyCategory", "OOXMLCorePropertyContentStatus", "Company", "Manager"
+)
 const _META_RE = r"<office:meta\b[^>]*?(?:/>|>.*?</office:meta>)"s
 
 # The file's office:meta, read on first use.
@@ -40,47 +62,68 @@ function _meta(xf::ODSFile)
         end
     end
     kids = s === nothing ? Pair{String,String}[] : _children(s)
-    isnewfile(xf) && sort!(kids; by = c -> _meta_rank(c.first))
+    isnewfile(xf) && sort!(kids; by=c -> _meta_rank(c.first))
     xf.meta = MetaEdits(kids, false)
     return xf.meta
 end
 
 _meta_edited(xf::ODSFile) = xf.meta !== nothing && xf.meta.changed
 
-_user_name(x::AbstractString) = (n = _start_tag_attr(SubString(x, 1, _start_tag_end(x)), "meta:name"); something(n, ""))
-_elem_text(x::AbstractString) = endswith(x, "/>") ? "" : XML.unescape(x[nextind(x, _start_tag_end(x)):prevind(x, first(findlast("</", x)))])
+function _user_name(x::AbstractString)
+    return (
+        n=_start_tag_attr(SubString(x, 1, _start_tag_end(x)), "meta:name"); something(n, "")
+    )
+end
+function _elem_text(x::AbstractString)
+    return if endswith(x, "/>")
+        ""
+    else
+        XML.unescape(x[nextind(x, _start_tag_end(x)):prevind(x, first(findlast("</", x)))])
+    end
+end
 
 # The index of a child (a user-defined property by name, without regard to case), or nothing.
-function _meta_index(m::MetaEdits, tag::AbstractString, name::Union{Nothing,AbstractString} = nothing)
+function _meta_index(
+    m::MetaEdits, tag::AbstractString, name::Union{Nothing,AbstractString}=nothing
+)
     findfirst(m.children) do (t, x)
-        t == tag && (name === nothing || lowercase(_user_name(x)) == lowercase(name))
+        return t == tag && (name === nothing || lowercase(_user_name(x)) == lowercase(name))
     end
 end
 
 # Puts `xml` (nothing: removes) for the child `tag` (`name` for a user-defined one), in place, or where
 # LibreOffice writes it.
-function _meta_set!(m::MetaEdits, tag::String, xml::Union{Nothing,String}; name = nothing)
+function _meta_set!(m::MetaEdits, tag::String, xml::Union{Nothing,String}; name=nothing)
     i = _meta_index(m, tag, name)
     if i !== nothing
         xml === nothing ? deleteat!(m.children, i) : (m.children[i] = tag => xml)
     elseif xml !== nothing
         r = _meta_rank(tag)
-        j = findfirst(c -> _meta_rank(c.first) > r || (c.first == tag == "meta:user-defined" && _user_name(c.second) > name), m.children)
+        j = findfirst(
+            c ->
+                _meta_rank(c.first) > r ||
+                (c.first == tag == "meta:user-defined" && _user_name(c.second) > name),
+            m.children,
+        )
         j === nothing ? push!(m.children, tag => xml) : insert!(m.children, j, tag => xml)
     else
-        return                                   # nothing to remove: the file is unchanged
+        return nothing                                   # nothing to remove: the file is unchanged
     end
     m.changed = true
-    return
+    return nothing
 end
 
 _meta_elem(tag, text) = "<$tag>" * _xtext(String(text)) * "</$tag>"
 
 function _user_xml(name, type::Union{Nothing,String}, text)
     io = IOBuffer()
-    print(io, "<meta:user-defined meta:name=\""); _escape_attr(io, String(name)); print(io, '"')
+    print(io, "<meta:user-defined meta:name=\"")
+    _escape_attr(io, String(name))
+    print(io, '"')
     type === nothing || print(io, " meta:value-type=\"", type, '"')
-    print(io, '>'); _escape_text(io, String(text)); print(io, "</meta:user-defined>")
+    print(io, '>')
+    _escape_text(io, String(text))
+    print(io, "</meta:user-defined>")
     return String(take!(io))
 end
 
@@ -89,7 +132,10 @@ _odf_datetime(d::Dates.DateTime) = Dates.format(d, Dates.dateformat"yyyy-mm-ddTH
 
 # An ODF or W3C date-time as a DateTime (a UTC offset applied), or nothing.
 function _parse_meta_datetime(s::AbstractString)
-    m = match(r"^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d)(?::(\d\d)(?:\.(\d+))?)?)?\s*(Z|[+-]\d\d:\d\d)?$", strip(s))
+    m = match(
+        r"^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d)(?::(\d\d)(?:\.(\d+))?)?)?\s*(Z|[+-]\d\d:\d\d)?$",
+        strip(s),
+    )
     m === nothing && return nothing
     n(i) = m[i] === nothing ? 0 : parse(Int, m[i])
     ms = m[7] === nothing ? 0 : parse(Int, rpad(first(m[7], 3), 3, '0'))
@@ -125,13 +171,24 @@ OpenDocumentSpreadsheets never changes `modified` or `lastModifiedBy` when it sa
 """
 function setDocumentProperties(xf::ODSFile; kw...)
     _require_writable(xf, "set document properties")
-    isempty(kw) && throw(ODSError("Give the properties to set as keywords, such as `title=\"Sales\"`."))
+    isempty(kw) && throw(
+        ODSError("Give the properties to set as keywords, such as `title=\"Sales\"`.")
+    )
     for (k, v) in kw
-        haskey(_DOC_PROPERTIES, k) || throw(ODSError("Unknown keyword `$k`. Must be one of $(join(keys(_DOC_PROPERTIES), ", "))."))
+        haskey(_DOC_PROPERTIES, k) || throw(
+            ODSError(
+                "Unknown keyword `$k`. Must be one of $(join(keys(_DOC_PROPERTIES), ", ")).",
+            ),
+        )
         if k in (:created, :modified)
-            v isa Union{Dates.Date,Dates.DateTime} || throw(ODSError("`$k` must be a `DateTime` or `Date`, in UTC. Found `$(repr(v))`."))
+            v isa Union{Dates.Date,Dates.DateTime} || throw(
+                ODSError(
+                    "`$k` must be a `DateTime` or `Date`, in UTC. Found `$(repr(v))`."
+                ),
+            )
         else
-            v isa AbstractString || throw(ODSError("`$k` must be a string. Found `$(repr(v))`."))
+            v isa AbstractString ||
+                throw(ODSError("`$k` must be a string. Found `$(repr(v))`."))
             _check_xml_text(v)
         end
     end
@@ -146,7 +203,10 @@ function setDocumentProperties(xf::ODSFile; kw...)
             xs = ["meta:keyword" => _meta_elem("meta:keyword", w) for w in words]
             if at === nothing
                 r = _meta_rank("meta:keyword")
-                at = something(findfirst(c -> _meta_rank(c.first) > r, m.children), length(m.children) + 1)
+                at = something(
+                    findfirst(c -> _meta_rank(c.first) > r, m.children),
+                    length(m.children) + 1,
+                )
             end
             for (i, x) in enumerate(xs)
                 insert!(m.children, at + i - 1, x)
@@ -155,7 +215,16 @@ function setDocumentProperties(xf::ODSFile; kw...)
         elseif startswith(target, "user:")
             name = target[6:end]
             # as the import writes them: Company without a type, the others as strings
-            _meta_set!(m, "meta:user-defined", isempty(v) ? nothing : _user_xml(name, name == "Company" ? nothing : "string", v); name)
+            _meta_set!(
+                m,
+                "meta:user-defined",
+                if isempty(v)
+                    nothing
+                else
+                    _user_xml(name, name == "Company" ? nothing : "string", v)
+                end;
+                name,
+            )
         elseif k in (:created, :modified)
             _meta_set!(m, target, _meta_elem(target, _odf_datetime(v)))
         else
@@ -180,7 +249,11 @@ function getDocumentProperties(xf::ODSFile)
             ws = [_elem_text(x) for (t, x) in m.children if t == "meta:keyword"]
             return isempty(ws) ? nothing : join(ws, ", ")
         end
-        i = startswith(target, "user:") ? _meta_index(m, "meta:user-defined", target[6:end]) : _meta_index(m, target)
+        i = if startswith(target, "user:")
+            _meta_index(m, "meta:user-defined", target[6:end])
+        else
+            _meta_index(m, target)
+        end
         i === nothing && return nothing
         t = _elem_text(m.children[i].second)
         isempty(t) && return nothing
@@ -199,14 +272,22 @@ function _custom_odf(v::Real)
     return ("float", string(Float64(v)))
 end
 _custom_odf(v::Union{Dates.Date,Dates.DateTime}) = ("date", _odf_datetime(v))
-_custom_odf(v) = throw(ODSError("A custom property is a string, a number, a `Bool`, or a `Date` or `DateTime`. Found `$(repr(v))`."))
+function _custom_odf(v)
+    return throw(
+        ODSError(
+            "A custom property is a string, a number, a `Bool`, or a `Date` or `DateTime`. Found `$(repr(v))`.",
+        ),
+    )
+end
 
 function _custom_value(x::AbstractString)
-    type = something(_start_tag_attr(SubString(x, 1, _start_tag_end(x)), "meta:value-type"), "string")
+    type = something(
+        _start_tag_attr(SubString(x, 1, _start_tag_end(x)), "meta:value-type"), "string"
+    )
     t = _elem_text(x)
     type == "boolean" && return lowercase(t) in ("true", "1")
     if type == "float"
-        occursin(r"^[+-]?\d+$", t) && (v = tryparse(Int64, t); v === nothing || return v)
+        occursin(r"^[+-]?\d+$", t) && (v=tryparse(Int64, t); v === nothing || return v)
         return something(tryparse(Float64, t), t)
     end
     type == "date" && return something(_parse_meta_datetime(t), t)
@@ -224,8 +305,11 @@ category, content status, company and manager are set with [`setDocumentProperti
 function setCustomProperty(xf::ODSFile, name::AbstractString, value)
     _require_writable(xf, "set a custom property")
     isempty(name) && throw(ODSError("A custom property needs a name."))   # of any length, as LibreOffice keeps them
-    any(n -> lowercase(n) == lowercase(name), _MAPPED_USER) &&
-        throw(ODSError("`$name` holds a document property in LibreOffice's model: give it to `setDocumentProperties`."))
+    any(n -> lowercase(n) == lowercase(name), _MAPPED_USER) && throw(
+        ODSError(
+            "`$name` holds a document property in LibreOffice's model: give it to `setDocumentProperties`.",
+        ),
+    )
     _check_xml_text(name)
     type, text = _custom_odf(value)
     type == "string" && _check_xml_text(text)
