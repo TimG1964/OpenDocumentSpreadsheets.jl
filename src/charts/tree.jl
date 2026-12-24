@@ -49,6 +49,7 @@ function _tall(
             walk(c)
             pop!(p)
         end
+        return nothing
     end
     walk(_tnode(o, within))
     return out

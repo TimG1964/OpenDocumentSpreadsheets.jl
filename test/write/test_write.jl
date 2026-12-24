@@ -135,7 +135,7 @@ const VALUES = Any[
 ]
 # what each value reads back as
 function readback(v)
-    if ismissing(v)
+    return if ismissing(v)
         missing
     elseif v isa Bool
         v
@@ -907,4 +907,28 @@ end
             OpenDocumentSpreadsheets.getFormula(ws, r, 3) !=
             ""
     end
+end
+
+@testset "odd corners of writing: names in use, currency text, whole rows, IO sources" begin
+    dir = mktempdir()
+    p = joinpath(dir, "s.ods")
+    streamods(p) do s
+        writerow!(addsheet!(s, "Sheet2"), [1])          # the second sheet's own name, taken
+        writerow!(addsheet!(s), [2])
+    end
+    xf = readods(p)
+    w = newods("S")
+    @test sheetnames(xf) == ["Sheet2", "Sheet3"]
+    @test_throws "whole columns, whole rows or lists" setdata!(
+        w[1], SheetCore.ColumnRange("A:B"), 1
+    )
+    @test_throws "whole columns, whole rows or lists" setdata!(
+        w[1], SheetCore.RowRange("2:3"), 1
+    )
+    open(p) do io                                        # a source that is neither a path nor a buffer
+        @test readods(io)["Sheet3"]["A1"] == 2
+    end
+    f = newods("S")
+    f["S"]["A1"] = "a < b > c & d"
+    @test readods(writeods(joinpath(dir, "esc.ods"), f))["S"]["A1"] == "a < b > c & d"
 end

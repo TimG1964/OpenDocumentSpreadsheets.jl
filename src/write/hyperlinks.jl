@@ -587,6 +587,7 @@ function getHyperlinks(ws::Worksheet)
                 push!(cells, (Int(r), Int(c)))
             end
         end
+        return nothing
     end
     scan(_cached_store(ws).rows, true)
     if !(isnewsheet(ws) && ws.formats === nothing)

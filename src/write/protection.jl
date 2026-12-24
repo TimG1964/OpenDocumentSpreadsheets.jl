@@ -361,7 +361,7 @@ end
 # style:cell-protect: `none`, `protected`, `formula-hidden`, `protected formula-hidden`,
 # and `hidden-and-protected` (LibreOffice's "hide all"). Without it a cell is protected.
 function _cell_protect_flags(v::Union{Nothing,AbstractString})
-    if v === nothing
+    return if v === nothing
         (true, false)
     elseif v == "hidden-and-protected"
         (true, true)

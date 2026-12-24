@@ -86,7 +86,7 @@ end
 function _meta_index(
     m::MetaEdits, tag::AbstractString, name::Union{Nothing,AbstractString}=nothing
 )
-    findfirst(m.children) do (t, x)
+    return findfirst(m.children) do (t, x)
         return t == tag && (name === nothing || lowercase(_user_name(x)) == lowercase(name))
     end
 end

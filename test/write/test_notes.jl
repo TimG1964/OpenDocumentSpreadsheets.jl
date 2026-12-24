@@ -232,3 +232,14 @@ end
         @test O_N.getComment(lo, "B2").author == "Ann" && lo["B2"] == 3.5
     end
 end
+
+@testset "threaded comments by row and column number" begin
+    xf = newods("S")
+    ws = xf["S"]
+    addThreadedComment(ws, 2, 3, "Hello"; author="Ann", date=NT_D)
+    @test only(_threads(ws))[1:3] == ("C2", "Ann", "Hello") && !only(_threads(ws))[5]
+    setThreadedCommentResolved(ws, 2, 3)
+    @test only(_threads(ws))[5]
+    setThreadedCommentResolved(ws, 2, 3, false)
+    @test !only(_threads(ws))[5]
+end

@@ -229,7 +229,7 @@ end
 const _CodeCache = Dict{Int32,Tuple{String,Union{Nothing,Vector{SheetCore._FmtSection}}}}
 
 function _code_of(st::StyleIndex, id::Int32, cache::_CodeCache)
-    get!(cache, id) do
+    return get!(cache, id) do
         code = data_style_code(stylesheet(st), _resolved_datastyle(st, cell_style(st, id)))
         return (code, code == "BOOLEAN" ? nothing : SC._parse_numfmt(code))
     end

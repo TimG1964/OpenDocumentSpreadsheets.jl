@@ -362,7 +362,7 @@ LibreOffice keeps a corner as a custom position: the corner given is the quarter
 legend is in.
 """
 function getLegendPos(c::AbstractChart)
-    _maybe(_legend_node(_doc(c))) do n
+    return _maybe(_legend_node(_doc(c))) do n
         if _get(n, "style:legend-expansion") == "custom"
             x = _cm_value(_get(n, "svg:x"))
             y = _cm_value(_get(n, "svg:y"))

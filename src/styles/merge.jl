@@ -24,6 +24,7 @@ function _map_empty_cells!(
             new === old || _rows_set!(f.cells, r, c, new)
         end
     end
+    return nothing
 end
 
 function _with_merge(d::CellData, flags::UInt8, cs::Integer, rs::Integer)
@@ -58,6 +59,7 @@ function _set_merge_state!(ws::Worksheet, r::Int, c::Int, covered::Bool, cs::Int
             return (new.style < 0 && !covered && cs == 1 && rs == 1) ? nothing : new
         end
     end
+    return nothing
 end
 
 # The blocks of a merge or unmerge target: column and row ranges are taken to the used area,

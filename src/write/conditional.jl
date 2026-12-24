@@ -40,7 +40,7 @@ taken (the rows are skipped); its formats are replayed through the operations so
 """
 function _cf_state(ws::Worksheet)
     ws.cfs === nothing || return ws.cfs
-    lock(ws.lock) do
+    return lock(ws.lock) do
         ws.cfs === nothing || return ws.cfs
         st = CfState(String[], false, 0:-1, 0)
         if ws.entry !== nothing

@@ -610,6 +610,7 @@ end
         @test OC.getAxisNumberFormatLinked(b, :y) === false
         v = OC.getSeriesLine(l, 1).value
         @test (v.fill.fgcolor.rgb, v.width, v.cap) == ("FF0000", 3.0, :sq)
+        return nothing
     end
     check(b, l)
     dir = mktempdir()
@@ -847,5 +848,150 @@ end
             ]
             @test lk(path) == lk(joinpath(dir, "lo", "p3.ods"))
         end
+    end
+end
+
+@testset "setters: every value of each option" begin
+    xf, ws = _chart_data_sheet()
+    c = OC.addChart(ws, :lineMarkers; anchor="H2:O18", title="T")
+    OC.addSeries(c, "B2:B7"; name_ref="B1")
+    OC.addSeries(c, "C2:C7"; name_ref="C1")
+
+    # text properties, each read back, then removed
+    title() = OC.getChartTitleTextProps(c).paragraphs[1].props.defprops
+    for (field, v, want) in (
+        (:under, true, "sng"),
+        (:under, false, "none"),
+        (:under, :none, "none"),
+        (:under, :dbl, "dbl"),
+        (:strike, true, "sngStrike"),
+        (:strike, false, "noStrike"),
+        (:strike, :none, "noStrike"),
+        (:strike, :dblStrike, "dblStrike"),
+        (:strike, :double, "dblStrike"),
+    )
+        OC.setChartTitleTextProp(c, field, v)
+        @test string(getfield(title(), field)) == want
+    end
+    content() = String(
+        OpenDocumentSpreadsheets.read_xml(
+            OpenDocumentSpreadsheets.open_container(
+                writeods(joinpath(mktempdir(), "t.fods"), xf)
+            ),
+            :content,
+        ),
+    )
+    for (field, v) in ((:baseline, 0.3), (:spacing, 2), (:ea, "MS Mincho"), (:cs, "Arial"))
+        key = Dict(
+            :baseline => "style:text-position",
+            :spacing => "fo:letter-spacing",
+            :ea => "style:font-family-asian",
+            :cs => "style:font-family-complex",
+        )[field]
+        has() = occursin(key, content())
+        OC.setChartTitleTextProp(c, field, v)
+        @test (field, has()) == (field, true)
+        OC.setChartTitleTextProp(c, field, :inherit)
+        @test (field, has()) == (field, false)
+    end
+
+    # lines by a word
+    OC.setSeriesLine(c, 1; color="FF0000", width=2)
+    OC.setSeriesLine(c, 1, :none)
+    @test OC.getSeriesLine(c, 1).value.fill.kind === :none
+    OC.setSeriesLine(c, 1, :inherit)
+    @test OC.getSeriesLine(c, 1).value === nothing
+    OC.setPlotAreaLine(c; color="FF0000", width=3)
+    @test OC.getPlotAreaShapeProps(c).line.fill.fgcolor.rgb == "FF0000"
+    OC.setPlotAreaLine(c, :inherit)
+    @test OC.getPlotAreaShapeProps(c).line.fill === nothing
+    OC.setAxisLine(c, :y; color="FF0000")
+    @test OC.getAxisShapeProps(c, :y).line.fill.fgcolor.rgb == "FF0000"
+    OC.setAxisLine(c, :y, :inherit)
+    @test OC.getAxisShapeProps(c, :y).line.fill === nothing
+    @test_throws OpenDocumentSpreadsheets.ODSError OC.setSeriesLine(c, 1, :bad)
+    @test_throws OpenDocumentSpreadsheets.ODSError OC.setPlotAreaLine(c, :bad)
+    @test_throws OpenDocumentSpreadsheets.ODSError OC.setAxisLine(c, :y, :bad)
+    @test_throws OpenDocumentSpreadsheets.ODSError OC.setLegendPos(c, :r; expansion=:bad)
+
+    # the value and percentage flags share one attribute
+    flags() = (OC.getLabelFlag(c, 1, :value), OC.getLabelFlag(c, 1, :percent))
+    OC.setLabelFlag(c, 1, :percent, true)
+    @test flags() == (false, true)
+    OC.setLabelFlag(c, 1, :value, true)
+    @test flags() == (true, true)
+    OC.setLabelFlag(c, 1, :percent, false)
+    @test flags() == (true, false)
+    @test OC.getLabelFlag(c, 1, :bubbleSize) === nothing        # LibreOffice has no such label
+    OC.setLabelDeleted(c, 1, 2, true)
+    @test OC.getSeriesDataLabel(c, 1, 2).delete === true
+    OC.setLabelDeleted(c, 1, 2, false)
+    @test (l=OC.getSeriesDataLabel(c, 1, 2); l === nothing || l.delete !== true)
+
+    # axes
+    OC.setAxisOrientation(c, :y, :maxMin)
+    OC.setAxisOrientation(c, :y, :minMax)
+    @test OC.getAxisOrientation(c, :y) === :minMax
+    OC.setAxisMax(c, :y, 50)
+    OC.setAxisScaling(c, :y; min=60, max=:inherit)     # allowed: the maximum it is above goes
+    @test (OC.getAxisMin(c, :y), OC.getAxisMax(c, :y)) == (60.0, nothing)
+    OC.setAxisCrosses(c, :x, :autoZero)
+    @test OC.getAxisCrosses(c, :x) === :autoZero
+    OC.setAxisCrosses(c, :x, :inherit)
+    @test OC.getAxisCrosses(c, :x) === nothing
+    OC.setAxisMajorUnit(c, :y, 5)
+    OC.setAxisMajorUnit(c, :y, :inherit)
+    @test OC.getAxisMajorUnit(c, :y) === nothing
+    for (pos, want) in (
+        (:high, :high),
+        (:low, :low),
+        (:nextTo, :nextTo),
+        (:none, :none),
+        (:inherit, :nextTo),
+    )
+        OC.setAxisTickLabelPos(c, :y, pos)
+        @test OC.getAxisTickLabelPos(c, :y) === want
+    end
+    for (m, want) in ((:inside, :in), (:outside, :out), (:cross, :cross), (:none, :none))
+        OC.setAxisMajorTickMark(c, :y, m)
+        @test OC.getAxisMajorTickMark(c, :y) === want
+    end
+    for s in (:odd, :even, :none)
+        OC.setAxisLabelArrangement(c, :x; stagger=s)
+        @test OC.getAxisLabelArrangement(c, :x).stagger === s
+    end
+    @test [length(OC.getChartAxes(c, r)) for r in (:category, :value, :date, :series)] == [1, 1, 0, 0]
+
+    # a title partly formatted, and a marker LibreOffice chooses
+    plain, bold = OC.DrawingRun("plain "),
+    OC.DrawingRun("bold"; props=OC.DrawingRunProps(; bold=true))
+    OC.setChartTitleText(c, OC.DrawingText(OC.DrawingParagraph(plain, bold)))
+    @test OC.getChartTitle(c) == "plain bold"
+    @test [r.text for r in OC.getChartTitleText(c).paragraphs[1].runs] == ["plain ", "bold"]
+    OC.setMarker(c, 1; symbol=:auto)
+    @test OC.getSeriesMarker(c, 1).symbol === :auto
+    @test_throws "no layout flag `:meanLine`" OC.setSeriesLayoutFlag(c, 1, :meanLine, true)
+    # all of it survives a save
+    back = only(getCharts(readods(writeods(joinpath(mktempdir(), "all.ods"), xf))))
+    @test OC.getChartTitle(back) == "plain bold" &&
+        OC.getSeriesMarker(back, 1).symbol === :auto
+    @test OC.getAxisMin(back, :y) == 60 &&
+        OC.getAxisLabelArrangement(back, :x).stagger === :none
+end
+
+@testset "luminance changes keep the hue, all round the circle" begin
+    for rgb in (
+        [255, 0, 0],
+        [255, 128, 0],
+        [128, 255, 0],
+        [0, 255, 0],
+        [0, 255, 128],
+        [0, 128, 255],
+        [0, 0, 255],
+        [128, 0, 255],
+        [255, 0, 128],
+        [90, 90, 90],
+    )
+        @test OC._from_hsl(OC._hsl(rgb)...) == rgb
     end
 end

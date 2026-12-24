@@ -262,6 +262,7 @@ end
             O_X.setPrintOptions(
                 ws; comments=true, formulas=true, zeroValues=false, objects=false
             )
+            return nothing
         end
         xf = newods("S")
         ws = xf["S"]

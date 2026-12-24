@@ -227,3 +227,25 @@ end
     @test_throws E addSparklines(ws, "F1", "A1:E1"; lineWeight=0)
     @test_throws E addSparklines(ws, "F1", "A1:E1"; lineWeight=Inf)
 end
+
+@testset "sparklines: a location that isn't text, data along the other way" begin
+    xf = newods("S")
+    ws = xf["S"]
+    ws["A1:C3"] = [1 2 3; 4 5 6; 7 8 9]
+    pairs_() = getSparklines(ws)[1].sparklines         # the newest group is first
+    addSparklines(ws, CellRef("E1"), "A1:C1")
+    @test pairs_() == ["E1" => "S.A1:C1"]
+    addSparklines(ws, "E2:E3", "A1:B3")                 # down a column, with as many data columns as cells
+    @test pairs_() == ["E2" => "S.A1:A3", "E3" => "S.B1:B3"]
+    addSparklines(ws, "F1:G1", "A1:C2")                 # along a row, with as many data rows as cells
+    @test pairs_() == ["F1" => "S.A1:C1", "G1" => "S.A2:C2"]
+    addSparklines(ws, "H1", "B2:B2")                    # one cell of data
+    @test pairs_() == ["H1" => "S.B2"]
+    addSparklines(ws, "H2", "A2:C2"; seriesColor="FF112233")     # an alpha is dropped
+    @test getSparklines(ws)[1].colors.seriesColor == "FF112233"
+    # all of them removed: none is left in the file
+    deleteSparklines(ws, "E1:H3")
+    @test isempty(getSparklines(ws))
+    back = readods(writeods(joinpath(mktempdir(), "s.ods"), xf))["S"]
+    @test isempty(getSparklines(back))
+end

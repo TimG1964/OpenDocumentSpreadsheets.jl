@@ -295,7 +295,8 @@ end
     up, down = OC.getUpBarShapeProps(c, b), OC.getDownBarShapeProps(c, b)
     @test up.fill.kind === :solid && down.fill.kind === :solid
     @test up.fill.fgcolor.rgb != down.fill.fgcolor.rgb
-    @test OC.getGroupHiLowLines(c, g) === nothing && OC.getGroupSeriesLines(c, g) === nothing
+    @test OC.getGroupHiLowLines(c, g) === nothing &&
+        OC.getGroupSeriesLines(c, g) === nothing
 
     f = newods()
     s = f[1]

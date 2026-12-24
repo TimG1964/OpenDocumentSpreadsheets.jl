@@ -263,6 +263,7 @@ function _require_qualified(refs...)
             ),
         )
     end
+    return nothing
 end
 
 #

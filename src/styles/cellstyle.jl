@@ -217,6 +217,7 @@ function _write_props(io::IO, tag::AbstractString, p::PropSet)
     else
         print(io, '>', p.inner, "</", tag, '>')
     end
+    return nothing
 end
 
 """

@@ -55,6 +55,7 @@ function _xelements(s::AbstractString)
             )
             walk(c, depth + 1)
         end
+        return nothing
     end
     walk(root, 1)
     return out

@@ -58,6 +58,7 @@ function _drop_first_domains!(o)
         end
         n < length(own) && _set_domains!(o, p, own[1:n])
     end
+    return nothing
 end
 
 """

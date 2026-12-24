@@ -28,6 +28,7 @@ function Base.show(io::IO, ::MIME"text/plain", c::AbstractChart)
             " pts)",
         )
     end
+    return nothing
 end
 
 function Base.show(io::IO, s::ChartSeries)
@@ -50,6 +51,7 @@ function Base.show(io::IO, ::MIME"text/plain", s::ChartSeries)
             r.kind,
         )
     end
+    return nothing
 end
 
 function Base.show(io::IO, r::ChartRef)
@@ -248,6 +250,7 @@ function Base.show(io::IO, t::DrawingText)
     else
         print(io, "DrawingText(", repr(_cut_text(s, 40)), ", $np paragraph(s), $nr run(s))")
     end
+    return nothing
 end
 
 function Base.show(io::IO, s::FormatSite)

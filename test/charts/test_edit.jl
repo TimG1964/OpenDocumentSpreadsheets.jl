@@ -315,6 +315,7 @@ function _local_tables(path)
         for c in els(n)
             XML.tag(c) == tag ? f(c) : each(f, c, tag)
         end
+        return nothing
     end
     text(n) =
         if n === nothing
@@ -524,4 +525,59 @@ end
     OC.setChartDispBlanksAs(c, :inherit)
     @test OC.getChartDispBlanksAs(c) === nothing
     @test_throws _EE OC.setChartDispBlanksAs(c, :never)
+end
+
+@testset "the cells a chart's data comes from: rows, gaps and labels" begin
+    E = OpenDocumentSpreadsheets.ODSError
+    xf, ws = _chart_data_sheet()
+    # the wizard's labels, and series that run along rows
+    for (row, col, want) in (
+        (true, true, ["North", "South"]),
+        (true, false, ["Month", "North", "South"]),
+        (false, true, 2),
+        (false, false, 3),
+    )
+        c = OC.addChart(
+            ws,
+            :column;
+            anchor="H2:O18",
+            data="A1:C7",
+            firstRowLabels=row,
+            firstColumnLabels=col,
+        )
+        s = OC.getChartSeries(c)
+        @test want isa Int ? length(s) == want : [x.name for x in s] == want
+        @test all(x -> (x.categories === nothing) == !col, s)
+    end
+    # categories given to a chart that had none
+    c = OC.addChart(ws, :column; anchor="H20:O36")
+    OC.addSeries(c, "B2:B7")
+    @test OC.getChartSeries(c)[1].categories === nothing
+    OC.setSeriesRange(c, 1; categories="A2:A7")
+    @test OC.getChartSeries(c)[1].categories.data ==
+        ["Jan", "Feb", "Mar", "Apr", "May", "Jun"]
+    # a series along a row, with an empty cell among its categories, saved with the chart's own table
+    ws["J1"] = "a"
+    ws["L1"] = "c"
+    ws["J2:L2"] = [1 2 3]
+    r = OC.addChart(ws, :line; anchor="H40:O56")
+    OC.addSeries(r, "J2:L2"; categories="J1:L1")
+    back = readods(writeods(joinpath(mktempdir(), "row.ods"), xf))
+    s = only(OC.getChartSeries(getCharts(back)[end]))
+    @test s.values.data == [1, 2, 3] && isequal(s.categories.data, ["a", missing, "c"])
+    # columns of different lengths are padded in the chart's data
+    p = OC.addChart(ws, :line; anchor="H60:O76")
+    OC.addSeries(p, "B2:B7"; name_ref="B1")
+    OC.addSeries(p, "C2:C4"; name_ref="C1")
+    t = OC.getChartData(p)
+    @test isequal(Tables.getcolumn(t, :South), [37, 34, 31, missing, missing, missing])
+    # a name cell that is empty names nothing
+    OC.setSeriesName(p, 2, CellRef("Z99"))
+    @test OC.getChartSeries(p)[2].name === nothing
+    # whole columns and rows as ranges
+    @test only(OC._range_areas("Data.A:Data.B"))[2:3] == (1:SheetCore.MAX_ROWS, 1:2)
+    @test only(OC._range_areas("Data.3:Data.4"))[2:3] == (3:4, 1:SheetCore.MAX_COLS)
+    # a sheet with no charts says so
+    addsheet!(xf, "Empty")
+    @test_throws "It has no charts." OC.getChart(xf["Empty"], "none")
 end

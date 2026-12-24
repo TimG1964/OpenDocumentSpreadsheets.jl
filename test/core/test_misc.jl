@@ -118,3 +118,14 @@ end
         @test !occursin(r"\bOpenDocumentSpreadsheets\.(?!jl\b)\w", txt)              # no qualified OpenDocumentSpreadsheets names
     end
 end
+
+@testset "column types beyond the limit, and symbols as names" begin
+    @test SheetCore.normalizename(:already) === :already
+    col = SheetCore._new_column(true)
+    for x in (1, 1.5, "a", true, Date(2026), DateTime(2026), Time(1), missing, 2)
+        col = SheetCore._push_column!(col, x)
+    end
+    @test isequal(
+        col, Any[1, 1.5, "a", true, Date(2026), DateTime(2026), Time(1), missing, 2]
+    )
+end

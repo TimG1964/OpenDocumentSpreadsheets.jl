@@ -325,7 +325,7 @@ end
 # A named cell style with the number format `fmt` (its data style, too, goes to styles.xml).
 function _stream_format_style!(s::StreamWriter, fmt::AbstractString)
     code = _format_code(fmt)
-    get!(s.formats, code) do
+    return get!(s.formats, code) do
         ds = add_number_format!(s.styles, code)
         isempty(ds) && return Int32(0)
         name = "odsf-fmt$(length(s.formats) + 1)"

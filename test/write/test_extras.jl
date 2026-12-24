@@ -69,6 +69,7 @@ function sheet_cells(text::AbstractString, sheet::AbstractString; maxrow=60, max
                 rows(c)
             end
         end
+        return nothing
     end
     rows(t)
     return cells

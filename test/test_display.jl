@@ -155,3 +155,16 @@ end
     label = _C.getSeriesDataLabel(_C.getChart(xf, "opt_label_point_off"), 1, 2)
     @test _line(label) == "ChartDataLabel(series idx 0, idx 1, deleted)"
 end
+
+@testset "chart text, up and down bars, containers and unset formats" begin
+    p = _C.DrawingParagraph("one ", _C.DrawingRun("two"))
+    @test startswith(_line(p), "DrawingParagraph(") && occursin("one two", _line(p))
+    c = _C.getChart(
+        readods(joinpath(DATA, "charts", "lo-charts-own.ods")),
+        "tpl_StockVolumeOpenLowHighClose",
+    )
+    g = only(g for g in _C.getChartGroups(c) if g.kind === :stockChart)
+    @test startswith(_line(_C.getGroupUpDownBars(c, g)), "ChartUpDownBars(")
+    k = _D.open_container(joinpath(DATA, "lo-values.ods"))
+    @test _line(k) == "ODFContainer(:$(k.format), $(length(_D.partnames(k))) parts)"
+end

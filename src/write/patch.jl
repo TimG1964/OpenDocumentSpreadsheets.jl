@@ -273,6 +273,7 @@ function _before_rows!(st::_PatchState, at::Function)
         end
         st.ncols = need
     end
+    return nothing
 end
 
 # The last row with content in the model (stored cells, formatted cells, row formats).
@@ -315,6 +316,7 @@ function _write_new_rows!(st::_PatchState, at::Function)
             st.out, st.store, st.fmt, st.styles, st.nextrow; st.display, ws=st.ws
         )
     end
+    return nothing
 end
 
 # Whether a row in a:b is edited.
@@ -1341,6 +1343,7 @@ function _persons_splices!(splices, cx)
             ),
         )
     end
+    return nothing
 end
 
 # The workbook's names: deleted ones removed, added ones written, in a new element after
@@ -1397,6 +1400,7 @@ function _db_splices!(splices, cx)
             (at, at - 1, "<table:database-ranges>" * x * "</table:database-ranges>"),
         )
     end
+    return nothing
 end
 
 # Where content goes after the tables (with none, at the spreadsheet's end), found when needed.
@@ -1425,6 +1429,7 @@ function _meta_splices!(splices, cx)
         sp = XML.sourcespan(meta)
         push!(splices, (first(sp), last(sp), _meta_element(cx.xf)))
     end
+    return nothing
 end
 
 # A flat document's settings: the sheets' entries follow renames, deletes and copies;
@@ -1457,6 +1462,7 @@ function _settings_splices!(splices, cx)
         e = _root_start_end(cx) - 1
         isempty(ns) || push!(splices, (e, e - 1, ns))
     end
+    return nothing
 end
 
 # The file's structure protection: office:spreadsheet's start tag.

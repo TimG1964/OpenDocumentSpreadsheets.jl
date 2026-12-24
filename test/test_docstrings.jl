@@ -70,6 +70,7 @@ function misplaced_docstrings(dirs)
                     walk(ch)
                 end
             end
+            return nothing
         end
         walk(tree)
     end

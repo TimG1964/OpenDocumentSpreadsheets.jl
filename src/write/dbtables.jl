@@ -845,6 +845,7 @@ function _set_totals_cell!(t::Table, c::Int, value)
             ),
         )
     end
+    return nothing
 end
 
 """

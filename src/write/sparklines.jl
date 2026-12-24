@@ -25,7 +25,7 @@ the operations so far.
 """
 function _spark_state(ws::Worksheet)
     ws.sparks === nothing || return ws.sparks
-    lock(ws.lock) do
+    return lock(ws.lock) do
         ws.sparks === nothing || return ws.sparks
         st = SparkState(String[], false, 0:-1, 0)
         if ws.entry !== nothing

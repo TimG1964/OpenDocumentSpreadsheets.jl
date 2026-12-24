@@ -210,6 +210,7 @@ function _write_column!(ws::Worksheet, col, r0::Int, c::Int)
     for (i, v) in enumerate(col)
         _set_cell!(ws, r0 + i - 1, c, v)
     end
+    return nothing
 end
 function writetable!(ws::Worksheet, table; kw...)
     return writetable!(ws, SheetCore._table_to_arrays(table)...; kw...)

@@ -421,3 +421,25 @@ end
         @test "Seven" in [dn.name for dn in getDefinedNames(lp)] && !("NExpr" in [dn.name for dn in getDefinedNames(lp)])
     end
 end
+
+@testset "names of whole rows and columns, and lists of areas" begin
+    xf = newods("S")
+    ws = xf["S"]
+    ws["A1:C3"] = [1 2 3; 4 5 6; 7 8 9]
+    val(w, n) = only(d for d in getDefinedNames(w) if d.name == n).value
+    addDefinedName(ws, "Cols", "B:C")                                       # as text
+    addDefinedName(ws, "Rows", "2:3")
+    addDefinedName(ws, "ColsR", SheetCore.ColumnRange("B:C"))               # as a range
+    addDefinedName(ws, "RowsR", SheetCore.RowRange("2:3"))
+    addDefinedName(ws, "Areas", "A1,B2:C3")
+    addDefinedName(ws, "Total_all", "=SUM(\$A\$1:\$A\$3)")
+    @test val(ws, "Cols") == val(ws, "ColsR") == ref("S.B:C")
+    @test val(ws, "Rows") == val(ws, "RowsR") == ref("S.2:3")
+    @test val(ws, "Areas") == nc("S", CellRef("A1"), CellRange("B2:C3"))
+    # a copied sheet, and a copy of the copy, have the names on themselves
+    copysheet!(ws, "Copy")
+    copysheet!(xf["Copy"], "Copy 2")
+    for n in ("Copy", "Copy 2")
+        @test val(xf[n], "Areas") == nc(n, CellRef("A1"), CellRange("B2:C3"))
+    end
+end

@@ -237,6 +237,7 @@ function _dv_paragraphs(io::IO, s::Union{Nothing,String})
         _escape_text(io, line)
         print(io, "</text:p>")
     end
+    return nothing
 end
 
 function _rule_xml(name::String, r::ValRule, base::String)
@@ -697,6 +698,7 @@ function _val_bounds!(bps::Vector{Int}, ws::Worksheet, a::Int, b::Int)
         (isempty(rr) || isempty(cc) || last(rr) < a || first(rr) > b) && continue
         push!(bps, max(first(rr), a), min(last(rr), b) + 1)
     end
+    return nothing
 end
 function _val_row(ws::Worksheet, r::Int)
     return ws.valrects !== nothing &&

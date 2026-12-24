@@ -373,7 +373,7 @@ function _set_style_attrs!(
     q = _style_el(o, style)
     q === nothing && throw(ODSError("The chart has no style `$style`."))
     e = _style_prop(o, style, element)
-    if e === nothing
+    return if e === nothing
         foreach(p -> _check_xml_text(p.second), attrs)
         _tinsert!(o, q, 1, XML.Element(element; (Symbol(k) => v for (k, v) in attrs)...))
     else

@@ -286,7 +286,7 @@ end
             o[name],
             function (k, a, v)
                 sheet, r, c = cellpos(before[(k, "@cell")])
-                rewrite_formula(v, op, RefContext(sheet; row=r, col=c))
+                return rewrite_formula(v, op, RefContext(sheet; row=r, col=c))
             end,
         )
     end
