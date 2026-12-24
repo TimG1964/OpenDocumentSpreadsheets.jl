@@ -422,3 +422,40 @@ end
         @test [fmtcode(getFormat(lo, k, 1)) for k in eachindex(codes)] == codes
     end
 end
+
+@testset "text inside a number, and parts of a date" begin
+    code(body; kind="number") = first(
+        OpenDocumentSpreadsheets._style_code(
+            "<number:$kind-style style:name=\"N\">$body</number:$kind-style>"
+        ),
+    )
+    text(position, s) =
+        "<number:embedded-text number:position=\"$position\">$s</number:embedded-text>"
+    number(digits, decimals, body) =
+        "<number:number number:min-integer-digits=\"$digits\" number:decimal-places=\"$decimals\">" *
+        "$body</number:number>"
+    # a position counts integer digits from the right, whatever order the texts come in
+    @test code(number(4, 0, text(2, "-"))) == "00-00"
+    @test code(number(9, 0, text(4, "-") * text(6, "-"))) == "000-00-0000"
+    @test code(number(9, 0, text(6, "-") * text(4, "-"))) == "000-00-0000"
+    @test code(number(3, 2, text(1, "-"))) == "00-0.00"
+    @test code(number(3, 0, "<number:other/>" * text(1, "-"))) == "00-0"
+
+    # and through a file
+    codes = ["000-00-0000", "0-00"]
+    xf = newods()
+    for (k, c) in enumerate(codes)
+        xf[1][k, 1] = 123456789
+        setFormat(xf[1], k, 1; format=c)
+    end
+    back = readods(writeods(nftmp("embedded.ods"), xf))[1]
+    @test [fmtcode(getFormat(back, k, 1)) for k in 1:2] == codes
+    @test [getText(back, k, 1) for k in 1:2] == ["123-45-6789", "1234567-89"]
+
+    # the parts of a date only LibreOffice's codes have
+    part(name, style) = code("<number:$name number:style=\"$style\"/>"; kind="date")
+    @test part("quarter", "short") == "Q" && part("quarter", "long") == "QQ"
+    @test part("week-of-year", "long") == "WW"
+    @test part("era", "short") == "G" && part("era", "long") == "GGG"
+    @test part("other", "long") == ""
+end

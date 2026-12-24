@@ -1,6 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [v0.3.0](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.3.0) - 2026-12-24
+
+Charts already made can be changed, formulas can refer to tables by name, and the API is closer to
+XLSX.jl v0.14.0's. Some changes may affect existing code: the ones marked **Breaking** below, that an
+edited file is saved without its formulas' results, and that `setFormula` over a range shifts relative
+references.
 
 ### Added
 
@@ -102,7 +107,6 @@
 - **A new series' colour is one no other series has.** Without `color`, `addSeries` gives a series
   LibreOffice's colour for its place, as before, unless another series already has it; then the first
   of LibreOffice's colours not in use. Before, two series could have the same colour.
-
 - **An edited file is saved without the results of its formulas**, so that LibreOffice calculates them when
   it opens it. Before, it showed many of the old results (those of text, dates, percentages and
   `TRUE`/`FALSE`, and in any cell with formatting), though a cell they use had changed. This happens once

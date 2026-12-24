@@ -31,7 +31,7 @@ The formatting functions work as in XLSX.jl too, with the differences listed bel
 
 ## Renamed functions
 
-Every removal is named `delete…`, as in XLSX.jl from the version after v0.13.5. XLSX.jl's older names
+Every removal is named `delete…`, as in XLSX.jl from v0.14.0. XLSX.jl's older names
 still work, as other names for the same functions, but they aren't exported: call them as
 `OpenDocumentSpreadsheets.removeAutoFilter`, or bring them in with
 `using OpenDocumentSpreadsheets: removeAutoFilter`.

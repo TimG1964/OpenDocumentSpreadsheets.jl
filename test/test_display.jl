@@ -103,3 +103,55 @@ end
     @test _line(_D.TableStyleInfo("TableStyleMedium2", true, false, true, false)) ==
         "TableStyleInfo(TableStyleMedium2, first+rows)"
 end
+
+@testset "chart value types" begin
+    red = _C.DrawingColor(:srgbClr, "FF0000", Pair{Symbol,Int}[], "FF0000", 1.0)
+    pale = _C.DrawingColor(:schemeClr, "accent1", [:lumMod => 75000], "336699", 0.5)
+    @test _line(red) == "DrawingColor(FF0000 -> #FF0000)"
+    @test _line(pale) == "DrawingColor(accent1 -> #336699, alpha 0.5)"
+    @test _plain(red) == "DrawingColor srgbClr \"FF0000\"\n  resolves to: #FF0000"
+    @test _plain(pale) ==
+        "DrawingColor schemeClr \"accent1\"\n  resolves to: #336699\n  alpha: 0.5\n" *
+          "  transforms: lumMod=75.0%"
+
+    fill = _C.DrawingFill(:pattern; fgcolor=red, bgcolor="blue", preset="Dots")
+    @test _line(fill) == "DrawingFill(pattern, #FF0000 on blue)"
+    @test _plain(fill) ==
+        "DrawingFill pattern\n  name: Dots\n  foreground: #FF0000\n  background: blue"
+    @test _plain(_C.DrawingFill(:none)) == "DrawingFill none"
+
+    none = _C.DrawingLine(; fill=_C.DrawingFill(:none))
+    line = _C.DrawingLine(;
+        fill=_C.DrawingFill(:solid; fgcolor=red),
+        width=1.5,
+        dash=:sysDot,
+        cap=:rnd,
+        compound=:dbl,
+        join=:round,
+        miter_limit=2.0,
+    )
+    @test _line(_C.DrawingLine()) == "DrawingLine(inherited)"
+    @test _plain(_C.DrawingLine()) == "DrawingLine\n  stroke: inherited"
+    @test _line(none) == "DrawingLine(no stroke)"
+    @test _plain(none) == "DrawingLine\n  stroke: none"
+    @test _line(_C.DrawingLine(; fill=_C.DrawingFill(:gradient))) == "DrawingLine(gradient)"
+    @test _line(line) == "DrawingLine(#FF0000, 1.5pt, sysDot)"
+    @test _plain(line) ==
+        "DrawingLine\n  stroke: DrawingFill(solid, #FF0000)\n  width: 1.5 pt\n  dash: sysDot\n" *
+          "  cap: rnd\n  compound: dbl\n  join: round\n  miter limit: 2.0 × width"
+
+    inherited = _C.ChartMarker(0, nothing, nothing, nothing, nothing, nothing)
+    marker = _C.ChartMarker(0, 2, :circle, 7, nothing, nothing)
+    @test _line(inherited) == "ChartMarker(symbol inherited)"
+    @test _plain(inherited) == "ChartMarker (series idx 0)\n  symbol: inherited"
+    @test _line(marker) == "ChartMarker(circle, size 7, point idx 2)"
+    @test _plain(marker) ==
+        "ChartMarker (series idx 0, point idx 2)\n  symbol: circle\n  size: 7 pt"
+
+    xf = openods(joinpath(DATA, "charts", "lo-charts-own.ods"))
+    values = _C.getChartSeries(_C.getCharts(xf[1])[1])[1].values
+    @test startswith(_plain(values), "ChartRef Data.B2:B7 (") &&
+        occursin(", 6 pts)", _plain(values))
+    label = _C.getSeriesDataLabel(_C.getChart(xf, "opt_label_point_off"), 1, 2)
+    @test _line(label) == "ChartDataLabel(series idx 0, idx 1, deleted)"
+end

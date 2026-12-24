@@ -277,3 +277,55 @@ end
     @test !isempty(sg) && OC.getGroupUpDownBars(c, sg[1]) isa OC.ChartUpDownBars
     @test OC.getLabelTextProp(getChart(xf, "opt_label_text_props"), 1, :bold).value === true
 end
+
+@testset "formatting getters: axes, labels, stock bars, trendlines and error bars" begin
+    xf = readods(_ch("lo-charts-own.ods"))
+    c = getChart(xf, "opt_secondary_y")                # the second series is on the right-hand axis
+    @test [a.axid for a in OC.getSeriesAxes(c, 1)] == [1, 2]
+    @test [a.axid for a in OC.getSeriesAxes(c, 2)] == [1, 4]
+    c = getChart(xf, "opt_label_custom_text")
+    l = OC.getSeriesDataLabels(c, 1)[1]
+    @test OC.getDataLabelPosition(c, l) === :t
+    @test OC.getDataLabelTextProps(c, l) === nothing &&
+        OC.getDataLabelShapeProps(c, l) === nothing &&
+        OC.getDataLabelOffset(c, l) === nothing
+    c = getChart(xf, "tpl_StockVolumeOpenLowHighClose")
+    g = only(g for g in getChartGroups(c) if g.kind === :stockChart)
+    b = OC.getGroupUpDownBars(c, g)
+    up, down = OC.getUpBarShapeProps(c, b), OC.getDownBarShapeProps(c, b)
+    @test up.fill.kind === :solid && down.fill.kind === :solid
+    @test up.fill.fgcolor.rgb != down.fill.fgcolor.rgb
+    @test OC.getGroupHiLowLines(c, g) === nothing && OC.getGroupSeriesLines(c, g) === nothing
+
+    f = newods()
+    s = f[1]
+    for i in 1:6
+        s[i, 1] = i
+        s[i, 2] = i^2
+    end
+    c = OC.addChart(s, :scatter; anchor="D2:K15")
+    OC.addSeries(c, "B1:B6"; name="squares", categories="A1:A6")
+    OC.setChartTitleText(c, "Squares")
+    OC.addSeriesTrendline(c, 1, :linear; name="fit", displayEquation=true)
+    OC.setSeriesErrorBars(c, 1; type=:fixed, value=2)
+    t = only(OC.getSeriesTrendlines(c, 1))
+    e = only(OC.getSeriesErrorBars(c, 1))
+    @test (t.kind, t.name, t.disp_eq) == (:linear, "fit", true)
+    @test (e.value_type, e.value, e.bar_type) == (:fixed, 2.0, :both)
+    @test OC.getTrendlineLabelText(c, t) === nothing   # LibreOffice writes the equation itself
+    for x in (
+        OC.getChartTitleShapeProps(c),
+        OC.getLegendShapeProps(c),
+        OC.getTrendlineLabelShapeProps(c, t),
+        OC.getErrorBarsShapeProps(c, e),
+    )
+        @test x === nothing || x isa OC.DrawingShapeProps
+    end
+    for x in (
+        OC.getChartSpaceTextProps(c),
+        OC.getSeriesLabelTextProps(c, 1),
+        OC.getTrendlineLabelTextProps(c, t),
+    )
+        @test x === nothing || x isa OC.DrawingText
+    end
+end
