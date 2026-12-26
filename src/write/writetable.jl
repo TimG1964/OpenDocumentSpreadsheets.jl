@@ -67,7 +67,7 @@ end
 const _TABLE_KW_DOC = """
 - `as_table=true` makes the written cells a table ([`addtable!`](@ref): LibreOffice's database
   range), named `table_name` (`""`: the first free `TableN`). It needs the header row. LibreOffice
-  has no table styles, so `table_style` other than `nothing` or `"None"` is an error.
+  doesn't save table styles in OpenDocument files, so `table_style` other than `nothing` or `"None"` is an error.
 - `totals` (with `as_table`) gives the table a totals row, as [`settotals!`](@ref) does:
   `["id" => "Total", "score" => :sum]`.
 - `freeze_header=true` freezes the rows down to the header ([`freezePanes`](@ref))."""

@@ -3,7 +3,7 @@
 #     the names): its name, its cells (`table:target-range-address`), whether its first row holds the
 #     column labels (`table:contains-header`, true by default) and its last row the totals
 #     (`calcext:contains-footer`), and its filter buttons (`table:display-filter-buttons`)
-#   - LibreOffice has no table styles, no ids and no per-column totals settings: a totals cell's setting is
+#   - LibreOffice saves no table styles, no ids and no per-column totals settings: a totals cell's setting is
 #     read from its formula (`SUBTOTAL(109;…)` over the column's data rows is `:sum`), and functions are
 #     written as LibreOffice saves a structured reference, an absolute range (`[$Sheet.$G$2:.$G$5]`)
 #   - names are LibreOffice's: those of a defined name, unique ignoring case, apart from the
@@ -49,7 +49,7 @@ rows (`DataFrame(t)`), as [`gettable`](@ref) reads them.
 - `has_header_row::Bool`: whether the first row holds the labels (LibreOffice's *Contains column
   labels*)
 - `has_totals_row::Bool`: whether the last row holds the totals (*Contains totals row*)
-- `style`: always `nothing` (LibreOffice has no table styles)
+- `style`: always `nothing` (LibreOffice doesn't save table styles in OpenDocument files)
 - `sheet`: the `Worksheet`
 - `filterButtons::Bool`: whether the header shows filter buttons (LibreOffice's)
 
@@ -508,7 +508,7 @@ function _check_table_style(style)
     (style === nothing || style == "None") && return nothing
     return throw(
         ODSError(
-            "LibreOffice has no table styles: leave out `style` (or give `\"None\"`). Got `$style`.",
+            "LibreOffice doesn't save table styles in OpenDocument files: leave out `style` (or give `\"None\"`). Got `$style`.",
         ),
     )
 end
@@ -533,7 +533,8 @@ changed: the first row must already hold the column labels, each given and none 
 `name` is LibreOffice's: formed as a defined name's, and unique among the workbook's tables
 ignoring case (it may be a defined name's too, as LibreOffice allows); `""` gives the first free
 `TableN`. `has_totals_row=true` makes the last row the totals row (see [`settotals!`](@ref));
-its cells are left as they are. LibreOffice has no table styles: `style` other than `nothing` or
+its cells are left as they are. LibreOffice doesn't save table styles in
+OpenDocument files: `style` other than `nothing` or
 `"None"` is an error.
 
 Options: `has_header_row=false` makes a table whose first row is data

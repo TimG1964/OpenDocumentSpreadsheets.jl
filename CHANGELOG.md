@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+LibreOffice 27.2's new formulas and histogram bins can be read and written. The files still open in earlier
+versions, which show what they can of them. Tested with 27.2's first release candidate and 26.8.3.
+
+### Added
+
+- **Formulas that spill**: `setFormula(sh, "E1:E3"; val = "=UNIQUE(A1:A9)", spill = true)`. LibreOffice 27.2
+  and later show the results in as many cells as they need, and earlier versions fill the range given.
+  Unlike XLSX.jl, `spill` is needed: a formula without it is an ordinary one, as before. `spill` was an
+  error, even as `false`, which is now the same as leaving it out.
+- **`getSpillRanges`** lists the ranges of a sheet's formulas that spill. `getFormula` gives their formula in
+  every cell of the range, without braces.
+- **`LAMBDA`, `MAP`, `REDUCE`, `SCAN`, `BYROW`, `BYCOL`, `MAKEARRAY`, `ISOMITTED` and `ARRAYTOTEXT`** in formulas, with
+  optional parameters (`LAMBDA(x,[y],…)`) and functions given by name alone (`BYROW(A1:B4,SUM)`). They need
+  LibreOffice 27.2: earlier versions show an error.
+- **`A1#`** (the cells a formula's results fill) and `#SPILL!` in formulas. An `@` is left out, as LibreOffice does
+  when it saves.
+- **`setSeriesBinning` takes `underflow` and `overflow`**, a histogram's bins for all values up to one number and
+  above another, and `getSeriesBinning` reads them. Versions before 27.2 draw the histogram without them.
+
+### Changed
+
+- `getChartKind` gives `:correlationCircle` for LibreOffice 27.2's correlation circles. Their titles and
+  formatting can be changed, but not their series.
+
+### Fixed
+
+- An edited file keeps what LibreOffice 27.2 saved in it: which formulas spill (they became fixed array
+  formulas), and the time of a note in UTC.
+- `LET`'s names are recognised whatever their case (`LET(X,2,x+1)`), and where they are called as functions.
+- Quoted text in a formula that isn't a reference, such as `'file:///a.ods'#Total`, is stored as given.
+
 ## [v0.3.0](https://github.com/TimG1964/OpenDocumentSpreadsheets.jl/tree/v0.3.0) - 2026-12-24
 
 Charts already made can be changed, formulas can refer to tables by name, and the API is closer to

@@ -514,9 +514,10 @@ writeods("survey.ods", ods)
 
 ## Not available
 
-- **GROUPBY, PIVOTBY and LAMBDA:** LibreOffice has no such functions. A summary by group is made
-  with `AVERAGEIFS`, `COUNTIFS` and the like, as above.
+- **GROUPBY and PIVOTBY:** LibreOffice has no such functions. A summary by group is made
+  with `AVERAGEIFS`, `COUNTIFS` and the like, as above. `LAMBDA` needs LibreOffice 27.2
+  ([Functions that take a function](data/formulas.md#Functions-that-take-a-function)).
 - **Pivot tables** (LibreOffice's Insert ▸ Pivot Table) can't be made or read, but those in a file are
   kept.
-- **Table styles:** LibreOffice's database ranges have none; a table is formatted with cell
+- **Table styles:** LibreOffice doesn't save them in OpenDocument files; a table is formatted with cell
   styles, as above.

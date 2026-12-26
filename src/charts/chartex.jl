@@ -435,8 +435,9 @@ end
 A histogram's bins: a width (`binSize`) or a count (`binCount`), or
 `:auto` (LibreOffice chooses); `:inherit` is `:auto`. With `underflow`, one bin takes all the values up
 to that number, and with `overflow`, one takes all those above it; `:inherit` removes the bin. They are
-besides the `binCount` bins between them, and `underflow` must be the lower. A keyword left out changes nothing. **LibreOffice shows the underflow and overflow bins from version 27.2**:
-earlier versions draw the histogram without them. LibreOffice's bins have no closed side, so
+besides the `binCount` bins between them, and `underflow` must be the lower. A keyword left out changes
+nothing. **LibreOffice shows the underflow and overflow bins from version 27.2**: earlier versions draw
+the histogram without them. LibreOffice's bins have no closed side, so
 `intervalClosed` is an error. The other setters for a histogram's handle (`setSeriesSubtotals`,
 `setSeriesAggregation`, `setSeriesQuartileMethod`, `setSeriesParentLabelLayout`, `setSeriesLayoutFlag`)
 are for chart kinds LibreOffice doesn't have: errors.

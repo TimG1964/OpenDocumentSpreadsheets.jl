@@ -195,7 +195,7 @@ clearConditionalFormats
 - **Tables** ([`addtable!`](@ref), [`settotals!`](@ref), [`appendtable!`](@ref), [`resizetable!`](@ref),
   [`addtablecolumn!`](@ref), [`renamecolumn!`](@ref), [`table`](@ref),
   `readtable(…; table_name)`, `writetable(…; as_table)` and the rest) are LibreOffice's database
-  ranges. LibreOffice has no table styles (`style` is an error) and keeps no totals settings: a
+  ranges. LibreOffice doesn't save table styles in OpenDocument files (`style` is an error), nor totals settings: a
   totals cell's setting is read from its formula, written as LibreOffice saves a structured
   reference (`SUBTOTAL(109,$Sheet.$B$2:$B$5)`). As in LibreOffice, a table's name is formed as a
   defined name's but is apart from them, tables may overlap, and a table may be its header alone.

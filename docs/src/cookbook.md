@@ -437,4 +437,5 @@ See [Large files](saving.md#Large-files).
 - **Longer tasks**, done from start to finish, are on the [Examples](examples.md) page.
 - **Pivot tables** (Insert ▸ Pivot Table) can't be made or read. Those in a file
   are kept, and move with [inserted and deleted rows and columns](layout/insertDelete.md#Pivot-tables).
-- **Table styles:** database ranges have none; format them with cell styles, as above.
+- **Table styles:** LibreOffice doesn't save them in OpenDocument files; format tables with cell styles, as
+  above.

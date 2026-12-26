@@ -84,8 +84,9 @@ getFormula(sh, "M3")                # "{=B2:B4*1.2}": every cell of the range sh
 getArrayFormulas(sh)                # [L2:L4, M2:M4, M5:M5]
 ```
 
-- **The range is fixed.** LibreOffice fills the range it is given, and no other cells. Give a range the size of the results: in a larger one, LibreOffice shows `#N/A` in the
-  cells left over, and a smaller one shows only part of the results.
+- **The range is fixed.** LibreOffice fills the range it is given, and no other cells. Give a range the
+  size of the results: in a larger one, LibreOffice shows `#N/A` in the cells left over, and a smaller
+  one shows only part of the results.
 - **Its cells change together**, as in LibreOffice: writing to part of an array formula is an
   error, and writing over all of it replaces it (`sh["M2:M4"] = missing` deletes it).
 - **Rows and columns** can be inserted before or after it, and it moves. LibreOffice doesn't insert
@@ -117,6 +118,38 @@ getSpillRanges(sh)                  # [N2:N4]
 - **Writing to the first cell** replaces the formula, and its results go.
 - **Rows and columns** can be inserted and deleted anywhere. Where that parts the results, the formula is
   left one cell as its range, and LibreOffice 27.2 fits it again.
+- **`N2#`** in another formula is all the cells that N2's results fill (`=SUM(N2#)`). Versions before 27.2
+  can't read it: see the table below.
+
+## Functions that take a function
+
+LibreOffice 27.2 adds `LAMBDA`, which makes a function of a formula, and the functions that use one:
+`MAP`, `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`, with `ISOMITTED` and `ARRAYTOTEXT`. They are written
+as LibreOffice shows them:
+
+```julia
+setFormula(sh, "P1"; val = "=REDUCE(0,B2:B4,LAMBDA(total,price,total+price*1.2))")
+setFormula(sh, "P2"; val = "=BYCOL(B2:C4,MAX)", spill = true)            # a function by its name alone
+setFormula(sh, "P3"; val = "=LAMBDA(x,[y],IF(ISOMITTED(y),x,x+y))(2)")   # y can be left out
+```
+
+An `@` in a formula (`=@B2:B4`, one value of a range) is left out, as LibreOffice leaves it out when it
+saves: an OpenDocument file has no form for it. That changes nothing in `=@B2:B4`, but does in
+`=SUM(@B2:B4)`, which becomes the sum of them all.
+
+## What each version of LibreOffice shows
+
+The same file opens in every version. What version 27.2 added shows in earlier ones as:
+
+| In the file | LibreOffice 27.2 and later | Earlier versions |
+|:--|:--|:--|
+| A formula that spills | Its results, in as many cells as they need | Its results in the range given, and no more |
+| The same, with cells in the way | `#SPILL!` | Its first result |
+| `N2#` | The cells of N2's results | An error (`Err:508`) |
+| `LAMBDA` and the functions above | Their results | An error (`Err:509` or `#NAME?`) |
+
+There is no way round the last two in the file: for people with earlier versions, write the range instead
+of `N2#`, and other functions.
 
 ## Results
 

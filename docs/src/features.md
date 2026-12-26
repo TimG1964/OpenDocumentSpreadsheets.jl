@@ -17,7 +17,7 @@ CurrentModule = OpenDocumentSpreadsheets
 - **Formats:** `.ods`, flat `.fods` and `.ots` templates, in ODF 1.4 (as LibreOffice writes) or 1.3.
   A file read in one form can be saved in the other, as LibreOffice's Save As does
   ([Saving and large files](saving.md)).
-- **Formulas**, array formulas included, in the notation LibreOffice's formula bar shows, and **named ranges and
+- **Formulas**, array formulas and formulas that spill included, in the notation LibreOffice's formula bar shows, and **named ranges and
   expressions** ([Formulas](data/formulas.md), [Named ranges](data/namedRanges.md)).
   Formulas are not calculated: LibreOffice does that when it opens a file edited or made here
   ([Results that go out of date](data/formulas.md#Results-that-go-out-of-date)).
