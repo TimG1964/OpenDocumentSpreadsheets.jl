@@ -184,7 +184,7 @@ end
 # Array formulas
 #
 
-function _covers(rows, cols, a::CellRange)
+function _covers(rows, cols, a::Union{CellRange,ArrayArea})
     return all(in(rows), row_number(a.start):row_number(a.stop)) &&
            all(in(cols), column_number(a.start):column_number(a.stop))
 end
@@ -244,7 +244,9 @@ function _set_array_formula!(
         (r == first(rows) && c == first(cols)) || _set_cell!(ws, r, c, missing)
     end
     _set_formula_cell!(ws, first(rows), first(cols), f)
-    a = CellRange(CellRef(first(rows), first(cols)), CellRef(last(rows), last(cols)))
+    a = ArrayArea(
+        CellRef(first(rows), first(cols)), CellRef(last(rows), last(cols)), false
+    )
     i = searchsortedfirst(
         s.arrays, a; by=x -> (row_number(x.start), column_number(x.start))
     )
@@ -264,7 +266,15 @@ setFormula(sh, "E1:E3"; val = "=A1:A3*2", array = true)
 OpenDocumentSpreadsheets.getArrayFormulas(sh)   # [E1:E3]
 ```
 """
-getArrayFormulas(ws::Worksheet) = copy(_store_for(ws).arrays)
+getArrayFormulas(ws::Worksheet) = CellRange[_range(a) for a in _store_for(ws).arrays]
+
+# Whether a sheet as it is written holds a formula that spills (`loext:spill`). A sheet not read is copied
+# as it is, and its file declares the prefix.
+function _has_spills(xf::ODSFile)
+    return any(_sheets(xf)) do ws
+        return ws.store !== nothing && any(a -> a.spill, ws.store.arrays)
+    end
+end
 
 """
     setdata!(sheet, ref, value)

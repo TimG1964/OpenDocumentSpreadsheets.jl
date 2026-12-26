@@ -16,6 +16,7 @@ const _TAGS = Dict(
     "chart:stock" => :stockChart,
     "chart:surface" => :surfaceChart,
     "chart:histogram" => :histogram,
+    "chart:correlation-circle" => :correlationCircle,
 )
 const _TAGS3D = Dict(
     :barChart => :bar3DChart,
@@ -24,6 +25,19 @@ const _TAGS3D = Dict(
     :pieChart => :pie3DChart,
     :surfaceChart => :surface3DChart,
 )
+
+# LibreOffice 27.2's correlation circle: a scatter chart to earlier versions, whose series have two
+# domains (the two dimensions), which aren't x and y values.
+_is_correlation_circle(doc::_ChartDoc) =
+    _get(doc.chart, "loext:class") == "loext:correlation-circle"
+function _no_correlation_circle(c, what::AbstractString)
+    _is_correlation_circle(_doc(c)) && throw(
+        ODSError(
+            "`$what` isn't for correlation circle charts, and chart `$(c.name)` is one: change it in LibreOffice.",
+        ),
+    )
+    return nothing
+end
 
 _plot_area(doc::_ChartDoc) = _first(doc.chart, "chart:plot-area")
 function _series_nodes(doc::_ChartDoc)
@@ -85,6 +99,7 @@ than [`addChart`](@ref)'s kinds:
 | `:stock`, `:stockOHLC` | `[:stockChart]` |
 | `:stockVolume`, `:stockVolumeOHLC` | `[:barChart, :stockChart]` |
 | `:combo` | `[:barChart, :lineChart]` |
+| `:correlationCircle` | `[:correlationCircle]` |
 
 A 3-D chart (`threeD = true`) gives the 3-D type: `:bar3DChart`, `:line3DChart`, `:area3DChart`,
 `:pie3DChart`. [`getChartKind`](@ref) gives the `addChart` kind itself: whether bars run up or
@@ -106,6 +121,8 @@ of the same type, as LibreOffice's Chart Type dialog shows it. It works on any c
   `:filledRadar`, `:histogram`.
 - **Stock charts:** `:stock`, `:stockOHLC` (candlesticks), `:stockVolume`, `:stockVolumeOHLC`.
 - **`:combo`:** a column chart with line series (LibreOffice's column and line), stacked or not.
+- **`:correlationCircle`:** LibreOffice 27.2's correlation circle, which [`addChart`](@ref) doesn't make.
+  Earlier versions show it as a scatter chart.
 - **`:unknown`:** a chart LibreOffice reads without a diagram.
 
 A few of LibreOffice's types have no kind of their own and give the nearest: XY with lines only is
@@ -137,6 +154,7 @@ function getChartKind(c::AbstractChart)
     end
     # :column, :stackedColumn, … (the kind's first letter is lower case only without stacking)
     kind(base) = Symbol(isempty(stacking) ? lowercasefirst(base) : stacking * base)
+    _is_correlation_circle(doc) && return :correlationCircle
     if cls == "chart:bar"
         _get(doc.chart, "loext:class") == "loext:histogram" && return :histogram
         "chart:line" in sclasses && return :combo

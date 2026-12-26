@@ -440,6 +440,7 @@ const _FALLBACK_ATTRS = CellAttrs(
     1,
     0,
     0,
+    false,
 )
 
 function _scan_cell_attrs(r::SheetReader, s::String)
@@ -458,6 +459,7 @@ function _scan_cell_attrs(r::SheetReader, s::String)
     rowspan = 1
     mcols = 0
     mrows = 0
+    spill = false
     for (an, av) in r.attrs
         if _seq(s, an, "office:value-type")
             vtype = @_cell_attr(s, av)
@@ -489,6 +491,8 @@ function _scan_cell_attrs(r::SheetReader, s::String)
             mcols = _file_count(@_cell_attr(s, av), 1, 1, SheetCore.MAX_COLS + 1)
         elseif _seq(s, an, "table:number-matrix-rows-spanned")
             mrows = _file_count(@_cell_attr(s, av), 1, 1, SheetCore.MAX_ROWS + 1)
+        elseif _seq(s, an, "loext:spill")
+            spill = @_cell_attr(s, av) == "true"
         end
     end
     return CellAttrs(
@@ -507,6 +511,7 @@ function _scan_cell_attrs(r::SheetReader, s::String)
         rowspan,
         mcols,
         mrows,
+        spill,
     )
 end
 

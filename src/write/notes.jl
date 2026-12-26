@@ -85,6 +85,8 @@ function _note_xml(n::NoteData)
     io = IOBuffer()
     print(io, "<office:annotation")
     n.visible && print(io, " office:display=\"true\"")
+    n.dateutc === nothing ||
+        (print(io, " loext:date-utc=\""); _escape_attr(io, n.dateutc); print(io, '"'))
     n.width === nothing || print(io, " svg:width=\"", n.width, "\"")
     n.height === nothing || print(io, " svg:height=\"", n.height, "\"")
     print(io, '>')
@@ -209,7 +211,7 @@ function _write_noted_cells(
     ws::Worksheet;
     display::Bool=true,
     row::Int=0,
-    arrays::Vector{CellRange}=_NO_ARRAYS,
+    arrays::Vector{ArrayArea}=_NO_ARRAYS,
 )
     gap(o) = n -> write_cell(o, nothing, styles; repeat=n)
     pts = Int[x, y + 1]                        # cells with edits alone; validation segments
@@ -277,11 +279,15 @@ end
 function _has_notes(xf::ODSFile)
     return any(ws -> ws.notes !== nothing && any(!isnothing, values(ws.notes)), _sheets(xf))
 end
+# Whether a note written has LibreOffice's extensions: a thread, or its time in UTC.
 function _has_threads(xf::ODSFile)
     return !isempty(xf.persons.added) || any(
         ws ->
             ws.notes !== nothing &&
-            any(nd -> nd !== nothing && nd.thread !== nothing, values(ws.notes)),
+            any(
+                nd -> nd !== nothing && (nd.thread !== nothing || nd.dateutc !== nothing),
+                values(ws.notes),
+            ),
         _sheets(xf),
     )
 end
@@ -405,10 +411,12 @@ function _parse_note(c, xf::ODSFile)
     visible = false
     width = nothing
     height = nothing
+    dateutc = nothing
     for (k, v) in XML.eachattribute!(c)
         k == "office:display" && (visible = v == "true")
         k == "svg:width" && (width = String(v))
         k == "svg:height" && (height = String(v))
+        k == "loext:date-utc" && (dateutc = String(v))
     end
     author = ""
     date = nothing
@@ -435,7 +443,9 @@ function _parse_note(c, xf::ODSFile)
         end
     end
     text = replace(String(take!(buf)), "\r\n" => "\n", '\r' => '\n')
-    return NoteData(author, text, date, visible, width, height, thread, resolved)
+    return NoteData(
+        author, text, date, visible, width, height, thread, resolved, dateutc
+    )
 end
 
 function _file_notes(ws::Worksheet)
@@ -694,6 +704,7 @@ function _copy_note(n::NoteData)
         n.height,
         n.thread === nothing ? nothing : copy(n.thread),
         n.resolved,
+        n.dateutc,
     )
 end
 

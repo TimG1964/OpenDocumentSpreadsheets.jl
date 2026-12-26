@@ -673,8 +673,8 @@ const _STRUCT_RX = Regex(
 # The structured references of the formula `f`, for a cell in row `row` of the cells `rng` of `ws`
 # (`Sales[Revenue]`, `[@Revenue]`, `Sales[[#All],[Revenue]]`, …), as the ranges LibreOffice saves them
 # as: absolute, but for the row of a `#This Row` one. One without a name is to the table `rng` is in. A
-# reference in stored form (`[.A1]`) is left as it is. With `rng` nothing,
-# the formula is a defined name's, which is in no table and no row.
+# reference in stored form (`[.A1]`) is left as it is, and LAMBDA's optional parameters (`[y]`) get
+# their stored names. With `rng` nothing, the formula is a defined name's, which is in no table and no row.
 function _structured_refs(
     f::AbstractString,
     ws::Worksheet,
@@ -682,9 +682,10 @@ function _structured_refs(
     row::Int=rng === nothing ? 0 : row_number(rng.start);
     tabs::Vector{Table}=occursin('[', f) ? _all_tables(get_odsfile(ws)) : Table[],
 )
-    occursin('[', f) || return String(f)
+    f = _mark_optional(f)
+    occursin('[', f) || return f
     return replace(
-        String(f),
+        f,
         _STRUCT_RX => function (x)
             m = match(_STRUCT_RX, x)
             spec = m[:spec]

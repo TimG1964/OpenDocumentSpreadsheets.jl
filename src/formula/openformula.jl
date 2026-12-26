@@ -7,15 +7,16 @@
 #   - function arguments ";" → ","; in inline arrays ";" → "," and "|" → ";"
 #     (LibreOffice's en-US separators)
 #   - upper-case function names lose COM.MICROSOFT., ORG.OPENOFFICE., ORG.LIBREOFFICE. and
-#     LEGACY., with a few renames; LET parameters lose "_xlpm."; names LibreOffice does not
-#     know are stored in lower case and shown as they are
+#     LEGACY., with a few renames; LET and LAMBDA parameters lose "_xlpm.", and "_xlop.y", an
+#     optional LAMBDA parameter, is shown as [y]; names LibreOffice does not know are stored in
+#     lower case and shown as they are
 #   - everything else (strings, numbers, error literals, operators, spaces) is kept
 # The tokens keep the source text exactly, so that structural edits can shift references with them.
 
 @enum FormulaTokenKind::UInt8 begin
     FT_REF        # a bracketed reference: [.A1], ['My sheet'.$A$1:.B2], ['url'#$S.A1]
     FT_FUNC       # a function name (followed by "(")
-    FT_NAME       # any other identifier: a named range or expression, a LET parameter
+    FT_NAME       # any other identifier: a named range or expression, a LET or LAMBDA parameter
     FT_NUMBER
     FT_STRING     # with its quotes
     FT_ERROR      # #N/A, #REF!, ...
@@ -27,7 +28,7 @@
     FT_ARRAY_OPEN # {
     FT_ARRAY_CLOSE # }
     FT_SPACE
-    FT_OTHER      # anything else, kept as it is (e.g. LibreOffice's bare A1 in A1:#REF!)
+    FT_OTHER      # anything else, kept as it is (e.g. the # of [.A1]#, a spill's cells)
 end
 
 """
@@ -40,7 +41,9 @@ struct FormulaToken
     text::SubString{String}
 end
 
-const _ERROR_LITERALS = ("#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A")
+const _ERROR_LITERALS = (
+    "#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#SPILL!"
+)
 
 _is_ident_start(c::Char) = isletter(c) || c == '_' || c == '\\'
 _is_ident_char(c::Char) = isletter(c) || isdigit(c) || c == '_' || c == '.' || c == '\\'
@@ -203,8 +206,10 @@ function ui_function_name(name::AbstractString)
     return String(name)
 end
 
+# A name as LibreOffice shows it, without the prefix of a LET or LAMBDA parameter.
 function _ui_name(name::AbstractString)
-    return startswith(name, "_xlpm.") ? String(SubString(name, 7)) : String(name)
+    startswith(name, "_xlpm.") && return String(SubString(name, 7))
+    return startswith(name, "_xlop.") ? "[" * SubString(name, 7) * "]" : String(name)
 end
 
 # A bracketed reference in UI notation: without the brackets, and without the "." that
@@ -231,7 +236,9 @@ function render_ui_formula(expr::AbstractString)
         elseif k === FT_FUNC
             print(io, ui_function_name(_ui_name(t.text)))
         elseif k === FT_NAME
-            print(io, _ui_name(t.text))
+            # a bare function name, as in `BYROW(A1:B4,STDEV.S)`, is stored with its prefix
+            bare = any(p -> startswith(t.text, p), _ODFF_PREFIXES)
+            print(io, bare ? ui_function_name(t.text) : _ui_name(t.text))
         elseif k === FT_SEP
             print(io, ',')
         elseif k === FT_ROWSEP

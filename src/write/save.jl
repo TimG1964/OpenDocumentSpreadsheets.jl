@@ -47,14 +47,18 @@ end
 
 # The namespaces content.xml needs besides the base ones, for what was added to it: one rule for a
 # new file and a patched one. svg: font faces, notes' sizes, pictures; loext: LibreOffice's
-# extensions and threads; xlink and draw: pictures and links;
+# extensions, threads and formulas that spill; xlink and draw: pictures and links;
 # calcext: tables' totals rows, conditional formats, sparklines.
 function _content_ns(xf::ODSFile)
     need = String[]
     (!isempty(added_faces_xml(xf.styles)) || _has_notes(xf) || _has_frames(xf)) &&
         push!(need, "svg")
-    (_needs_loext(xf.styles) || _needs_protection_loext(xf) || _has_threads(xf)) &&
-        push!(need, "loext")
+    (
+        _needs_loext(xf.styles) ||
+        _needs_protection_loext(xf) ||
+        _has_threads(xf) ||
+        _has_spills(xf)
+    ) && push!(need, "loext")
     (_needs_xlink(xf.styles) || _has_frames(xf)) && push!(need, "xlink")
     _has_frames(xf) && push!(need, "draw")
     (_has_footers(xf) || _has_cfs(xf) || _has_sparks(xf)) && push!(need, "calcext")

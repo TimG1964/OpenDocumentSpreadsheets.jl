@@ -86,6 +86,7 @@ See [`setSeriesName`](@ref) for its name.
 function setSeriesRange(
     c::Chart, i::Integer; values=nothing, categories=nothing, bubble_sizes=nothing
 )
+    _no_correlation_circle(c, "setSeriesRange")
     all(isnothing, (values, categories, bubble_sizes)) &&
         throw(ODSError("Give `values`, `categories` or `bubble_sizes`."))
     o = _editable(c)
@@ -727,8 +728,8 @@ whose x values are the first series' is left to share them, as LibreOffice saves
 [`getChartData`](@ref) reads the cells, not the copy.
 
 Given a worksheet or a file, it does this for every chart there, and returns how many it
-refreshed. Histograms, whose bins LibreOffice works out itself, are skipped; one given alone is
-an error.
+refreshed. Histograms, whose bins LibreOffice works out itself, and correlation circles are skipped;
+one given alone is an error.
 
 OpenDocumentSpreadsheets can't calculate formulas. A formula's saved result is used, even if it
 is out of date, and one with none counts as a blank cell. Call it after the last change to a
@@ -744,6 +745,7 @@ refreshChartData(c)                  # or refreshChartData(ods), after the last 
 ```
 """
 function refreshChartData(c::Chart)
+    _no_correlation_circle(c, "refreshChartData")
     o = _editable(c)
     xml = _local_table(c)
     root = _tkids(o, Int[])[1]
@@ -765,5 +767,9 @@ function refreshChartData(::ChartEx)
     )
 end
 function refreshChartData(x::Union{Worksheet,ODSFile})
-    return count(c -> c isa Chart && (refreshChartData(c); true), getCharts(x))
+    return count(getCharts(x)) do c
+        (c isa Chart && !_is_correlation_circle(_doc(c))) || return false
+        refreshChartData(c)
+        return true
+    end
 end

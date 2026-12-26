@@ -204,6 +204,7 @@ _group("formulas", "formulas") do
     @testfile "references" "formula/test_refs.jl"
     @testfile "array formulas" "formula/test_arrays.jl"
     @testfile "formula results" "formula/test_results.jl"
+    @testfile "LibreOffice 27.2's files" "formula/test_lo272.jl"
 end
 _group(("write", "write-cells"), "write: cells and sheets") do
     @testfile "writing" "write/test_write.jl"

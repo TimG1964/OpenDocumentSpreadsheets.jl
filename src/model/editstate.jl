@@ -110,7 +110,9 @@ end
 
 # An annotation (a note), as written or to be written: its author (dc:creator), text (one line per
 # paragraph), date (dc:date as written), whether it is shown, its size (svg:width, svg:height as
-# written), and its thread (LibreOffice's `loext:threaded-comment`), if it has one.
+# written), its thread (LibreOffice's `loext:threaded-comment`), if it has one, and the time of its date
+# in UTC (`loext:date-utc` as written, LibreOffice 27.2's): it goes with `date`, and a note given a new
+# date has none.
 mutable struct NoteData
     author::String
     text::String
@@ -120,6 +122,12 @@ mutable struct NoteData
     height::Union{Nothing,String}
     thread::Union{Nothing,Vector{ThreadEntry}}
     resolved::Bool
+    dateutc::Union{Nothing,String}
+end
+function NoteData(author, text, date, visible, width, height, thread, resolved)
+    return NoteData(
+        author, text, date, visible, width, height, thread, resolved, nothing
+    )
 end
 
 # A note of a sheet's original cells, at its original row and column.

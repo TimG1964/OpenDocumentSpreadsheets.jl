@@ -74,6 +74,22 @@ const _COL_CONTAINERS = (
 )
 
 """
+    ArrayArea(range::CellRange, spill=false)
+
+The area of an array formula: `start` is the cell that holds the formula. `spill` is whether it is one
+that spills (LibreOffice 27.2's `loext:spill`): LibreOffice fits its area to the results, and the area here
+is the one it had when it was saved, which earlier versions fill.
+"""
+struct ArrayArea
+    start::CellRef
+    stop::CellRef
+    spill::Bool
+end
+ArrayArea(r::CellRange, spill::Bool=false) = ArrayArea(r.start, r.stop, spill)
+_range(a::ArrayArea) = CellRange(a.start, a.stop)
+Base.print(io::IO, a::ArrayArea) = print(io, _range(a))
+
+"""
     SheetReader(node::XML.LazyNode, styles::StyleIndex; skip_before=1, stop_after=MAX_ROWS,
                 scan=_SCAN[])
 
@@ -91,7 +107,7 @@ mutable struct SheetReader
     nextrow::Int                 # the row number of the next table:table-row
     cols::Vector{ColRun}
     merges::Vector{CellRange}
-    arrays::Vector{CellRange}    # array formulas' areas
+    arrays::Vector{ArrayArea}    # array formulas' areas
     skip_before::Int
     stop_after::Int
     done::Bool
@@ -125,7 +141,7 @@ function SheetReader(
         1,
         ColRun[],
         CellRange[],
-        CellRange[],
+        ArrayArea[],
         Int(skip_before),
         Int(stop_after),
         false,
@@ -293,6 +309,7 @@ struct CellAttrs
     rowspan::Int
     mcols::Int                   # an array formula's area (table:number-matrix-*-spanned); 0: none
     mrows::Int
+    spill::Bool                  # an array formula that spills (loext:spill)
 end
 
 # Reads the cell at the cursor `c`, starting at column `col`; pushes its run if it has
@@ -328,6 +345,7 @@ function _cursor_cell_attrs(r::SheetReader, c::XML.Cursor)
     rowspan = 1
     mcols = 0
     mrows = 0
+    spill = false
     for (k, v) in XML.eachattribute!(c)
         # by frequency in LibreOffice output
         if k == "office:value-type"
@@ -360,6 +378,8 @@ function _cursor_cell_attrs(r::SheetReader, c::XML.Cursor)
             mcols = _file_count(v, 1, 1, SheetCore.MAX_COLS + 1)
         elseif k == "table:number-matrix-rows-spanned"
             mrows = _file_count(v, 1, 1, SheetCore.MAX_ROWS + 1)
+        elseif k == "loext:spill"
+            spill = v == "true"
         end
     end
     return CellAttrs(
@@ -378,6 +398,7 @@ function _cursor_cell_attrs(r::SheetReader, c::XML.Cursor)
         rowspan,
         mcols,
         mrows,
+        spill,
     )
 end
 
@@ -473,14 +494,17 @@ function _store_cell!(
             CellRange(CellRef(rowno, col), CellRef(rowno + rowspan - 1, col + colspan - 1)),
         )
     end
-    # An array formula's area: its anchor has the formula and either span (the other is 1).
-    if formula !== nothing && (a.mcols > 0 || a.mrows > 0)
+    # An array formula's area: its anchor has the formula and either span (the other is 1). One that spills
+    # has no span when other cells were in the way: its area is then its own cell.
+    if formula !== nothing && (a.mcols > 0 || a.mrows > 0 || a.spill)
         mc = max(a.mcols, 1)
         mr = max(a.mrows, 1)
         if rowno + mr - 1 <= SheetCore.MAX_ROWS && col + mc - 1 <= SheetCore.MAX_COLS
             push!(
                 r.arrays,
-                CellRange(CellRef(rowno, col), CellRef(rowno + mr - 1, col + mc - 1)),
+                ArrayArea(
+                    CellRef(rowno, col), CellRef(rowno + mr - 1, col + mc - 1), a.spill
+                ),
             )
         end
     end
@@ -644,20 +668,20 @@ mutable struct SheetStore
     rows::Vector{RowData}
     cols::Vector{ColRun}
     merges::Vector{CellRange}
-    arrays::Vector{CellRange}    # array formulas' areas, by anchor
+    arrays::Vector{ArrayArea}    # array formulas' areas, by anchor
     dimension::Union{Nothing,CellRange}
     stale::Bool
     pool::TextPool               # the cells' text and formulas
 end
 function SheetStore(rows, cols, merges, dim; pool=TextPool())
-    return SheetStore(rows, cols, merges, CellRange[], dim, false, pool)
+    return SheetStore(rows, cols, merges, ArrayArea[], dim, false, pool)
 end
 function SheetStore(rows, cols, merges, arrays, dim; pool=TextPool())
     return SheetStore(rows, cols, merges, arrays, dim, false, pool)
 end
 function SheetStore()
     return SheetStore(
-        RowData[], ColRun[], CellRange[], CellRange[], nothing, false, TextPool()
+        RowData[], ColRun[], CellRange[], ArrayArea[], nothing, false, TextPool()
     )
 end
 
@@ -761,7 +785,7 @@ function _maybe_compact!(s::SheetStore)
 end
 
 # The area of the array formula holding cell (row, col), in `arrays` (sorted by anchor), or `nothing`.
-function _array_at(arrays::Vector{CellRange}, row::Integer, col::Integer)
+function _array_at(arrays::Vector{ArrayArea}, row::Integer, col::Integer)
     for a in arrays
         row_number(a.start) > row && break
         row <= row_number(a.stop) &&
@@ -772,7 +796,7 @@ function _array_at(arrays::Vector{CellRange}, row::Integer, col::Integer)
 end
 
 # The area of the array formula anchored at (row, col), or `nothing`.
-function _array_anchored(arrays::Vector{CellRange}, row::Integer, col::Integer)
+function _array_anchored(arrays::Vector{ArrayArea}, row::Integer, col::Integer)
     for a in arrays
         r = row_number(a.start)
         r > row && break
@@ -781,7 +805,7 @@ function _array_anchored(arrays::Vector{CellRange}, row::Integer, col::Integer)
     return nothing
 end
 
-const _NO_ARRAYS = CellRange[]
+const _NO_ARRAYS = ArrayArea[]
 
 # The row holding row number `row`, or `nothing`.
 _row_at(s::SheetStore, row::Integer) = _row_at(s.rows, row)

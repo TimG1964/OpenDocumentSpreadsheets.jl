@@ -234,7 +234,7 @@ end
 #
 
 # The rows (axis 1) or columns (2) of a cell range, and the range with them replaced.
-function _lines(r::CellRange, axis::Int)
+function _lines(r::Union{CellRange,ArrayArea}, axis::Int)
     return if axis == 1
         (row_number(r.start):row_number(r.stop))
     else
@@ -410,10 +410,10 @@ end
 function _shift_arrays!(s::SheetStore, axis::Int, at::Int, n::Int)
     isempty(s.arrays) && return nothing
     max = axis == 1 ? SheetCore.MAX_ROWS : SheetCore.MAX_COLS
-    kept = CellRange[]
+    kept = ArrayArea[]
     for a in s.arrays
         nl = _range_after(_lines(a, axis), at, n, max)
-        isempty(nl) || push!(kept, _with_lines(a, axis, nl))
+        isempty(nl) || push!(kept, ArrayArea(_with_lines(_range(a), axis, nl), a.spill))
     end
     sort!(kept; by=a -> (row_number(a.start), column_number(a.start)))
     empty!(s.arrays)

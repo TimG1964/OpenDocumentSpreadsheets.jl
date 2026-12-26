@@ -933,6 +933,7 @@ function addSeries(
     color=nothing,
     group=nothing,
 )
+    _no_correlation_circle(c, "addSeries")
     o = _editable(c)
     class = _chart_class(o)
     combo = _is_combo(o)

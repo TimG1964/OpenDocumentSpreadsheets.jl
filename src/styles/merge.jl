@@ -123,7 +123,7 @@ function mergeCells(x::Union{Worksheet,ODSFile}, ref...)
                 throw(ODSError("Merged range `$rng` cannot overlap the merged range `$m`."))
         end
         for a in s.arrays                                 # LibreOffice merges an array formula only whole
-            (_overlaps(rng, a) && !_covers(rows, cols, a)) && throw(
+            (_overlaps(rng, _range(a)) && !_covers(rows, cols, a)) && throw(
                 ODSError(
                     "Cannot merge `$rng`: it holds part of the array formula in `$a`, and LibreOffice merges " *
                     "an array formula's cells only all together.",

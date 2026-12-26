@@ -246,7 +246,7 @@ function write_cell(
     repeat::Integer=1,
     style_default::Bool=false,
     display::Bool=true,
-    matrix::Union{Nothing,CellRange}=nothing,
+    matrix::Union{Nothing,ArrayArea}=nothing,
 )
     if d === nothing
         print(io, "<table:table-cell")
@@ -299,6 +299,7 @@ function write_cell(
             row_number(matrix.stop) - row_number(matrix.start) + 1,
             '"',
         )
+        matrix.spill && print(io, " loext:spill=\"true\"")
     end
     if d.formula != NO_TEXT
         print(io, " table:formula=\"")
@@ -395,7 +396,7 @@ function write_row_cells(
     style_default=(c -> false),
     display::Bool=true,
     row::Int=0,
-    arrays::Vector{CellRange}=_NO_ARRAYS,
+    arrays::Vector{ArrayArea}=_NO_ARRAYS,
 )
     col = from
     for run in runs
@@ -430,7 +431,7 @@ function _write_run_cells(
     sd::Bool,
     display::Bool,
     row::Int,
-    arrays::Vector{CellRange},
+    arrays::Vector{ArrayArea},
 )
     m = d.formula == NO_TEXT || isempty(arrays) ? nothing : _array_anchored(arrays, row, c)
     if m === nothing
@@ -472,7 +473,7 @@ function write_rows(
     pool::TextPool,
     from::Int;
     display::Bool=true,
-    arrays::Vector{CellRange}=_NO_ARRAYS,
+    arrays::Vector{ArrayArea}=_NO_ARRAYS,
 )
     next = from
     for rd in rows
@@ -517,7 +518,7 @@ function write_merged_cells(
     gap;
     display::Bool=true,
     row::Int=0,
-    arrays::Vector{CellRange}=_NO_ARRAYS,
+    arrays::Vector{ArrayArea}=_NO_ARRAYS,
 )
     i = 1
     j = 1
