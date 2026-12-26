@@ -84,8 +84,7 @@ getFormula(sh, "M3")                # "{=B2:B4*1.2}": every cell of the range sh
 getArrayFormulas(sh)                # [L2:L4, M2:M4, M5:M5]
 ```
 
-- **The range is fixed.** LibreOffice fills the range it is given and doesn't spill into the cells
-  next to it. Give a range the size of the results: in a larger one, LibreOffice shows `#N/A` in the
+- **The range is fixed.** LibreOffice fills the range it is given, and no other cells. Give a range the size of the results: in a larger one, LibreOffice shows `#N/A` in the
   cells left over, and a smaller one shows only part of the results.
 - **Its cells change together**, as in LibreOffice: writing to part of an array formula is an
   error, and writing over all of it replaces it (`sh["M2:M4"] = missing` deletes it).
@@ -94,6 +93,30 @@ getArrayFormulas(sh)                # [L2:L4, M2:M4, M5:M5]
   of it: each of these is an error.
 - **Functions** that return several values, such as `UNIQUE`, `SORT`, `FILTER` and `MMULT`, give all
   their results in an array formula. In an ordinary formula, LibreOffice shows only the first.
+
+## Formulas that spill
+
+From version 27.2, LibreOffice can show a formula's results in as many cells as they need. `spill = true`
+writes such a formula:
+
+```julia
+using OpenDocumentSpreadsheets: getSpillRanges
+
+setFormula(sh, "N2:N4"; val = "=UNIQUE(A2:A4)", spill = true)
+
+getFormula(sh, "N3")                # "=UNIQUE(A2:A4)": every cell of the range shows it
+getSpillRanges(sh)                  # [N2:N4]
+```
+
+- **Give the range you expect the results to fill.** LibreOffice 27.2 fits it to the results when it opens
+  the file. Earlier versions fill exactly that range, as for an array formula: `#N/A` in cells left over,
+  and results that don't fit aren't shown. OpenDocumentSpreadsheets can't calculate the size.
+- **Cells in the way** of the results give `#SPILL!` in LibreOffice 27.2. `setFormula` empties the range it is
+  given. Writing to one of its cells later keeps what is written, and leaves the formula one cell as its
+  range, where earlier versions show the first result.
+- **Writing to the first cell** replaces the formula, and its results go.
+- **Rows and columns** can be inserted and deleted anywhere. Where that parts the results, the formula is
+  left one cell as its range, and LibreOffice 27.2 fits it again.
 
 ## Results
 
@@ -149,8 +172,3 @@ right in LibreOffice by whoever opens it:
 - **Tools ▸ Options ▸ LibreOffice Calc ▸ Formula**, *Recalculation on File Load*, *ODF spreadsheet*:
   *Always recalculate* does so for every file opened. This is a setting of LibreOffice, not of the file,
   so a file can't ask for it.
-
-## Not available
-
-- **Formulas that spill**, whose results take as many cells as they need: LibreOffice's array
-  formulas have a fixed range, so `setFormula`'s `spill` keyword is an error.

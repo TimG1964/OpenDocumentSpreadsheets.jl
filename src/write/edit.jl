@@ -149,7 +149,7 @@ function _set_cell!(ws::Worksheet, row::Int, col::Int, v)
         ),
     )
     s = _cached_store(ws)
-    isempty(s.arrays) || _clear_arrays!(s, row:row, col:col, "Writing to")
+    isempty(s.arrays) || _clear_arrays!(ws, s, row:row, col:col, "Writing to")
     old = cell_data(s, row, col)
     styles = get_odsfile(ws).styles
     d = if old === nothing
@@ -190,16 +190,22 @@ function _covers(rows, cols, a::Union{CellRange,ArrayArea})
 end
 
 # A write to rows × cols replaces the array formulas it covers whole, so they are dropped; one it
-# reaches only in part is an error, as LibreOffice refuses to change part of an array. `what`
+# reaches only in part is an error, as LibreOffice refuses to change part of an array. One that spills
+# goes with its first cell; a write to its other cells leaves it blocked (`_shrink_spill!`). `what`
 # begins the message ("Writing to", which the cells follow).
-function _clear_arrays!(s::SheetStore, rows, cols, what::AbstractString)
+function _clear_arrays!(ws::Worksheet, s::SheetStore, rows, cols, what::AbstractString)
     isempty(s.arrays) && return nothing
     whole = 0
+    spills = ArrayArea[]
     for a in s.arrays
         (
             any(in(rows), row_number(a.start):row_number(a.stop)) &&
             any(in(cols), column_number(a.start):column_number(a.stop))
         ) || continue
+        if a.spill && !_covers(rows, cols, a)
+            push!(spills, a)
+            continue
+        end
         _covers(rows, cols, a) || throw(
             ODSError(
                 "$what $(_block_text(rows, cols)) would change only part of the array formula in $a: " *
@@ -209,15 +215,34 @@ function _clear_arrays!(s::SheetStore, rows, cols, what::AbstractString)
         whole += 1
     end
     whole == 0 || filter!(a -> !_covers(rows, cols, a), s.arrays)
+    for a in spills
+        _shrink_spill!(ws, s, a, !(row_number(a.start) in rows && column_number(a.start) in cols))
+    end
+    return nothing
+end
+
+# Empties the results of the formula that spills over `a`, but for its first cell's, and leaves it that
+# cell alone as its area (`keep`), or none, when the formula itself goes. LibreOffice writes over what is
+# in a formula's area when it opens a file, so a formula that something blocks can't keep one.
+function _shrink_spill!(ws::Worksheet, s::SheetStore, a::ArrayArea, keep::Bool)
+    i = findfirst(==(a), s.arrays)
+    i === nothing && return nothing
+    keep ? (s.arrays[i] = ArrayArea(a.start, a.start, true)) : deleteat!(s.arrays, i)
+    for c in column_number(a.start):column_number(a.stop),
+        r in row_number(a.start):row_number(a.stop)
+
+        (r == row_number(a.start) && c == column_number(a.start)) ||
+            _set_cell!(ws, r, c, missing)
+    end
     return nothing
 end
 
 # Before a write to rows × cols: the array formulas it covers whole go, and one it reaches in part
-# is an error (before anything is written).
+# is an error (before anything is written), unless it spills.
 function _clear_block_arrays!(ws::Worksheet, rows, cols)
     s = _cached_store(ws)
     (isempty(s.arrays) || isempty(rows) || isempty(cols)) && return nothing
-    _clear_arrays!(s, rows, cols, "Writing to")
+    _clear_arrays!(ws, s, rows, cols, "Writing to")
     return nothing
 end
 
@@ -234,18 +259,19 @@ function _block_text(rows, cols)
 end
 
 # Writes the stored formula `f` as one array formula over rows × cols (ranges): the first cell holds
-# it, and the area's other cells are emptied (LibreOffice fills them when it calculates).
+# it, and the area's other cells are emptied (LibreOffice fills them when it calculates). With `spill`,
+# LibreOffice 27.2 and later fit the area to the results.
 function _set_array_formula!(
-    ws::Worksheet, rows::UnitRange{Int}, cols::UnitRange{Int}, f::String
+    ws::Worksheet, rows::UnitRange{Int}, cols::UnitRange{Int}, f::String, spill::Bool
 )
     s = _cached_store(ws)
-    _clear_arrays!(s, rows, cols, "The array formula in")
+    _clear_arrays!(ws, s, rows, cols, "The array formula in")
     for c in cols, r in rows
         (r == first(rows) && c == first(cols)) || _set_cell!(ws, r, c, missing)
     end
     _set_formula_cell!(ws, first(rows), first(cols), f)
     a = ArrayArea(
-        CellRef(first(rows), first(cols)), CellRef(last(rows), last(cols)), false
+        CellRef(first(rows), first(cols)), CellRef(last(rows), last(cols)), spill
     )
     i = searchsortedfirst(
         s.arrays, a; by=x -> (row_number(x.start), column_number(x.start))
@@ -265,8 +291,30 @@ gives the formula in braces (`"{=A1:A3*2}"`).
 setFormula(sh, "E1:E3"; val = "=A1:A3*2", array = true)
 OpenDocumentSpreadsheets.getArrayFormulas(sh)   # [E1:E3]
 ```
+
+Formulas that spill are not among them: see [`getSpillRanges`](@ref).
 """
-getArrayFormulas(ws::Worksheet) = CellRange[_range(a) for a in _store_for(ws).arrays]
+function getArrayFormulas(ws::Worksheet)
+    return CellRange[_range(a) for a in _store_for(ws).arrays if !a.spill]
+end
+
+"""
+    getSpillRanges(sheet) -> Vector{CellRange}
+
+The ranges of the sheet's formulas that spill, in order of their first cells, which hold the formulas:
+each is the range the results filled when LibreOffice last saved the file, or the one given to
+[`setFormula`](@ref) with `spill=true`. LibreOffice 27.2 and later fit it to the results when they open
+the file; earlier versions fill it as it is. The range is one cell where other cells are in the way of
+the results.
+
+```julia
+setFormula(sh, "E1:E3"; val = "=UNIQUE(A1:A9)", spill = true)
+OpenDocumentSpreadsheets.getSpillRanges(sh)     # [E1:E3]
+```
+"""
+function getSpillRanges(ws::Worksheet)
+    return CellRange[_range(a) for a in _store_for(ws).arrays if a.spill]
+end
 
 # Whether a sheet as it is written holds a formula that spills (`loext:spill`). A sheet not read is copied
 # as it is, and its file declares the prefix.
@@ -507,8 +555,8 @@ Base.setindex!(ws::Worksheet, v, ::Colon) = setdata!(ws, :, v)
 #
 
 """
-    setFormula(sheet, ref; val, raw=false, array=false)
-    setFormula(sheet, row, col; val, raw=false, array=false)
+    setFormula(sheet, ref; val, raw=false, array=false, spill=false)
+    setFormula(sheet, row, col; val, raw=false, array=false, spill=false)
 
 Write a formula into a cell, or into every cell of a range. Over a range, `val` is the first cell's
 formula, and its relative references shift from cell to cell, as when LibreOffice fills a range:
@@ -532,12 +580,21 @@ shows only part of them. A range of one cell holds an array formula with one res
 `"=SUM(A2:A9*B2:B9)"`. The cells of an array formula can only be changed together: writing to
 part of one is an error, and writing over all of it replaces it. See [`getArrayFormulas`](@ref).
 
+With `spill=true`, the formula spills: LibreOffice 27.2 and later show its results in as many cells as
+they need, whatever the size of the range given, or `#SPILL!` where other cells are in the way.
+**Earlier versions fill exactly the range given**, as they do with `array=true`, so give the range you
+expect the results to fill: over one cell, they show only the first result. The range's other cells are
+emptied. Writing to the first cell later replaces the formula. Writing to another cell of the range
+keeps what is written, and leaves the formula blocked, with one cell as its range. See
+[`getSpillRanges`](@ref).
+
 The cells' values are left empty: LibreOffice computes them when it opens the file.
 
 ```julia
 setFormula(sh, "D1"; val = "=SUM(A1:A4)")
 setFormula(sh, "D2:D4"; val = "=A2*2")                       # =A2*2, =A3*2, =A4*2
 setFormula(sh, "E2:E4"; val = "=A2:A4*B2:B4", array = true)  # one formula, three results
+setFormula(sh, "F2:F4"; val = "=UNIQUE(A2:A9)", spill = true)  # as many results as there are
 ```
 """
 function setFormula(
@@ -546,13 +603,18 @@ function setFormula(
     val::AbstractString,
     raw::Bool=false,
     array::Bool=false,
-    spill=nothing,
+    spill::Union{Nothing,Bool}=nothing,
 )
     _require_writable(ws, "write a formula")
+    _check_spill(array, spill)
     raw || (val = _structured_refs(val, ws, CellRange(ref, ref)))
-    f = _stored_formula(val, raw, spill)
+    f = _stored_formula(val, raw)
     r, c = row_number(ref), column_number(ref)
-    array ? _set_array_formula!(ws, r:r, c:c, f) : _set_formula_cell!(ws, r, c, f)
+    if array || spill === true
+        _set_array_formula!(ws, r:r, c:c, f, spill === true)
+    else
+        _set_formula_cell!(ws, r, c, f)
+    end
     return f
 end
 function setFormula(ws::Worksheet, row::Integer, col::Integer; kw...)
@@ -564,21 +626,23 @@ function setFormula(
     val::AbstractString,
     raw::Bool=false,
     array::Bool=false,
-    spill=nothing,
+    spill::Union{Nothing,Bool}=nothing,
 )
     _require_writable(ws, "write a formula")
+    _check_spill(array, spill)
+    one = array || spill === true                   # one formula over the range
     rows = row_number(rng.start):row_number(rng.stop)
     if !raw && occursin('[', val)
         tabs = _all_tables(get_odsfile(ws))
         given = val
         val = _structured_refs(given, ws, rng; tabs)
         # a reference to the formula's own row of a table needs every row to be in the table
-        array || _structured_refs(given, ws, rng, last(rows); tabs)
+        one || _structured_refs(given, ws, rng, last(rows); tabs)
     end
-    f = _stored_formula(val, raw, spill)
+    f = _stored_formula(val, raw)
     cols = column_number(rng.start):column_number(rng.stop)
-    if array
-        _set_array_formula!(ws, rows, cols, f)
+    if one
+        _set_array_formula!(ws, rows, cols, f, spill === true)
     else
         _clear_block_arrays!(ws, rows, cols)
         for c in cols, r in rows
@@ -595,15 +659,18 @@ function setFormula(
     return nothing
 end
 
-# `val` as stored: checked, and translated from LibreOffice's notation unless `raw`.
-function _stored_formula(val::AbstractString, raw::Bool, spill)
-    spill === nothing || throw(
+function _check_spill(array::Bool, spill::Union{Nothing,Bool})
+    (array && spill === true) && throw(
         ODSError(
-            "`spill` is not available: LibreOffice's array formulas fill a fixed range, and don't spill " *
-            "into the cells next to them. Give the range the results fill and `array=true`, as in " *
-            "`setFormula(sheet, \"E1:E3\"; val = \"=UNIQUE(A1:A9)\", array = true)`.",
+            "Give `array=true` or `spill=true`, not both: an array formula fills the range it is given, and " *
+            "one that spills fills as many cells as its results need.",
         ),
     )
+    return nothing
+end
+
+# `val` as stored: checked, and translated from LibreOffice's notation unless `raw`.
+function _stored_formula(val::AbstractString, raw::Bool)
     f = raw ? String(val) : ui_to_openformula(val)
     raw &&
         !occursin(r"^[A-Za-z][A-Za-z0-9_.-]*:=", f) &&
@@ -620,7 +687,7 @@ end
 # Writes the stored formula `f` into cell (r, c), keeping its style and merge.
 function _set_formula_cell!(ws::Worksheet, r::Int, c::Int, f::String)
     s = _cached_store(ws)
-    isempty(s.arrays) || _clear_arrays!(s, r:r, c:c, "Writing a formula to")
+    isempty(s.arrays) || _clear_arrays!(ws, s, r:r, c:c, "Writing a formula to")
     old = cell_data(s, r, c)
     style, covered, cs, rs = if old === nothing
         _empty_cell_base(ws, r, c)

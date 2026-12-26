@@ -97,15 +97,6 @@ end
     @test areas(sh) == ["E1:E4", "F1:F1", "G1:G3"] && getFormula(sh, "E4") == "{=B1:B4*3}"
     setFormula(sh, "E1:F4"; val="=B1:C4", array=true)
     @test areas(sh) == ["E1:F4", "G1:G3"]
-    # `spill` is not LibreOffice's: an error that explains
-    err = try
-        setFormula(sh, "H1"; val="=UNIQUE(A1:A4)", spill=true)
-        nothing
-    catch e
-        e
-    end
-    @test err isa ODSError && occursin("array=true", err.msg)
-    @test_throws ODSError setFormula(sh, "H1"; val="=UNIQUE(A1:A4)", spill=false)
 end
 
 @testset "part of an array: refused, and nothing changes" begin

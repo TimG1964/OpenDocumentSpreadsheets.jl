@@ -40,6 +40,7 @@ iserror
 geterror
 getFormula
 getArrayFormulas
+getSpillRanges
 getRichTextString
 RichTextString
 RichTextRun

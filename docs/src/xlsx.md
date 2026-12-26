@@ -76,11 +76,14 @@ clearConditionalFormats
   still accepted. Lists of areas can also use `~`.
 - **Formulas** read and write in LibreOffice's notation (`=SUM(Sheet2.A1:B2,1)`), not
   Excel's.
-- **Array formulas** are LibreOffice's, which fill a fixed range and don't spill:
+- **Array formulas** are LibreOffice's, which fill a fixed range:
   `setFormula(sh, "E1:E3"; val = "=UNIQUE(A1:A9)", array = true)` writes one over the range its
-  results fill. XLSX.jl's `spill` is an error. [`getFormula`](@ref) shows the formula in braces on
+  results fill. [`getFormula`](@ref) shows the formula in braces on
   every cell of its range, as LibreOffice's formula bar does, and
   [`getArrayFormulas`](@ref) lists the ranges.
+- **Formulas that spill** need `spill = true`: XLSX.jl decides for itself. Give the range the results
+  fill, as LibreOffice before 27.2 fills only that
+  ([Formulas that spill](data/formulas.md#Formulas-that-spill)).
 - **Results of formulas** that an edit may have put out of date are left out of the saved file, unless
   `keep_results=true`. XLSX.jl saves them, as Excel calculates every formula when it opens a file;
   LibreOffice would show many of the old results. [`clearFormulaValues`](@ref) works as in XLSX.jl

@@ -41,6 +41,7 @@ function _snapshot(xf)
             out,
             g(() -> O_CV.getMergedCells(ws)),
             g(() -> O_CV.getArrayFormulas(ws)),
+            g(() -> O_CV.getSpillRanges(ws)),
             g(() -> O_CV.getDataValidations(ws)),
             g(() -> O_CV.getConditionalFormats(ws)),
             g(() -> O_CV.getHyperlinks(ws)),

@@ -280,7 +280,8 @@ returned unchanged.
 
 Every cell of an array formula gives the formula in braces, as LibreOffice's formula bar
 shows it: `"{=A1:A3*2}"` ([`getArrayFormulas`](@ref)). With `raw=true`, only the first cell
-of its range has one, as it is stored.
+of its range has one, as it is stored. A formula that spills ([`getSpillRanges`](@ref)) is given for
+every cell of its range too, without the braces, as LibreOffice 27.2 shows it.
 """
 function getFormula(ws::Worksheet, ref::CellRef; raw::Bool=false)
     return _formula_at(ws, row_number(ref), column_number(ref), raw)
@@ -320,7 +321,7 @@ function _formula_at(ws::Worksheet, r::Int, c::Int, raw::Bool)
     anchor = row_number(a.start) == r && column_number(a.start) == c
     raw && return anchor ? _formula_text(getcell(ws, r, c), true) : nothing
     t = _formula_text(getcell(ws, a.start), false)
-    return t === nothing ? nothing : "{" * t * "}"
+    return t === nothing || a.spill ? t : "{" * t * "}"
 end
 
 _formula_text(::EmptyCell, ::Bool) = nothing

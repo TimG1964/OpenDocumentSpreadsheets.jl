@@ -125,6 +125,9 @@ function mergeCells(x::Union{Worksheet,ODSFile}, ref...)
         for a in s.arrays                                 # LibreOffice merges an array formula only whole
             (_overlaps(rng, _range(a)) && !_covers(rows, cols, a)) && throw(
                 ODSError(
+                    a.spill ?
+                    "Cannot merge `$rng`: it holds part of the results in `$a` of a formula that spills, and " *
+                    "merged cells would block them." :
                     "Cannot merge `$rng`: it holds part of the array formula in `$a`, and LibreOffice merges " *
                     "an array formula's cells only all together.",
                 ),
