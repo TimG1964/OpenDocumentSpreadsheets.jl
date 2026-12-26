@@ -14,8 +14,9 @@ const _CHARTSHEET_CM = (25.821, 16.856)
 
 A histogram's data and its bins. LibreOffice's histogram has one
 dimension, its values (`kind` `:num`, `type` `:val`, `formula` the ODF range, `range` its
-[`ChartRange`](@ref)); its binning is a bin width or a bin count (`intervalClosed`, `underflow` and
-`overflow` are always `nothing`: LibreOffice has none).
+[`ChartRange`](@ref)); its binning is a bin width or a bin count, and the values up to
+which (`underflow`) and above which (`overflow`) one bin takes all, or `nothing`. `intervalClosed` is always
+`nothing`: LibreOffice has none.
 """
 struct ChartExDimension
     kind::Symbol
@@ -316,7 +317,8 @@ end
 
 A histogram's series: its layout is `:clusteredColumn`, its data one dimension of values (data blocks numbered from 0, one per series), its axes
 `[0, 1]`; it is never hidden. Its binning is LibreOffice's: a width or a count, or `:auto` for both
-when LibreOffice chooses. `pareto = true` is an error: LibreOffice has no pareto charts.
+when LibreOffice chooses; and the values of its underflow and overflow bins, or `nothing` without
+them. `pareto = true` is an error: LibreOffice has no pareto charts.
 """
 function getSeriesLayout(c::ChartEx, i::Integer; pareto::Bool=false)
     return (_no_pareto(pareto); _cx_series(c, i); :clusteredColumn)
@@ -360,13 +362,20 @@ function getSeriesBinning(c::ChartEx, i::Integer)
     ft = get(st, "loext:frequency-type", "0")
     w = _num(get(st, "loext:bin-width", nothing))
     n = _maybe(x -> tryparse(Int, x), get(st, "loext:bin-count", nothing))
+    lo, hi = _outer_bin(st, "underflow"), _outer_bin(st, "overflow")
     return if ft == "1"
-        ChartExBinning(nothing, nothing, nothing, w, nothing)
+        ChartExBinning(nothing, lo, hi, w, nothing)
     elseif ft == "2"
-        ChartExBinning(nothing, nothing, nothing, nothing, n)
+        ChartExBinning(nothing, lo, hi, nothing, n)
     else
-        ChartExBinning(nothing, nothing, nothing, :auto, :auto)
+        ChartExBinning(nothing, lo, hi, :auto, :auto)
     end
+end
+
+# The value of a histogram's underflow or overflow bin (LibreOffice 27.2's), or `nothing` without one.
+function _outer_bin(st, which::String)
+    get(st, "loext:use-$which-bin", "false") == "true" || return nothing
+    return _num(get(st, "loext:$which-bin-value", nothing))
 end
 
 """
@@ -424,8 +433,11 @@ end
                      underflow = nothing, overflow = nothing) -> ChartEx
 
 A histogram's bins: a width (`binSize`) or a count (`binCount`), or
-`:auto` (LibreOffice chooses); `:inherit` is `:auto`. LibreOffice's bins have no closed side, underflow
-or overflow bin: those are errors. The other setters for a histogram's handle (`setSeriesSubtotals`,
+`:auto` (LibreOffice chooses); `:inherit` is `:auto`. With `underflow`, one bin takes all the values up
+to that number, and with `overflow`, one takes all those above it; `:inherit` removes the bin. They are
+besides the `binCount` bins between them, and `underflow` must be the lower. A keyword left out changes nothing. **LibreOffice shows the underflow and overflow bins from version 27.2**:
+earlier versions draw the histogram without them. LibreOffice's bins have no closed side, so
+`intervalClosed` is an error. The other setters for a histogram's handle (`setSeriesSubtotals`,
 `setSeriesAggregation`, `setSeriesQuartileMethod`, `setSeriesParentLabelLayout`, `setSeriesLayoutFlag`)
 are for chart kinds LibreOffice doesn't have: errors.
 """
@@ -438,30 +450,58 @@ function setSeriesBinning(
     binSize=nothing,
     binCount=nothing,
 )
-    for (k, v) in (
-        ("intervalClosed", intervalClosed), ("underflow", underflow), ("overflow", overflow)
-    )
+    intervalClosed === nothing ||
+        intervalClosed === :inherit ||
+        throw(ODSError("LibreOffice's histogram bins have no `intervalClosed`."))
+    for (k, v) in (("underflow", underflow), ("overflow", overflow))
         v === nothing ||
             v === :inherit ||
-            throw(
-                ODSError(
-                    "LibreOffice's histogram bins have no `$k`: only a width or a count."
-                ),
-            )
+            (v isa Real && !(v isa Bool) && isfinite(v)) ||
+            throw(ODSError("`$k` is a number, or `:inherit` for no such bin: got `$v`."))
     end
     binSize === nothing ||
         binCount === nothing ||
         throw(ODSError("`binSize` and `binCount` are alternatives; set only one."))
+    auto(v) = v === :auto || v === :inherit
+    binSize === nothing ||
+        auto(binSize) ||
+        (binSize isa Real && binSize > 0) ||
+        throw(ODSError("`binSize` is a positive number, or :auto."))
+    binCount === nothing ||
+        auto(binCount) ||
+        (binCount isa Integer && binCount > 0) ||
+        throw(ODSError("`binCount` is a positive integer, or :auto."))
+    now = getSeriesBinning(c, i)
+    outer(v, old) = v === nothing ? old : v === :inherit ? nothing : Float64(v)
+    lo, hi = outer(underflow, now.underflow), outer(overflow, now.overflow)
+    (underflow === nothing && overflow === nothing) ||
+        lo === nothing ||
+        hi === nothing ||
+        lo < hi ||
+        throw(
+            ODSError("`underflow` must be less than `overflow`: they would be $lo and $hi.")
+        )
     o = _editable(c)
     _series_start(o, i)
     plot = _plot_style(o)
-    auto(v) = v === :auto || v === :inherit
+    for (k, v, old) in (
+        ("underflow", underflow, now.underflow), ("overflow", overflow, now.overflow)
+    )
+        (v === nothing || (v === :inherit && old === nothing)) && continue
+        _set_style_attrs!(
+            o,
+            plot,
+            if v === :inherit
+                ["loext:use-$k-bin" => "false"]
+            else
+                ["loext:use-$k-bin" => "true", "loext:$k-bin-value" => _num_text(v)]
+            end,
+        )
+    end
     if binSize !== nothing
         if auto(binSize)
             _set_style_attrs!(o, plot, ["loext:frequency-type" => "0"])
         else
-            binSize isa Real && binSize > 0 ||
-                throw(ODSError("`binSize` is a positive number, or :auto."))
             _set_style_attrs!(
                 o,
                 plot,
@@ -472,8 +512,6 @@ function setSeriesBinning(
         if auto(binCount)
             _set_style_attrs!(o, plot, ["loext:frequency-type" => "0"])
         else
-            binCount isa Integer && binCount > 0 ||
-                throw(ODSError("`binCount` is a positive integer, or :auto."))
             _set_style_attrs!(
                 o,
                 plot,

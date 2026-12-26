@@ -42,12 +42,55 @@
     )
     @test_throws E OC.addSeries(h, "C2:C7")
     @test_throws E OC.setSeriesBinning(h, 1; intervalClosed=:l)
-    @test_throws E OC.setSeriesBinning(h, 1; underflow=2)
+    for bad in (:auto, "2", NaN, true)
+        @test_throws E OC.setSeriesBinning(h, 1; underflow=bad)
+    end
     @test_throws E OC.setSeriesBinning(h, 1; binSize=2, binCount=3)
     @test_throws E OC.setSeriesSubtotals(h, 1, [1])
     @test_throws E OC.setSeriesAggregation(h, 1, true)
     @test_throws E OC.getSeriesName(h, 1; pareto=true)
     @test length(getCharts(xf)) == 1                           # the refused calls added nothing
+end
+
+@testset "a histogram's underflow and overflow bins" begin
+    E = OpenDocumentSpreadsheets.ODSError
+    outer(h) = (b=OC.getSeriesBinning(h, 1); (b.underflow, b.overflow))
+    xf, ws = _chart_data_sheet()
+    h = OC.addChartEx(ws, :histogram, "B2:B7"; anchor="H2:O18")
+    before = OC._object_text(OC._frame(h))
+    @test outer(h) == (nothing, nothing) && !occursin("flow-bin", before)
+    @test_throws E OC.setSeriesBinning(h, 1; underflow=9, overflow=3, binSize=4)
+    @test_throws E OC.setSeriesBinning(h, 1; underflow=2, binSize=-1)
+    @test_throws E OC.setSeriesBinning(h, 1; overflow=2, binCount=1.5)
+    @test OC._object_text(OC._frame(h)) == before               # nothing changed
+    OC.setSeriesBinning(h, 1; binSize=3, underflow=2, overflow=10.5)
+    @test outer(h) == (2.0, 10.5) && OC.getSeriesBinning(h, 1).binSize == 3
+    text = OC._object_text(OC._frame(h))
+    for a in (
+        "use-underflow-bin=\"true\"",
+        "underflow-bin-value=\"2\"",
+        "use-overflow-bin=\"true\"",
+        "overflow-bin-value=\"10.5\"",
+    )
+        @test count("loext:" * a, text) == 1
+    end
+    OC.setSeriesBinning(h, 1; binCount=4)                       # the others stay
+    @test outer(h) == (2.0, 10.5) && OC.getSeriesBinning(h, 1).binCount == 4
+    @test_throws E OC.setSeriesBinning(h, 1; underflow=10.5)
+    OC.setSeriesBinning(h, 1; underflow=:inherit, overflow=-1)
+    @test outer(h) == (nothing, -1.0)
+    OC.setSeriesBinning(h, 1; underflow=-7.25, overflow=12)
+    p = writeods(joinpath(mktempdir(), "h.ods"), xf)
+    @test outer(only(getCharts(openods(p)))) == (-7.25, 12.0)
+    # LibreOffice's own, read
+    lo = first(getCharts(openods(joinpath(DATA, "lo272", "lo-charts.ods"))))
+    @test outer(lo) == (2.0, 10.0) && OC.getSeriesBinning(lo, 1).binSize == 3
+    if lo_ok(v"27.2"; what="a histogram's underflow and overflow bins")
+        dir = mktempdir()
+        lo_convert(p, "ods"; outdir=dir, profile=lo_profile_url(mktempdir()))
+        r = only(getCharts(openods(joinpath(dir, "h.ods"))))
+        @test outer(r) == (-7.25, 12.0) && OC.getSeriesBinning(r, 1).binCount == 4
+    end
 end
 
 @testset "addChart(…, :histogram) and addSeries" begin

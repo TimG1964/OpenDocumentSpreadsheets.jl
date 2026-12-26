@@ -124,7 +124,10 @@ setSeriesBinning(h, 1; binCount = 8)
 ```
 ![A column of 200 heights, and beside it a histogram of them in eight bins, the bars touching, tallest in the middle](../images/histogram.png)
 
-Bins are set by their width (`binSize`) or count (`binCount`). LibreOffice draws the bins stored with
+Bins are set by their width (`binSize`) or count (`binCount`). `underflow` and `overflow` gather the
+values up to one number, and above another, in one bin each:
+`setSeriesBinning(h, 1; binSize = 2, underflow = 160, overflow = 180)`. LibreOffice shows those two bins from
+version 27.2, and earlier versions draw the histogram without them. LibreOffice draws the bins stored with
 the chart, but labels the bars with the ranges of its own automatic bins.
 
 In the file a histogram is an ordinary chart, and it is formatted and read as a column chart is: its
