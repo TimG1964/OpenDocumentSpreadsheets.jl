@@ -61,6 +61,7 @@ end
     @test outer(h) == (nothing, nothing) && !occursin("flow-bin", before)
     @test_throws E OC.setSeriesBinning(h, 1; underflow=9, overflow=3, binSize=4)
     @test_throws E OC.setSeriesBinning(h, 1; underflow=2, binSize=-1)
+    @test_throws E OC.setSeriesBinning(h, 1; underflow=2, binSize=Inf)
     @test_throws E OC.setSeriesBinning(h, 1; overflow=2, binCount=1.5)
     @test OC._object_text(OC._frame(h)) == before               # nothing changed
     OC.setSeriesBinning(h, 1; binSize=3, underflow=2, overflow=10.5)

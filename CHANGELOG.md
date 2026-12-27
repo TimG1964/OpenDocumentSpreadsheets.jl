@@ -23,6 +23,7 @@ versions, which show what they can of them. Tested with 27.2's first release can
 
 ### Changed
 
+- `setFormula` over a range returns the first cell's formula, as stored, as XLSX.jl's does. It returned `nothing`.
 - `getChartKind` gives `:correlationCircle` for LibreOffice 27.2's correlation circles. Their titles and
   formatting can be changed, but not their series.
 
@@ -30,6 +31,10 @@ versions, which show what they can of them. Tested with 27.2's first release can
 
 - An edited file keeps what LibreOffice 27.2 saved in it: which formulas spill (they became fixed array
   formulas), and the time of a note in UTC.
+- In a table, `[ID]`, `[Q1]` or `[2024]` in a formula is the table's column of that name. It was taken for a
+  cell or a whole column, and a formula that doesn't work was saved. Outside a table it is now an error, as
+  for any other column. `Sales[ID]` and `[@ID]` were right already.
+- `setSeriesBinning` rejects an infinite `binSize` before it changes anything.
 - `LET`'s names are recognised whatever their case (`LET(X,2,x+1)`), and where they are called as functions.
 - Quoted text in a formula that isn't a reference, such as `'file:///a.ods'#Total`, is stored as given.
 

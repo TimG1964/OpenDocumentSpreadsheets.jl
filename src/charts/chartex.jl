@@ -466,7 +466,7 @@ function setSeriesBinning(
     auto(v) = v === :auto || v === :inherit
     binSize === nothing ||
         auto(binSize) ||
-        (binSize isa Real && binSize > 0) ||
+        (binSize isa Real && isfinite(binSize) && binSize > 0) ||
         throw(ODSError("`binSize` is a positive number, or :auto."))
     binCount === nothing ||
         auto(binCount) ||

@@ -114,10 +114,11 @@ getSpillRanges(sh)                  # [N2:N4]
   and results that don't fit aren't shown. OpenDocumentSpreadsheets can't calculate the size.
 - **Cells in the way** of the results give `#SPILL!` in LibreOffice 27.2. `setFormula` empties the range it is
   given. Writing to one of its cells later keeps what is written, and leaves the formula one cell as its
-  range, where earlier versions show the first result.
+  range, where earlier versions show the first result. Only emptying one (`sh["N3"] = missing`) changes
+  nothing: the formula fills it again.
 - **Writing to the first cell** replaces the formula, and its results go.
-- **Rows and columns** can be inserted and deleted anywhere. Where that parts the results, the formula is
-  left one cell as its range, and LibreOffice 27.2 fits it again.
+- **Rows and columns** can be inserted and deleted anywhere. The range grows or shrinks with those among the
+  results, and LibreOffice 27.2 fits it to them again. The formula goes with its first cell.
 - **`N2#`** in another formula is all the cells that N2's results fill (`=SUM(N2#)`). Versions before 27.2
   can't read it: see the table below.
 

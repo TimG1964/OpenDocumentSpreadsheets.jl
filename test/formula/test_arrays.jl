@@ -68,7 +68,7 @@ end
     sh["A1:A4"] = ["b", "a", "c", "a"]
     sh["B1:B4"] = [3, 1, 4, 1]
     sh["E2"] = 99                                   # inside the area: emptied
-    @test setFormula(sh, "E1:E4"; val="=B1:B4*2", array=true) === nothing
+    @test setFormula(sh, "E1:E4"; val="=B1:B4*2", array=true) == "of:=[.B1:.B4]*2"
     @test setFormula(sh, "F1"; val="=SUM(B1:B4*B1:B4)", array=true) ==
         "of:=SUM([.B1:.B4]*[.B1:.B4])"
     setFormula(sh, CellRange("G1:G3"); val="=UNIQUE(A1:A4)", array=true)

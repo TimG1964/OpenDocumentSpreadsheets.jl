@@ -149,7 +149,9 @@ function _set_cell!(ws::Worksheet, row::Int, col::Int, v)
         ),
     )
     s = _cached_store(ws)
-    isempty(s.arrays) || _clear_arrays!(ws, s, row:row, col:col, "Writing to")
+    isempty(s.arrays) || _clear_arrays!(
+        ws, s, row:row, col:col, "Writing to"; keep_spills=v === missing || v === nothing
+    )
     old = cell_data(s, row, col)
     styles = get_odsfile(ws).styles
     d = if old === nothing
@@ -191,9 +193,17 @@ end
 
 # A write to rows × cols replaces the array formulas it covers whole, so they are dropped; one it
 # reaches only in part is an error, as LibreOffice refuses to change part of an array. One that spills
-# goes with its first cell; a write to its other cells leaves it blocked (`_shrink_spill!`). `what`
-# begins the message ("Writing to", which the cells follow).
-function _clear_arrays!(ws::Worksheet, s::SheetStore, rows, cols, what::AbstractString)
+# goes with its first cell; a write to its other cells leaves it blocked (`_shrink_spill!`), or as it is
+# with `keep_spills`, for a write that only empties them: the formula fills them again. `what` begins the
+# message ("Writing to", which the cells follow).
+function _clear_arrays!(
+    ws::Worksheet,
+    s::SheetStore,
+    rows,
+    cols,
+    what::AbstractString;
+    keep_spills::Bool=false,
+)
     isempty(s.arrays) && return nothing
     whole = 0
     spills = ArrayArea[]
@@ -216,7 +226,8 @@ function _clear_arrays!(ws::Worksheet, s::SheetStore, rows, cols, what::Abstract
     end
     whole == 0 || filter!(a -> !_covers(rows, cols, a), s.arrays)
     for a in spills
-        _shrink_spill!(ws, s, a, !(row_number(a.start) in rows && column_number(a.start) in cols))
+        first_too = row_number(a.start) in rows && column_number(a.start) in cols
+        (first_too || !keep_spills) && _shrink_spill!(ws, s, a, !first_too)
     end
     return nothing
 end
@@ -228,6 +239,12 @@ function _shrink_spill!(ws::Worksheet, s::SheetStore, a::ArrayArea, keep::Bool)
     i = findfirst(==(a), s.arrays)
     i === nothing && return nothing
     keep ? (s.arrays[i] = ArrayArea(a.start, a.start, true)) : deleteat!(s.arrays, i)
+    _empty_results!(ws, a)
+    return nothing
+end
+
+# Empties the cells of `a` but for its first.
+function _empty_results!(ws::Worksheet, a::ArrayArea)
     for c in column_number(a.start):column_number(a.stop),
         r in row_number(a.start):row_number(a.stop)
 
@@ -238,11 +255,12 @@ function _shrink_spill!(ws::Worksheet, s::SheetStore, a::ArrayArea, keep::Bool)
 end
 
 # Before a write to rows × cols: the array formulas it covers whole go, and one it reaches in part
-# is an error (before anything is written), unless it spills.
+# is an error (before anything is written), unless it spills: writing each cell then sees to that, as it
+# depends on whether the cell is given anything.
 function _clear_block_arrays!(ws::Worksheet, rows, cols)
     s = _cached_store(ws)
     (isempty(s.arrays) || isempty(rows) || isempty(cols)) && return nothing
-    _clear_arrays!(ws, s, rows, cols, "Writing to")
+    _clear_arrays!(ws, s, rows, cols, "Writing to"; keep_spills=true)
     return nothing
 end
 
@@ -585,10 +603,11 @@ they need, whatever the size of the range given, or `#SPILL!` where other cells 
 **Earlier versions fill exactly the range given**, as they do with `array=true`, so give the range you
 expect the results to fill: over one cell, they show only the first result. The range's other cells are
 emptied. Writing to the first cell later replaces the formula. Writing to another cell of the range
-keeps what is written, and leaves the formula blocked, with one cell as its range. See
-[`getSpillRanges`](@ref).
+keeps what is written, and leaves the formula blocked, with one cell as its range; only emptying one
+changes nothing, as the formula fills it again. See [`getSpillRanges`](@ref).
 
-The cells' values are left empty: LibreOffice computes them when it opens the file.
+The cells' values are left empty: LibreOffice computes them when it opens the file. Returns the formula
+as it is stored; over a range, the first cell's.
 
 ```julia
 setFormula(sh, "D1"; val = "=SUM(A1:A4)")
@@ -656,7 +675,7 @@ function setFormula(
             )
         end
     end
-    return nothing
+    return f
 end
 
 function _check_spill(array::Bool, spill::Union{Nothing,Bool})

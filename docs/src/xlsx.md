@@ -83,7 +83,14 @@ clearConditionalFormats
   [`getArrayFormulas`](@ref) lists the ranges.
 - **Formulas that spill** need `spill = true`: XLSX.jl decides for itself. Give the range the results
   fill, as LibreOffice before 27.2 fills only that
-  ([Formulas that spill](data/formulas.md#Formulas-that-spill)).
+  ([Formulas that spill](data/formulas.md#Formulas-that-spill)). Over a range, that is **one** formula;
+  XLSX.jl writes one that spills into each cell of the range. [`getFormula`](@ref) gives the formula on
+  every cell of the range, where XLSX.jl gives `nothing` on all but the first.
+  [`getSpillRanges`](@ref) lists the ranges.
+- **[`setFormula`](@ref)** has no `value` for a result you know: LibreOffice calculates the formula when it
+  opens the file.
+- **A histogram's outer bins** (`underflow` and `overflow` in `setSeriesBinning`) are numbers, or
+  `:inherit` for none. LibreOffice has no automatic ones, so `:auto` is an error.
 - **Results of formulas** that an edit may have put out of date are left out of the saved file, unless
   `keep_results=true`. XLSX.jl saves them, as Excel calculates every formula when it opens a file;
   LibreOffice would show many of the old results. [`clearFormulaValues`](@ref) works as in XLSX.jl

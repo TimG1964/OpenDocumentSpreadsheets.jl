@@ -37,7 +37,9 @@ end
     sh = xf["Data"]
     sh["A1:A4"] = ["b", "a", "c", "a"]
     sh["E2"] = 99                                   # inside the range given: emptied
-    @test setFormula(sh, "E1:E3"; val="=UNIQUE(A1:A4)", spill=true) === nothing
+    @test setFormula(sh, "E1:E3"; val="=UNIQUE(A1:A4)", spill=true) ==
+        "of:=COM.MICROSOFT.UNIQUE([.A1:.A4])"
+    @test setFormula(sh, "K1:K3"; val="=A1*2") == "of:=[.A1]*2"
     @test setFormula(sh, "F1"; val="=SORT(A1:A4)", spill=true) ==
         "of:=COM.MICROSOFT.SORT([.A1:.A4])"
     setFormula(sh, "G1:G4"; val="=A1:A4", array=true)
@@ -120,20 +122,48 @@ end
     @test spilt(sh) == ["C2:D4"] && getMergedCells(sh) === nothing
 end
 
+@testset "emptying cells of a spill" begin
+    ranges(s) = string.(OpenDocumentSpreadsheets.getSpillRanges(s))
+    # its other cells: the formula fills them again
+    for empty! in (
+        s -> s["D3"] = missing,
+        s -> s["D3"] = nothing,
+        s -> s["D3:E6"] = missing,
+        s -> s["D3:D5"] = [missing, missing, 7],
+        s -> s[3, :] = missing,
+    )
+        _, sh = spill_sheet()
+        empty!(sh)
+        @test ranges(sh) == ["C2:D4"]
+        @test getFormula(sh, "C2") == "=A1:B3*2" && sh["D3"] === missing
+    end
+    # its first cell: the formula goes
+    for ref in ("C2", "C2:C3", "C2:D4", "B1:C2")
+        _, sh = spill_sheet()
+        sh[ref] = missing
+        @test isempty(ranges(sh)) && getFormula(sh, "C2") === nothing
+        @test all(ismissing, sh["C2:D4"])
+    end
+    # one value among the empty ones blocks it
+    _, sh = spill_sheet()
+    sh["D2:D4"] = [missing, 5, missing]
+    @test ranges(sh) == ["C2:C2"] && isequal(vec(sh["D2:D4"]), [missing, 5, missing])
+end
+
 @testset "a spill, when lines are inserted and deleted" begin
     for (f, want) in (
         (s -> insertRows(s, 1), ["C3:D5"]),
         (s -> insertRows(s, 2), ["C3:D5"]),
-        (s -> insertRows(s, 3), ["C2:C2"]),
+        (s -> insertRows(s, 3), ["C2:D5"]),
         (s -> insertRows(s, 5), ["C2:D4"]),
         (s -> insertColumns(s, "C"), ["D2:E4"]),
-        (s -> insertColumns(s, "D"), ["C2:C2"]),
+        (s -> insertColumns(s, "D"), ["C2:E4"]),
         (s -> deleteRows(s, 1), ["C1:D3"]),
         (s -> deleteRows(s, 2), String[]),
-        (s -> deleteRows(s, 4), ["C2:C2"]),
+        (s -> deleteRows(s, 4), ["C2:D3"]),
         (s -> deleteRows(s, "2:4"), String[]),
         (s -> deleteRows(s, "1:3"), String[]),
-        (s -> deleteColumns(s, "D"), ["C2:C2"]),
+        (s -> deleteColumns(s, "D"), ["C2:C4"]),
         (s -> deleteColumns(s, "C"), String[]),
     )
         xf, sh = spill_sheet()
@@ -146,7 +176,7 @@ end
     sh = xf["Spill"]
     deleteColumns(sh, "F:H")
     insertRows(sh, 2)
-    @test "E1:E1" in spilt(sh) && all(ismissing, [sh[r, 5] for r in 2:5])
+    @test "E1:E5" in spilt(sh) && all(ismissing, [sh[r, 5] for r in 2:5])
     r = openods(writeods(joinpath(mktempdir(), "i.fods"), xf))["Spill"]
     @test spilt(r) == spilt(sh) && all(ismissing, [r[i, 5] for i in 2:5])
     # past the sheet's end
@@ -155,7 +185,7 @@ end
     m = SheetCore.MAX_ROWS
     setFormula(sh, CellRange(CellRef(m - 2, 1), CellRef(m, 1)); val="=B1:B3", spill=true)
     insertRows(sh, 5)
-    @test spilt(sh) == ["A$(m - 1):A$(m - 1)"]
+    @test spilt(sh) == ["A$(m - 1):A$m"]
 end
 
 @testset "a spill and a table" begin

@@ -302,7 +302,7 @@ end
 # What LibreOffice refuses for an array formula: inserting lines at the first of its lines
 # or inside them, when it has more than one (an array one row deep moves down when a row is
 # inserted at it); deleting part of it; and pushing it past the sheet's end. `at`, `n` as `shift_lines!`.
-# A formula that spills has none of these limits (`_shrink_spills!`).
+# A formula that spills has none of these limits (`_empty_spills!`).
 function _check_array_lines(ws::Worksheet, s::SheetStore, axis::Int, at::Int, n::Int)
     isempty(s.arrays) && return nothing
     word = axis == 1 ? "rows" : "columns"
@@ -348,19 +348,21 @@ function _check_array_lines(ws::Worksheet, s::SheetStore, axis::Int, at::Int, n:
 end
 
 # Before lines are inserted or deleted: a formula that spills whose results they part, or push off the
-# sheet, is left its first cell; its results go with that cell.
-function _shrink_spills!(ws::Worksheet, s::SheetStore, axis::Int, at::Int, n::Int)
+# sheet, has them emptied, for LibreOffice to fill again. Its area then grows or shrinks with the lines
+# (`_shift_arrays!`), but goes with its first cell.
+function _empty_spills!(ws::Worksheet, s::SheetStore, axis::Int, at::Int, n::Int)
     any(a -> a.spill, s.arrays) || return nothing
     max = axis == 1 ? SheetCore.MAX_ROWS : SheetCore.MAX_COLS
     for a in filter(a -> a.spill, s.arrays)
         l = _lines(a, axis)
         if n > 0
             parted = first(l) < at <= last(l) || (at <= first(l) && last(l) + n > max)
-            parted && _shrink_spill!(ws, s, a, true)
+            parted && _empty_results!(ws, a)
         else
             gone = at:(at - n - 1)
             isdisjoint(l, gone) && continue
-            issubset(l, gone) || _shrink_spill!(ws, s, a, !(first(l) in gone))
+            issubset(l, gone) && continue
+            first(l) in gone ? _shrink_spill!(ws, s, a, false) : _empty_results!(ws, a)
         end
     end
     return nothing
@@ -795,7 +797,7 @@ function _shift_lines_now!(
     n::Int,
     maxl::Int,
 )
-    _shrink_spills!(ws, s, axis, at, n)
+    _empty_spills!(ws, s, axis, at, n)
     d1 = at
     d2 = at - n - 1
     # shapes in deleted cells that reach beyond them stay, in the cell now at their place

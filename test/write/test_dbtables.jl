@@ -426,6 +426,38 @@ end
     @test length(O_T.getDefinedNames(xf)) == 1
 end
 
+@testset "columns named like cells, columns and rows" begin
+    xf = newods("Data")
+    ws = xf[1]
+    names = ["ID", "Q1", "2024", "A.B", "A1:B2", ".A1", "ab", "Data.B1"]
+    ws["A1:H1"] = permutedims(names)
+    ws["A2:H3"] = reshape(1:16, 2, 8)
+    ws["I1:J1"] = ["Out" "Out2"]
+    O_T.addtable!(ws, "A1:J3"; name="Tb")
+    for (k, name) in enumerate(names)
+        l = 'A' + k - 1
+        for f in ("=SUM([$name])", "=SUM(Tb[$name])", "=SUM([[$name]])", "=SUM([$(lowercase(name))])")
+            setFormula(ws, "I2"; val=f)
+            @test O_T.getFormula(ws, "I2") == "=SUM(\$Data.\$$l\$2:\$$l\$3)"
+        end
+        setFormula(ws, "I2:I3"; val="=[@[$name]]")
+        @test O_T.getFormula(ws, "I3") == "=\$Data.\$$(l)3"
+        @test_throws ODSError O_T.addDefinedName(xf, "N$k", "=SUM([Nope$k])")
+    end
+    setFormula(ws, "J2:J3"; val="=[Q1]*2", spill=true)
+    @test O_T.getFormula(ws, "J3") == "=\$Data.\$B\$2:\$B\$3*2"
+    # outside a table, and one the table doesn't have
+    for (cell, f) in (("L2", "=SUM([ID])"), ("L2", "=[Q1]"), ("L2", "=[2024]"), ("I2", "=[Q2]"), ("I2", "=[ZZ]"))
+        before = O_T.getFormula(ws, cell)
+        @test_throws ODSError setFormula(ws, cell; val=f)
+        @test O_T.getFormula(ws, cell) == before
+    end
+    @test_throws ODSError O_T.addDefinedName(xf, "Ids", "=SUM([ID])")
+    # an optional parameter of LAMBDA isn't a column, whatever its name
+    setFormula(ws, "L2"; val="=LAMBDA(x,[id],IF(ISOMITTED(id),x,id))(2)")
+    @test O_T.getFormula(ws, "L2") == "=LAMBDA(x,[id],IF(ISOMITTED(id),x,id))(2)"
+end
+
 @testset "renamecolumn!" begin
     xf, ws = _refsheet()
     setFormula(ws, "G1"; val="=SUM(Sales[Qty])")

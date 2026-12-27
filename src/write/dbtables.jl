@@ -673,9 +673,11 @@ const _STRUCT_RX = Regex(
 
 # The structured references of the formula `f`, for a cell in row `row` of the cells `rng` of `ws`
 # (`Sales[Revenue]`, `[@Revenue]`, `Sales[[#All],[Revenue]]`, …), as the ranges LibreOffice saves them
-# as: absolute, but for the row of a `#This Row` one. One without a name is to the table `rng` is in. A
-# reference in stored form (`[.A1]`) is left as it is, and LAMBDA's optional parameters (`[y]`) get
-# their stored names. With `rng` nothing, the formula is a defined name's, which is in no table and no row.
+# as: absolute, but for the row of a `#This Row` one. One without a name is to the table `rng` is in,
+# even where the column's name could be a cell's or a whole column's (`[Q1]`, `[ID]`, `[2024]`). A
+# reference in stored form (`[.A1]`) is left as it is, unless that table has a column of that name, and
+# LAMBDA's optional parameters (`[y]`) get their stored names. With `rng` nothing, the formula is a defined
+# name's, which is in no table and no row.
 function _structured_refs(
     f::AbstractString,
     ws::Worksheet,
@@ -693,7 +695,10 @@ function _structured_refs(
             spec === nothing && return x
             name = m[:table]
             inner = String(chop(spec; head=1, tail=1))
-            name === nothing && parse_ref(inner) !== nothing && return x
+            name === nothing &&
+                _is_stored_ref(inner) &&
+                !_has_column_around(ws, rng, tabs, inner) &&
+                return x
             t = if name === nothing
                 _table_around(ws, rng, tabs, x)
             else
@@ -702,6 +707,25 @@ function _structured_refs(
             return _structured_range(t, inner, x, row)
         end,
     )
+end
+
+# Whether what a formula has in brackets, with no name before them, is a reference in stored form: that
+# has a sheet's part, if only its `.` (`[.A1]`, `[Sheet1.A1:.B2]`), or is `#REF!`.
+function _is_stored_ref(inner::String)
+    return inner == "#REF!" || (occursin('.', inner) && parse_ref(inner) !== nothing)
+end
+
+# Whether a table that the cells `rng` are in has a column named `inner`.
+function _has_column_around(
+    ws::Worksheet, rng::Union{Nothing,CellRange}, tabs::Vector{Table}, inner::String
+)
+    rng === nothing && return false
+    col = uppercase(replace(strip(inner), r"'(.)"s => s"\1"))
+    return any(tabs) do t
+        return t.sheet === ws &&
+               issubset(rng, t.ref) &&
+               any(c -> uppercase(c) == col, t.columns)
+    end
 end
 
 function _named_table(tabs::Vector{Table}, name::AbstractString, x)
