@@ -26,7 +26,7 @@ versions, which show what they can of them. Tested with 27.2's first release can
 - `setFormula` over a range returns the first cell's formula, as stored, as XLSX.jl's does. It returned `nothing`.
 - `getChartKind` gives `:correlationCircle` for LibreOffice 27.2's correlation circles. Their titles and
   formatting can be changed, but not their series.
-- Saving an edited file is faster: by about a tenth to a third in a table of 10,000 rows and 10 columns. What is
+- Saving an edited file is faster: by about a fifth to two fifths in a table of 10,000 rows and 10 columns. What is
   saved is the same.
 
 ### Fixed

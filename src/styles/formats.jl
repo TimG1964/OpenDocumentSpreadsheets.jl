@@ -232,68 +232,84 @@ end
 # Reading: a pass over the sheet that reads only the formats
 #
 
+# The groups and print titles being read: (depth in the XML, first line, rows?, display). The
+# print titles' depth is kept negative.
+const _OpenGroups = Vector{Tuple{Int,Int,Bool,Bool}}
+
+# Starts a group, or the print titles, at the next row or column.
+function _open_group!(
+    f::SheetFormats, open::_OpenGroups, depth::Int, nextrow::Int, isrow::Bool, display::Bool
+)
+    line = isrow ? nextrow : (isempty(f.cols) ? 1 : _stop(f.cols[end]) + 1)
+    push!(open, (depth, line, isrow, display))
+    return nothing
+end
+
+# Ends the groups and print titles that an element at depth `d` is outside of.
+function _end_groups!(f::SheetFormats, open::_OpenGroups, d::Int, nextrow::Int)
+    while !isempty(open) && abs(open[end][1]) >= d
+        xd, a, isrow, disp = pop!(open)
+        last = isrow ? nextrow - 1 : (isempty(f.cols) ? 0 : _stop(f.cols[end]))
+        last >= a || continue
+        if xd < 0
+            isrow ? (f.title_rows = a:last) : (f.title_cols = a:last)
+        else
+            depth = count(g -> g[3] == isrow && g[1] > 0, open) + 1
+            push!(isrow ? f.rowgroups : f.colgroups, LineGroup(a, last, depth, disp))
+        end
+    end
+    return nothing
+end
+
 """
-    read_formats(node, styles, store) -> SheetFormats
+    read_formats(node, styles, store; scan) -> SheetFormats
 
 The formats of a sheet read from the file. The formatted cells are those with a style of
 their own (or covered, or spanning) that `store` holds no value for: so a cell whose value
 was removed by an edit keeps its style.
+
+They are read with the byte scanner (model/sheetscan.jl), or, when it can't step over
+something in the sheet or `scan` is false, with the XML.jl cursor from the start.
 """
-function read_formats(node::XML.LazyNode{String}, styles::StyleIndex, store::SheetStore)
+function read_formats(
+    node::XML.LazyNode{String}, styles::StyleIndex, store::SheetStore; scan::Bool=_SCAN[]
+)
+    f = nothing
+    if scan
+        try
+            f = _scan_formats(node, styles, store)
+        catch e
+            e isa _ScanFallback || rethrow()
+        end
+    end
+    f === nothing && (f = _cursor_formats(node, styles, store))
+    sort!(f.rowgroups; by=g -> (g.first, g.depth))
+    sort!(f.colgroups; by=g -> (g.first, g.depth))
+    return f
+end
+
+# With the XML.jl cursor.
+function _cursor_formats(node::XML.LazyNode{String}, styles::StyleIndex, store::SheetStore)
     f = SheetFormats()
     c = XML.Cursor(node)
     XML.next!(c)                 # on table:table (depth 1)
     nextrow = 1
     runs = CellRun[]
-    open = Tuple{Int,Int,Bool,Bool}[]     # groups being read: (depth in the XML, first line, rows?, display)
-    endgroups!(d) =
-        while !isempty(open) && abs(open[end][1]) >= d
-            xd, a, isrow, disp = pop!(open)
-            last = isrow ? nextrow - 1 : (isempty(f.cols) ? 0 : _stop(f.cols[end]))
-            if xd < 0                # the print titles (the depth is kept negative)
-                last >= a && (isrow ? (f.title_rows = a:last) : (f.title_cols = a:last))
-            else
-                depth = count(g -> g[3] == isrow && g[1] > 0, open) + 1
-                last >= a && push!(
-                    isrow ? f.rowgroups : f.colgroups, LineGroup(a, last, depth, disp)
-                )
-            end
-        end
+    open = _OpenGroups()
     while XML.next!(c) !== nothing && XML.depth(c) > 1
         XML.nodetype(c) === XML.Element || continue
-        endgroups!(XML.depth(c))
+        d = Int(XML.depth(c))
+        _end_groups!(f, open, d, nextrow)
         t = XML.tag(c)
         if t == "table:table-row-group" || t == "table:table-column-group"
-            isrow = t == "table:table-row-group"
             disp = true
             for (k, v) in XML.eachattribute!(c)
                 k == "table:display" && (disp = v != "false")
             end
-            push!(
-                open,
-                (
-                    XML.depth(c),
-                    isrow ? nextrow : (isempty(f.cols) ? 1 : _stop(f.cols[end]) + 1),
-                    isrow,
-                    disp,
-                ),
-            )
-            continue
-        end
-        if t == "table:table-header-rows" || t == "table:table-header-columns"
-            isrow = t == "table:table-header-rows"
-            push!(
-                open,
-                (
-                    -XML.depth(c),
-                    isrow ? nextrow : (isempty(f.cols) ? 1 : _stop(f.cols[end]) + 1),
-                    isrow,
-                    true,
-                ),
-            )
-            continue
-        end
-        if t == "table:table-row"
+            _open_group!(f, open, d, nextrow, t == "table:table-row-group", disp)
+        elseif t == "table:table-header-rows" || t == "table:table-header-columns"
+            _open_group!(f, open, -d, nextrow, t == "table:table-header-rows", true)
+        elseif t == "table:table-row"
             nextrow = _read_row_formats!(f, c, styles, store, nextrow, runs)
         elseif t == "table:table-column"
             _read_col_format!(f, c, styles)
@@ -303,10 +319,160 @@ function read_formats(node::XML.LazyNode{String}, styles::StyleIndex, store::She
             XML.skip_element!(c)
         end
     end
-    endgroups!(0)
-    sort!(f.rowgroups; by=g -> (g.first, g.depth))
-    sort!(f.colgroups; by=g -> (g.first, g.depth))
+    _end_groups!(f, open, 0, nextrow)
     return f
+end
+
+# With the byte scanner. Throws `_ScanFallback` at what it can't step over.
+function _scan_formats(node::XML.LazyNode{String}, styles::StyleIndex, store::SheetStore)
+    f = SheetFormats()
+    c = XML.Cursor(node)
+    XML.next!(c)                          # on table:table (depth 1)
+    (XML.next!(c) === nothing || XML.depth(c) <= 1) && return f
+    text = XML.sourcetext(XML.LazyNode(c))   # the first child only
+    s = parent(text)
+    j = first(parentindices(text)[1])
+    attrs = NTuple{2,UnitRange{Int}}[]
+    nextrow = 1
+    runs = CellRun[]
+    open = _OpenGroups()
+    d = 2                                 # the depth of the next element
+    while true
+        j = _sfind(s, UInt8('<'), j)
+        j == 0 && throw(_ScanFallback())  # no end to the sheet
+        b = _sbyte(s, j + 1)
+        if b == UInt8('/')
+            j = _sfind(s, UInt8('>'), j) + 1
+            j == 1 && throw(_ScanFallback())
+            d -= 1
+            d == 1 && break               # </table:table>
+            continue
+        elseif b == UInt8('!') || b == UInt8('?')
+            j = _sskip_special(s, j)
+            continue
+        end
+        name, stop, empty = _stag!(attrs, s, j)
+        j = stop + 1
+        _end_groups!(f, open, d, nextrow)
+        if _seq(s, name, _SROW)
+            nextrow, j = _scan_row_formats!(
+                f, s, attrs, stop, empty, styles, store, nextrow, runs
+            )
+            continue
+        elseif _seq(s, name, _SCOL)
+            line = _scan_line_attrs(s, attrs, styles, "table:number-columns-repeated")
+            _push_col_format!(f, line)
+        elseif _sname_in(s, name, _ROW_CONTAINERS) || _sname_in(s, name, _COL_CONTAINERS)
+            isrow = _seq(s, name, "table:table-row-group")
+            if isrow || _seq(s, name, "table:table-column-group")
+                disp = true
+                for (an, av) in attrs
+                    _seq(s, an, "table:display") &&
+                        (disp = _sattr_or_throw_value(s, av) != "false")
+                end
+                _open_group!(f, open, d, nextrow, isrow, disp)
+            else
+                isrow = _seq(s, name, "table:table-header-rows")
+                (isrow || _seq(s, name, "table:table-header-columns")) &&
+                    _open_group!(f, open, -d, nextrow, isrow, true)
+            end
+            empty || (d += 1)             # descend
+            continue
+        end
+        empty || (j = _sskip_content(s, j))
+    end
+    _end_groups!(f, open, 0, nextrow)
+    return f
+end
+
+# `_line_attrs`, from the attributes the scanner found.
+function _scan_line_attrs(
+    s::String,
+    attrs::Vector{NTuple{2,UnitRange{Int}}},
+    styles::StyleIndex,
+    repeatkey::String,
+)
+    n = 1
+    style = ""
+    default = Int32(-1)
+    vis = _VISIBLE
+    for (an, av) in attrs
+        if _seq(s, an, repeatkey)
+            n = _file_count(_sattr_or_throw_value(s, av), 1, 1, SheetCore.MAX_ROWS)
+        elseif _seq(s, an, "table:style-name")
+            style = String(_sattr_or_throw_value(s, av))
+        elseif _seq(s, an, "table:default-cell-style-name")
+            default = style_id(styles, _sattr_or_throw_value(s, av))
+        elseif _seq(s, an, "table:visibility")
+            v = _sattr_or_throw_value(s, av)
+            vis = v == _VISIBLE ? _VISIBLE : String(v)
+        end
+    end
+    return n, style, default, vis
+end
+
+# The row whose start tag, ending at `stop`, has the attributes `attrs` (then used for its cells'):
+# (the row after it, the index after it).
+function _scan_row_formats!(
+    f::SheetFormats,
+    s::String,
+    attrs::Vector{NTuple{2,UnitRange{Int}}},
+    stop::Int,
+    empty::Bool,
+    styles::StyleIndex,
+    store::SheetStore,
+    rowno::Int,
+    runs::Vector{CellRun},
+)
+    n, style, default, vis = _scan_line_attrs(
+        s, attrs, styles, "table:number-rows-repeated"
+    )
+    n = min(n, SheetCore.MAX_ROWS - rowno + 1)
+    j = stop + 1
+    n <= 0 && return rowno, (empty ? j : _sskip_content(s, j))
+    empty!(runs)
+    col = 1
+    while !empty
+        j = _sfind(s, UInt8('<'), j)
+        j == 0 && throw(_ScanFallback())
+        b = _sbyte(s, j + 1)
+        if b == UInt8('/')                # </table:table-row>
+            j = _sfind(s, UInt8('>'), j) + 1
+            j == 1 && throw(_ScanFallback())
+            break
+        elseif b == UInt8('!') || b == UInt8('?')
+            j = _sskip_special(s, j)
+            continue
+        end
+        name, cstop, cempty = _stag!(attrs, s, j)
+        covered = _seq(s, name, _SCOVERED)
+        if covered || _seq(s, name, _SCELL)
+            k = 1
+            id = Int32(-1)
+            cs = 1
+            rs = 1
+            for (an, av) in attrs
+                if _seq(s, an, "table:style-name")
+                    id = style_id(styles, _sattr_or_throw_value(s, av))
+                elseif _seq(s, an, "table:number-columns-repeated")
+                    k = _scan_count(s, av)
+                elseif _seq(s, an, "table:number-columns-spanned")
+                    cs = _scan_count(s, av)
+                elseif _seq(s, an, "table:number-rows-spanned")
+                    rs = _scan_count(s, av)
+                end
+            end
+            col = _push_format_cell!(runs, col, k, id, covered, cs, rs)
+        end
+        j = cempty ? cstop + 1 : _sskip_content(s, cstop + 1)
+    end
+    _push_row_format!(f, RowFormat(rowno, n, style, default, vis, col - 1), runs, store)
+    return rowno + n, j
+end
+
+# A cell's repeat count or span.
+function _scan_count(s::String, range::UnitRange{Int})
+    return _file_count(_sattr_or_throw_value(s, range), 1, 1, SheetCore.MAX_ROWS)
 end
 
 # (repeat, style name, default cell style id, visibility) of a table:table-column or -row.
@@ -330,11 +496,41 @@ function _line_attrs(c, styles::StyleIndex, repeatkey::AbstractString)
 end
 
 function _read_col_format!(f::SheetFormats, c, styles::StyleIndex)
-    n, style, default, vis = _line_attrs(c, styles, "table:number-columns-repeated")
+    _push_col_format!(f, _line_attrs(c, styles, "table:number-columns-repeated"))
+    XML.skip_element!(c)
+    return nothing
+end
+
+# Adds the columns whose attributes are `line` (`_line_attrs`).
+function _push_col_format!(f::SheetFormats, line::Tuple{Int,String,Int32,String})
+    n, style, default, vis = line
     first = isempty(f.cols) ? 1 : _stop(f.cols[end]) + 1
     n = clamp(n, 0, SheetCore.MAX_COLS - first + 1)
     n > 0 && _push_format!(f.cols, ColFormat(first, n, style, default, vis))
-    XML.skip_element!(c)
+    return nothing
+end
+
+# Adds `k` cells from column `col` to a row's `runs` if they are formatted (a style of their own,
+# covered, or spanning): the column after them.
+function _push_format_cell!(
+    runs::Vector{CellRun}, col::Int, k::Int, style::Int32, covered::Bool, cs::Int, rs::Int
+)
+    k = min(k, SheetCore.MAX_COLS - col + 1)
+    k > 0 || return col
+    if style >= 0 || covered || cs > 1 || rs > 1
+        flags = covered ? F_COVERED : 0x00
+        data = CellData(CK_EMPTY, flags, style, UInt64(0), NO_TEXT, NO_TEXT, cs, rs)
+        push!(runs, CellRun(col, k, data))
+    end
+    return col + k
+end
+
+# Adds the rows `r`, with their formatted cells `runs`.
+function _push_row_format!(
+    f::SheetFormats, r::RowFormat, runs::Vector{CellRun}, store::SheetStore
+)
+    _push_format!(f.rows, r)
+    isempty(runs) || _add_format_rows!(f.cells, Int(r.row), Int(r.count), runs, store)
     return nothing
 end
 
@@ -371,32 +567,11 @@ function _read_row_formats!(
                     rs = _file_count(v, 1, 1, SheetCore.MAX_ROWS)
                 end
             end
-            k = min(k, SheetCore.MAX_COLS - col + 1)
-            if k > 0 && (s >= 0 || covered || cs > 1 || rs > 1)
-                push!(
-                    runs,
-                    CellRun(
-                        col,
-                        k,
-                        CellData(
-                            CK_EMPTY,
-                            covered ? F_COVERED : 0x00,
-                            s,
-                            UInt64(0),
-                            NO_TEXT,
-                            NO_TEXT,
-                            cs,
-                            rs,
-                        ),
-                    ),
-                )
-            end
-            col += max(k, 0)
+            col = _push_format_cell!(runs, col, k, s, covered, cs, rs)
         end
         return XML.skip_element!(ch)
     end
-    _push_format!(f.rows, RowFormat(rowno, n, style, default, vis, col - 1))
-    isempty(runs) || _add_format_rows!(f.cells, rowno, n, runs, store)
+    _push_row_format!(f, RowFormat(rowno, n, style, default, vis, col - 1), runs, store)
     return rowno + n
 end
 

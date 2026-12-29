@@ -394,3 +394,115 @@ end
         end
     end
 end
+
+# Everything a `SheetFormats` read from a file holds, to compare
+function _formats_read(f)
+    cells = [(r.row, r.count, [(x.col, x.count, x.data) for x in r.runs]) for r in f.cells]
+    return (cells, f.cols, f.rows, f.rowgroups, f.colgroups, f.title_rows, f.title_cols)
+end
+
+# The formats of a file sheet, by the byte scanner alone (`nothing` if it can't read the sheet) and
+# by the XML.jl cursor
+function _formats_both_ways(ws)
+    O = OpenDocumentSpreadsheets
+    args = (ws.entry.node, sty(ws), _cached_store(ws))
+    scanned = try
+        _formats_read(O._scan_formats(args...))
+    catch e
+        e isa O._ScanFallback || rethrow()
+        nothing
+    end
+    return scanned, _formats_read(O._cursor_formats(args...))
+end
+
+@testset "formats: scanner = cursor on every test file" begin
+    nsheets = 0
+    nsame = 0
+    for (dir, _, names) in walkdir(DATA), name in names
+        occursin("output_files", dir) && continue
+        endswith(name, r"\.(ods|fods|ots)") || continue
+        xf = try
+            openods(joinpath(dir, name))
+        catch
+            continue                             # encrypted, or damaged on purpose
+        end
+        for i in 1:sheetcount(xf)
+            xf[i].entry === nothing && continue
+            scanned, walked = _formats_both_ways(xf[i])
+            nsheets += 1
+            nsame += scanned == walked           # (`nothing`, a fallback, isn't the same)
+        end
+    end
+    @test nsheets > 100
+    @test nsame == nsheets
+end
+
+@testset "formats: scanner = cursor on unusual sheets" begin
+    function sheet(body)
+        ns = join(
+            [
+                "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\"",
+                "xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\"",
+                "xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\"",
+                "xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\"",
+            ],
+            " ",
+        )
+        styles = "<style:style style:name=\"a&amp;b\" style:family=\"table-cell\"/><style:style style:name=\"x\" style:family=\"table-cell\"/>"
+        xml = """<?xml version="1.0" encoding="UTF-8"?>
+<office:document $ns office:version="1.4" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:automatic-styles>$styles</office:automatic-styles><office:body><office:spreadsheet><table:table table:name="S">$body</table:table></office:spreadsheet></office:body></office:document>"""
+        return openods(IOBuffer(xml))[1]
+    end
+    cell(attrs="") = "<table:table-cell $attrs/>"
+    row(cells, attrs="") = "<table:table-row $attrs>$cells</table:table-row>"
+    group(what, body, attrs="") = "<table:table-$what $attrs>$body</table:table-$what>"
+    x = cell("table:style-name=\"x\"")
+    col = "<table:table-column table:style-name='c' table:number-columns-repeated=\"2\"/>"
+    for body in [
+        "",
+        "<!-- <table:table-row/> -->" * row(x) * "<?pi > ?>",
+        row(""),
+        "<table:table-row table:style-name=\"r\"/>" * row(x),
+        row(cell("table:style-name='a&amp;b' table:number-columns-repeated='3'") * x),
+        row(x, "table:default-cell-style-name=\"x\" table:visibility=\"collapse\""),
+        row(x, "table:number-rows-repeated=\"0\"") *
+        row(x, "table:number-rows-repeated=\"-2\""),
+        row(x, "table:number-rows-repeated=\"1048575\"") * row(x) * row(x),      # past the last row
+        row(cell("table:number-columns-repeated=\"16383\"") * x * x * x),         # past the last column
+        row(cell("table:number-columns-repeated=\"99999999999\"") * x),
+        row(cell("table:number-columns-spanned=\"2\" table:number-rows-spanned=\"2\"")) *
+        row("<table:covered-table-cell table:number-columns-repeated=\"2\"/>"),
+        # values among the styled cells: those the store holds are left out
+        row(
+            x *
+            cell("table:style-name=\"x\" office:value-type=\"float\" office:value=\"1\"") *
+            x,
+        ),
+        # a table in a cell, and other elements in a row and in the sheet
+        "<table:shapes><table:table-row/></table:shapes>" * row(
+            "<table:table-cell><table:table>$(row(x * x))</table:table></table:table-cell>é😀<text:p/>$x",
+        ),
+        # groups in groups, one straight after another, an empty one, and print titles
+        group("column-group", col * group("column-group", col, "table:display=\"false\"")) *
+        group("header-columns", col) *
+        group("columns", col) *
+        group(
+            "row-group",
+            row(x) * group("row-group", row(x), "table:display=\"false\"") * row(x),
+        ) *
+        group("row-group", row(x)) *
+        "<table:table-row-group/>" *
+        group("header-rows", row(x) * row(x)) *
+        group("rows", row(x)),
+        group("row-group", group("header-rows", row(x)) * row(x)),
+    ]
+        scanned, walked = _formats_both_ways(sheet(body))
+        @test scanned == walked
+    end
+    # an attribute XML.jl normalizes: left to the cursor, which starts from the beginning
+    ws = sheet(group("row-group", row(x) * row(cell("table:style-name=\"x\n\"") * x)))
+    scanned, walked = _formats_both_ways(ws)
+    @test scanned === nothing
+    @test _formats_read(sheet_formats(ws)) == walked
+    @test length(walked[4]) == 1 && walked[3][1].count == 1
+end
