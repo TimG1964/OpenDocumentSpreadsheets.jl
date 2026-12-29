@@ -188,6 +188,8 @@ mutable struct _PatchState
     extras::Int8                   # whether the original table may hold cell extras: 1, 0, or -1 unknown yet
     tested::Int                    # cells given the quick test while unknown
     tspan::UnitRange{Int}          # the original table, in src
+    after::Int                     # where the child element before the walk's ends, or 0: not known
+    row::_RowParts                 # scratch: the original row being written again
 end
 
 # Copies original text to the output: as it is, or with its references replayed through the
@@ -340,16 +342,16 @@ function _past_edits(st::_PatchState)
 end
 
 function _walk!(st::_PatchState, node::XML.LazyNode, level::Symbol)
-    c = XML.Cursor(node)
-    XML.next!(c)
-    XML.for_each_child!(c) do ch
-        XML.nodetype(ch) === XML.Element || return nothing
-        if _past_edits(st)                      # copied with the rest, at the end
-            XML.skip_element!(ch)
-            return nothing
-        end
+    ch = XML.Cursor(node)
+    XML.next!(ch)
+    d = XML.depth(ch)
+    st.after = 0
+    while XML.next!(ch) !== nothing && XML.depth(ch) > d
+        XML.nodetype(ch) === XML.Element || continue
+        _past_edits(st) && break                # the rest is copied as it is, at the end
         t = XML.tag(ch)
         repeat = 1
+        after = 0                               # where this element ends, once known
         if t == "table:table-row" || t == "table:table-column"
             key = if t == "table:table-row"
                 "table:number-rows-repeated"
@@ -370,7 +372,7 @@ function _walk!(st::_PatchState, node::XML.LazyNode, level::Symbol)
                 ))
             end
         end
-        start() = first(XML.sourcespan(XML.LazyNode(ch)))
+        start = () -> _element_start(st.src, ch, st.after)
         if t == "table:table-column"
             if st.fmt !== nothing && st.fmt.cols_touched
                 ln = XML.LazyNode(ch)
@@ -400,13 +402,12 @@ function _walk!(st::_PatchState, node::XML.LazyNode, level::Symbol)
             if !_any_edit(st, r0, r0 + cnt - 1)
                 st.nextrow = r0 + cnt                   # untouched: left in the gap
             else
-                ln = XML.LazyNode(ch)
-                sp = XML.sourcespan(ln)
-                _copy_to!(st, first(sp))
+                p = _read_row_parts!(st.row, st.src, ch, st.after)
+                _copy_to!(st, p.first)
                 _patch_row!(
                     st,
-                    ln,
-                    SubString(st.src, first(sp), last(sp)),
+                    p,
+                    SubString(st.src, p.first, p.last),
                     cnt,
                     if st.fmt === nothing
                         nothing
@@ -414,7 +415,8 @@ function _walk!(st::_PatchState, node::XML.LazyNode, level::Symbol)
                         _line_attrs(ch, st.styles, "table:number-rows-repeated")
                     end,
                 )
-                st.pos = nextind(st.src, last(sp))
+                st.pos = nextind(st.src, p.last)
+                after = st.pos
             end
         elseif t in _ROW_CONTAINERS
             level === :table && _before_rows!(st, start)
@@ -423,11 +425,11 @@ function _walk!(st::_PatchState, node::XML.LazyNode, level::Symbol)
             level === :table && st.rows_started && _write_new_rows!(st, start)
             level === :table && t == "table:shapes" && _drop_page_frames!(st, ch)
         end
-        return XML.skip_element!(ch)
+        st.after = after
+        XML.skip_element!(ch)
     end
     if level === :table
-        sp = XML.sourcespan(node)
-        endtag = findprev('<', st.src, last(sp))       # the start of </table:table>
+        endtag = findprev('<', st.src, last(st.tspan))       # the start of </table:table>
         _before_rows!(st, () -> endtag)
         _write_new_rows!(st, () -> endtag)
     end
@@ -548,26 +550,6 @@ function _attrs_touched(st::_PatchState, r::Int)
     return st.fmt !== nothing && any(tr -> r in tr, st.fmt.rows_touched)
 end
 
-# The columns the cells of a row element cover.
-function _row_extent(ln::XML.LazyNode)
-    c = XML.Cursor(ln)
-    XML.next!(c)
-    n = 0
-    XML.for_each_child!(c) do ch
-        if XML.nodetype(ch) === XML.Element &&
-            XML.tag(ch) in ("table:table-cell", "table:covered-table-cell")
-            k = 1
-            for (key, v) in XML.eachattribute!(ch)
-                key == "table:number-columns-repeated" &&
-                    (k = _file_count(v, 1, 1, SheetCore.MAX_ROWS))
-            end
-            n += k
-        end
-        return XML.skip_element!(ch)
-    end
-    return n
-end
-
 # A row element covering rows nextrow…nextrow+cnt-1, some of them edited, at `st.pos`. It is
 # cut into segments within which the edits and the model are the same for every row;
 # segments without edits keep the original element (with their repeat count).
@@ -596,9 +578,7 @@ function _row_segments(st::_PatchState, r0::Int, r1::Int)
     return _segment_points(bps, r0, r1)
 end
 
-function _patch_row!(
-    st::_PatchState, ln::XML.LazyNode, text::SubString{String}, cnt::Int, orig
-)
+function _patch_row!(st::_PatchState, p::_RowParts, text::SubString{String}, cnt::Int, orig)
     r0 = st.nextrow
     r1 = r0 + cnt - 1
     st.nextrow = r1 + 1
@@ -613,7 +593,7 @@ function _patch_row!(
         attrs = _attrs_touched(st, a)
         if attrs                                 # cells to add, for the row to cover more columns
             rf = _fmt_at(f.rows, a)
-            extent < 0 && (extent = _row_extent(ln))
+            extent < 0 && (extent = _row_extent(p))
             if rf !== nothing && rf.ncells > extent
                 cols = _merge_ranges(push!(cols, (extent + 1):Int(rf.ncells)))
             end
@@ -634,7 +614,7 @@ function _patch_row!(
         if isempty(cols)
             _emit(st, _set_attrs(_retag(text, "table:number-rows-repeated", n), changes))
         else
-            _write_edited_row!(st, ln, text, a, n, cols, changes)
+            _write_edited_row!(st, p, text, a, n, cols, changes)
         end
     end
     if plain == cnt
@@ -763,11 +743,25 @@ function _write_model_cells!(
     )
 end
 
+# The start tag of the original row `p` (its text `text`) for `n` rows alike, with `changes` to its
+# attributes. One that stays as it is is copied, not taken apart.
+function _print_row_tag(
+    st::_PatchState, p::_RowParts, text::SubString{String}, n::Int, changes::_AttrChanges
+)
+    if n == 1 && isempty(changes) && !p.repeated && !p.selfclosing
+        print(st.out, SubString(st.src, p.first, p.tagend))
+        return nothing
+    end
+    tag = _retag(text, "table:number-rows-repeated", n; open=true)
+    print(st.out, _set_attrs(tag, changes; open=true))
+    return nothing
+end
+
 # Rows a … a+n-1 (alike), with the edited columns `cols` written from the model and the rest
-# copied from the original row; `changes` to the row's attributes.
+# copied from the original row `p`; `changes` to the row's attributes.
 function _write_edited_row!(
     st::_PatchState,
-    ln::XML.LazyNode,
+    p::_RowParts,
     text::SubString{String},
     a::Int,
     n::Int,
@@ -776,76 +770,53 @@ function _write_edited_row!(
 )
     src = st.src
     out = st.out
-    e = _start_tag_end(text)
-    selfclosing = text[prevind(text, e)] == '/'
     rf = st.fmt === nothing ? nothing : _fmt_at(st.fmt.rows, a)
-    rowdefault = if rf !== nothing
-        rf.default >= 0
-    else
-        any(((k, _),) -> k == "table:default-cell-style-name", _raw_attrs(text))
-    end
-    print(
-        out,
-        _set_attrs(
-            _retag(text, "table:number-rows-repeated", n; open=true), changes; open=true
-        ),
-    )
+    rowdefault = rf === nothing ? p.default : rf.default >= 0
+    _print_row_tag(st, p, text, n, changes)
     ci = 1                                      # the next edited range to write
     col = 1
-    off = first(XML.sourcespan(ln)) - 1          # src index = off + index in text
-    lpos = off + nextind(text, e)                # src index after the start tag
-    if !selfclosing
-        c = XML.Cursor(ln)
-        XML.next!(c)
-        XML.for_each_child!(c) do ch
-            XML.nodetype(ch) === XML.Element || return nothing
-            csp = XML.sourcespan(XML.LazyNode(ch))
-            first(csp) > lpos && print(out, SubString(src, lpos, prevind(src, first(csp))))
-            celltext = SubString(src, first(csp), last(csp))
-            t = XML.tag(ch)
-            if t == "table:table-cell" || t == "table:covered-table-cell"
-                k = max(1, _attr_int(celltext, "table:number-columns-repeated", 1))
-                lastc = col + k - 1
-                cur = col
-                ex = nothing
-                exread = false     # the cell's extras, read when an edit reaches it
-                while ci <= length(cols) && first(cols[ci]) <= lastc
-                    if !exread
-                        ex = if _extras_possible(st) && _maybe_extras(celltext)
-                            _cell_extras(src, XML.LazyNode(ch), celltext)
-                        else
-                            nothing
-                        end
-                        exread = true
-                    end
-                    x = max(first(cols[ci]), cur)
-                    y = min(last(cols[ci]), lastc)
-                    x > cur && _emit(
-                        st, _retag(celltext, "table:number-columns-repeated", x - cur)
-                    )
-                    if ex === nothing
-                        _write_model_cols!(st, a, x, y, celltext, rowdefault)
+    lpos = p.tagend + 1                         # src index after the start tag
+    for part in p.parts
+        part.first > lpos && print(out, SubString(src, lpos, prevind(src, part.first)))
+        celltext = SubString(src, part.first, part.last)
+        if part.count > 0
+            lastc = col + part.count - 1
+            cur = col
+            ex = nothing
+            exread = false     # the cell's extras, read when an edit reaches it
+            while ci <= length(cols) && first(cols[ci]) <= lastc
+                if !exread
+                    ex = if _extras_possible(st) && _maybe_extras(celltext)
+                        _cell_extras(src, celltext)
                     else
-                        _write_model_cols!(st, a, x, y, celltext, rowdefault, ex, 0, 0)
+                        nothing
                     end
-                    cur = y + 1
-                    last(cols[ci]) <= lastc ? (ci += 1) : break
+                    exread = true
                 end
-                if cur == col
-                    _emit(st, celltext)
-                elseif cur <= lastc
-                    _emit(
-                        st,
-                        _retag(celltext, "table:number-columns-repeated", lastc - cur + 1),
-                    )
+                x = max(first(cols[ci]), cur)
+                y = min(last(cols[ci]), lastc)
+                x > cur &&
+                    _emit(st, _retag(celltext, "table:number-columns-repeated", x - cur))
+                if ex === nothing
+                    _write_model_cols!(st, a, x, y, celltext, rowdefault)
+                else
+                    _write_model_cols!(st, a, x, y, celltext, rowdefault, ex, 0, 0)
                 end
-                col = lastc + 1
-            else
-                _emit(st, celltext)
+                cur = y + 1
+                last(cols[ci]) <= lastc ? (ci += 1) : break
             end
-            lpos = nextind(src, last(csp))
-            return XML.skip_element!(ch)
+            if cur == col
+                _emit(st, celltext)
+            elseif cur <= lastc
+                _emit(
+                    st, _retag(celltext, "table:number-columns-repeated", lastc - cur + 1)
+                )
+            end
+            col = lastc + 1
+        else
+            _emit(st, celltext)
         end
+        lpos = part.last + 1
     end
     # edited columns beyond the row's cells, as far as the model has cells
     lastm = max(
@@ -864,11 +835,10 @@ function _write_edited_row!(
         end
         ci += 1
     end
-    if selfclosing
+    if p.selfclosing
         print(out, "</table:table-row>")
     else
-        endidx = off + lastindex(text)
-        print(out, SubString(src, lpos, endidx))   # whitespace and the end tag
+        print(out, SubString(src, lpos, p.last))   # whitespace and the end tag
     end
     return nothing
 end
@@ -885,7 +855,7 @@ function write_patched_table(
     rw::Union{Nothing,RefRewriter}=nothing,
 )
     node = ws.entry.node
-    src = parent(XML.sourcetext(node))
+    src = _file_text(ws)
     store = _cached_store(ws)
     dcols = Dict{Int,Vector{Int}}(r => sort!(unique(cs)) for (r, cs) in ws.dirty)
     need = maximum((maximum(v) for v in values(dcols)); init=0)
@@ -900,7 +870,7 @@ function write_patched_table(
         append!(ranges, f.rows_touched)
     end
     erows = _merge_ranges(ranges)
-    sp = XML.sourcespan(node)
+    sp = _file_span(ws)
     st = _PatchState(
         ws,
         store,
@@ -926,6 +896,8 @@ function write_patched_table(
         ws.mayextras === nothing ? Int8(-1) : Int8(ws.mayextras),
         0,
         sp,
+        0,
+        _RowParts(),
     )
     _start_tag_changed(ws) && _renamed_start_tag!(st, ws)
     if ws.rowmap !== nothing || ws.colmap !== nothing
@@ -1018,7 +990,7 @@ function _sheet_rewriter(ws::Worksheet, rw::Union{Nothing,RefRewriter})
     if ws.copied
         ops = xf.ops[(ws.opstart + 1):end]
         any(op -> !(op isa SheetCopy), ops) || return nothing
-        return RefRewriter(ops, parent(XML.sourcetext(ws.entry.node)))
+        return RefRewriter(ops, _file_text(ws))
     end
     rw !== nothing && return rw
     any(op -> !(op isa SheetCopy), xf.ops) || return nothing
@@ -1058,9 +1030,8 @@ function _write_sheet_now(
 )
     srw = _sheet_rewriter(ws, ws.copied ? nothing : rw)
     _has_edits(ws) && return write_patched_table(out, ws; display, rw=srw)
-    node = ws.entry.node
-    src = parent(XML.sourcetext(node))
-    sp = XML.sourcespan(node)
+    src = _file_text(ws)
+    sp = _file_span(ws)
     a = first(sp)
     b = last(sp)
     e = a - 1 + _start_tag_end(SubString(src, a, b))
@@ -1099,8 +1070,8 @@ function _top_elements(xml::AbstractString)
     while XML.next!(c) !== nothing
         XML.nodetype(c) === XML.Element && break
     end
-    root = XML.LazyNode(c)
-    src = parent(XML.sourcetext(root))
+    text = XML.sourcetext(XML.LazyNode(c))
+    src = parent(text)
     kids = Dict{String,Any}()
     XML.for_each_child!(c) do ch
         XML.nodetype(ch) === XML.Element || return nothing
@@ -1108,7 +1079,7 @@ function _top_elements(xml::AbstractString)
         haskey(kids, t) || (kids[t] = XML.LazyNode(ch))
         return XML.skip_element!(ch)
     end
-    return src, XML.sourcespan(root), kids
+    return src, _span(text), kids
 end
 
 # The namespace declarations the written XML needs (the base ones and `need`, prefixes), added to
@@ -1221,10 +1192,7 @@ function write_patched_content(out::_ChunkedIO, xf::ODSFile; display::Bool=true)
     rw = any(op -> !(op isa SheetCopy), xf.ops) ? RefRewriter(xf.ops, String(src)) : nothing
     sheets = _sheets(xf)
     orig = [ws for ws in sheets if ws.entry !== nothing && !ws.copied]
-    spans = Dict(
-        ws => XML.sourcespan(ws.entry.node) for
-        ws in vcat(orig, Worksheet[w for w in xf.gone])
-    )
+    spans = Dict(ws => _file_span(ws) for ws in vcat(orig, Worksheet[w for w in xf.gone]))
     last_table_end = isempty(spans) ? 0 : maximum(last, values(spans))
     cx = (; xf, src, rootspan, kids, body, rw, sheets, orig, spans, last_table_end, display)
     splices = _Splice[]

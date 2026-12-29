@@ -453,7 +453,7 @@ function _file_notes(ws::Worksheet)
     out = FileNote[]
     if ws.entry !== nothing
         xf = get_odsfile(ws)
-        _each_file_cell(ws.entry.node, "office:annotation") do cell, _, rows, cols
+        _each_file_cell(ws, "office:annotation") do cell, _, rows, cols
             c = XML.Cursor(cell)
             XML.next!(c)
             XML.for_each_child!(c) do g

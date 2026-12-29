@@ -67,6 +67,7 @@ Base.@kwdef mutable struct Worksheet
     pagegone::Union{Nothing,Set{String}} = nothing  # its file's charts on the page deleted or moved to cells, by object name
     sparks::Union{Nothing,SparkState} = nothing  # its sparkline groups, once read
     filerich::Union{Nothing,Vector{Tuple{Int,Int,Int,Int,String,String}}} = nothing  # the cells of its file with rich text, once read
+    filetable::Union{Nothing,SubString{String}} = nothing  # its original table's text, once found (`_file_table`)
     # whether a setter has run on it (`_require_writable`): a patched save then writes it again, so an
     # edit that no `_sheet_edited` check knows of is not lost
     touched::Bool = false
@@ -78,6 +79,24 @@ end
 
 # Whether the sheet was made by OpenDocumentSpreadsheets (so it is written whole), not read from the file.
 isnewsheet(ws::Worksheet) = ws.entry === nothing
+
+# The text of a file sheet's original table, a view of its document. XML.jl scans the whole table
+# to find its end, and the text never changes, so it is found once.
+function _file_table(ws::Worksheet)
+    t = ws.filetable
+    t === nothing || return t
+    t = XML.sourcetext(ws.entry.node)
+    ws.filetable = t
+    return t
+end
+
+# The document a file sheet's original table is in, and the table's place in it.
+function _file_text(ws::Worksheet)
+    return parent(_file_table(ws))
+end
+function _file_span(ws::Worksheet)
+    return parentindices(_file_table(ws))[1]
+end
 
 # A structural edit whose references the save rewrites: `LineShift`, `SheetRename`, `SheetDelete`,
 # `SheetCopy`, `CopyMove` (formula/refs.jl).

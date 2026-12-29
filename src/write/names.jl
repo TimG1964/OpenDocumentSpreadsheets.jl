@@ -692,8 +692,8 @@ _names_edited(ws::Worksheet) = _names_edited(ws.localnames, ws.nameedits)
 function _names_at!(ws::Worksheet)
     ed = ws.nameedits
     if ed.at == 0:-1 && ws.entry !== nothing && _names_edited(ws)
-        src = parent(XML.sourcetext(ws.entry.node))
-        at = findprev('<', src, last(XML.sourcespan(ws.entry.node)))
+        src = _file_text(ws)
+        at = findprev('<', src, last(_file_span(ws)))
         ed.at = at:(at - 1)
     end
     return ed

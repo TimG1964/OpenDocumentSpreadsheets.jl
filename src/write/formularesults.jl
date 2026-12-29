@@ -140,9 +140,7 @@ function _without_results(f, xf::ODSFile)
     try
         for ws in _sheets(xf)
             # a sheet without formulas is not read for this
-            ws.store === nothing &&
-                !occursin("table:formula", XML.sourcetext(ws.entry.node)) &&
-                continue
+            ws.store === nothing && !occursin("table:formula", _file_table(ws)) && continue
             undo = Tuple{Int,Int,CellData}[]
             push!(undone, (ws, undo, Dict(r => length(cs) for (r, cs) in ws.dirty)))
             _clear_formula_values!(

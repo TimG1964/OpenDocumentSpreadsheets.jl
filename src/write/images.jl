@@ -228,11 +228,10 @@ function _file_frames(ws::Worksheet)
     # a table with no shapes isn't walked: its span is found by XML.jl's byte scanner, and searched
     # for `<draw:` and `<dr3d:` (a walk of every row and cell is what costs)
     if ws.entry !== nothing && _table_has_shapes(ws)
-        node = ws.entry.node
-        src = parent(XML.sourcetext(node))
+        src = _file_text(ws)
         page_shapes(ch, tag) =
             tag == "table:shapes" && _add_frames!(out, XML.LazyNode(ch), src, 0, 0)
-        _each_file_cell(node, "<draw:", "<dr3d:"; other=page_shapes) do cell, _, rows, cols
+        _each_file_cell(ws, "<draw:", "<dr3d:"; other=page_shapes) do cell, _, rows, cols
             return _add_frames!(out, cell, src, first(rows), first(cols))        # (LibreOffice never repeats one)
         end
     end
@@ -695,9 +694,8 @@ end
 # no `<draw:` element at all (`_doc_has_draw`, one fast search per workbook); else its table is scanned.
 function _table_has_shapes(ws::Worksheet)
     _doc_has_draw(get_odsfile(ws)) || return false
-    t = XML.sourcetext(ws.entry.node)                    # (one search for the table's end)
-    src = parent(t)
-    sp = parentindices(t)[1]
+    src = _file_text(ws)
+    sp = _file_span(ws)
     i = first(sp)
     b = last(sp)
     while (j = findnext('<', src, i)) !== nothing && j < b      # memchr, bounded by the table

@@ -376,7 +376,7 @@ function _file_rich(ws::Worksheet)
     ws.filerich === nothing || return ws.filerich
     runs = Tuple{Int,Int,Int,Int,String,String}[]
     if ws.entry !== nothing
-        _each_file_cell(ws.entry.node, "<text:span") do cell, src, rows, cols
+        _each_file_cell(ws, "<text:span") do cell, src, rows, cols
             paras = String(_cell_paras(src, cell))
             text = join(
                 t for (t, _) in _paragraph_runs(paras, Dict{String,Dict{String,String}}())

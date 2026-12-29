@@ -210,6 +210,7 @@ end
 _group(("write", "write-cells"), "write: cells and sheets") do
     @testfile "writing" "write/test_write.jl"
     @testfile "zipped and flat: the other form" "write/test_convert.jl"
+    @testfile "places of a row's cells" "write/test_rowparts.jl"
     @testfile "row and column edits" "write/test_lines.jl"
     @testfile "sheet operations" "write/test_sheetops.jl"
     @testfile "defined names" "write/test_names.jl"

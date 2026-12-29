@@ -112,9 +112,11 @@ function _has_children(ex::_CellExtras)
     return !isempty(ex.lead) || !isempty(ex.tail) || ex.paras !== nothing
 end
 
-# The extras of the original cell `cell` (its text `celltext`, in `src`), or `nothing` if it has
-# none. Call it only when `_maybe_extras(celltext)`.
-function _cell_extras(src::String, cell::XML.LazyNode, celltext::SubString{String})
+# The extras of the original cell whose text is `celltext` (a view of `src`), or `nothing` if it has
+# none. Call it only when `_maybe_extras(celltext)`. The cell is parsed on its own, as the scanner
+# does for a cell it leaves to XML.jl.
+function _cell_extras(src::String, celltext::SubString{String})
+    off = first(_span(celltext)) - 1             # src index = off + index in celltext
     val = ""
     for (k, v) in _raw_attrs(celltext)
         k == "table:content-validation-name" && (val = string(' ', k, '=', v))
@@ -127,11 +129,11 @@ function _cell_extras(src::String, cell::XML.LazyNode, celltext::SubString{Strin
     markup = false
     buf = IOBuffer()
     nparas = 0
-    c = XML.Cursor(cell)
+    c = XML.Cursor(String(celltext))
     XML.next!(c)
     XML.for_each_child!(c) do ch
         XML.nodetype(ch) === XML.Element || return nothing
-        sp = XML.sourcespan(XML.LazyNode(ch))
+        sp = XML.sourcespan(XML.LazyNode(ch)) .+ off
         s = SubString(src, first(sp), last(sp))
         t = XML.tag(ch)
         if t == "text:p" || t == "text:h"
@@ -343,13 +345,13 @@ function _each_row_cell(f::F, node::XML.LazyNode, rows::UnitRange{Int}) where {F
     return nothing
 end
 
-# Calls `f(cell, src, rows, cols)` for each cell of the table `node` whose XML holds one of `texts`: its
-# node, the document's text, and its (repeated) rows and columns.
+# Calls `f(cell, src, rows, cols)` for each cell of the original table of `ws` whose XML holds one
+# of `texts`: its node, the document's text, and its (repeated) rows and columns.
 function _each_file_cell(
-    f::F, node::XML.LazyNode, texts::String...; other::G=Returns(nothing)
+    f::F, ws::Worksheet, texts::String...; other::G=Returns(nothing)
 ) where {F,G}
-    src = parent(XML.sourcetext(node))
-    _each_cell_element(node; other) do ch, rows, col
+    src = _file_text(ws)
+    _each_cell_element(ws.entry.node; other) do ch, rows, col
         n = _repeat_attr(ch, "table:number-columns-repeated")
         cell = XML.LazyNode(ch)
         span = XML.sourcespan(cell)

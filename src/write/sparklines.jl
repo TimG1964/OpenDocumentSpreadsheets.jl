@@ -42,7 +42,7 @@ function _spark_state(ws::Worksheet)
                 return XML.skip_element!(ch)
             end
             if !isempty(st.span)
-                src = parent(XML.sourcetext(ws.entry.node))
+                src = _file_text(ws)
                 x = String(SubString(src, first(st.span), last(st.span)))
                 x = replace(x, "loext:sparkline" => "calcext:sparkline")        # an older LibreOffice's prefix
                 xf = get_odsfile(ws)
@@ -82,7 +82,7 @@ function _spark_splices(ws::Worksheet, src::AbstractString)
     x = _spark_element(st)
     isempty(st.span) || return [(first(st.span), last(st.span), x)]
     isempty(x) && return Tuple{Int,Int,String}[]
-    at = st.at > 0 ? st.at : findprev('<', src, last(XML.sourcespan(ws.entry.node)))   # before </table:table>
+    at = st.at > 0 ? st.at : findprev('<', src, last(_file_span(ws)))   # before </table:table>
     return [(at, at - 1, x)]
 end
 

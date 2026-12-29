@@ -264,7 +264,7 @@ function _file_links(ws::Worksheet)
     ws.links === nothing || return ws.links
     runs = FileLinkRun[]
     if ws.entry !== nothing
-        _each_file_cell(ws.entry.node, "text:a") do cell, src, rows, cols
+        _each_file_cell(ws, "text:a") do cell, src, rows, cols
             links, text = _cell_fields(cell)
             isempty(links) && return nothing
             return push!(
