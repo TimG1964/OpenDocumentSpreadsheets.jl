@@ -358,6 +358,7 @@ Write `value` into a cell, or into every cell of a range. The file must be writa
   one-row or one-column range.
 - `ref` takes the forms of [`getdata`](@ref): `"B2"`, `"B2:D4"`, `"Sheet1.B2"`, `"Sheet1!B2"`,
   integers and ranges, or a defined name that refers to cells on the sheet.
+- `row` and `col` are integers, ranges such as `2:4`, or lists such as `[1, 3]`.
 - With `:` for the rows or columns: `ws[3, :] = [1, 2, 3]` writes a vector
   along row 3 from column A, and `ws[:, 2] = v` down column B from row 1. Any other value
   fills the cells addressed, where `:` stands for the sheet's used columns or rows
@@ -529,7 +530,7 @@ function Base.setindex!(
             throw(ODSError("A single cell takes a single value, not a $(typeof(v))."))
         return _set_cell!(ws, Int(r), Int(c), v)
     end
-    return _set_block!(ws, _as_range(r), _as_range(c), v)
+    return setdata!(ws, r, c, v)
 end
 
 # Whole rows and columns with `:`, as XLSX.jl (src/write.jl `setdata!` with `Colon`, and the
@@ -539,6 +540,10 @@ end
 # as the getters read them).
 const _SetIndex = Union{Integer,AbstractVector{<:Integer}}
 
+function setdata!(ws::Worksheet, rows::_SetIndex, cols::_SetIndex, v)
+    _require_writable(ws, "write to a range")
+    return _set_block!(ws, _as_range(rows), _as_range(cols), v)
+end
 function setdata!(ws::Worksheet, row::Integer, ::Colon, v::AbstractVector)
     return setdata!(ws, CellRef(row, 1), v, 2)
 end
@@ -579,6 +584,7 @@ Base.setindex!(ws::Worksheet, v, ::Colon) = setdata!(ws, :, v)
 Write a formula into a cell, or into every cell of a range. Over a range, `val` is the first cell's
 formula, and its relative references shift from cell to cell, as when LibreOffice fills a range:
 `"=A2*2"` over `D2:D4` gives `=A2*2`, `=A3*2` and `=A4*2`. Those with `\$` stay (`"=A2*\$B\$1"`).
+`row` and `col` are integers, ranges such as `2:4`, or `:` for the sheet's used rows or columns.
 `val` is in LibreOffice's notation, as [`getFormula`](@ref) gives it:
 `"=SUM(B1:B3,'My sheet'.A1)"`. It is stored as OpenFormula (`of:=SUM([.B1:.B3];['My sheet'.A1])`).
 
@@ -612,6 +618,7 @@ as it is stored; over a range, the first cell's.
 ```julia
 setFormula(sh, "D1"; val = "=SUM(A1:A4)")
 setFormula(sh, "D2:D4"; val = "=A2*2")                       # =A2*2, =A3*2, =A4*2
+setFormula(sh, 2:4, 4; val = "=A2*2")                        # the same
 setFormula(sh, "E2:E4"; val = "=A2:A4*B2:B4", array = true)  # one formula, three results
 setFormula(sh, "F2:F4"; val = "=UNIQUE(A2:A9)", spill = true)  # as many results as there are
 ```
@@ -638,6 +645,32 @@ function setFormula(
 end
 function setFormula(ws::Worksheet, row::Integer, col::Integer; kw...)
     return setFormula(ws, CellRef(row, col); kw...)
+end
+
+# Rows and columns as ranges, where `:` stands for the sheet's used rows or columns. Lists and
+# step ranges are refused, as XLSX.jl does: a formula's references shift over one block of cells.
+const _FormulaIndex = Union{Integer,AbstractVector{<:Integer},Colon}
+
+function setFormula(ws::Worksheet, row::_FormulaIndex, col::_FormulaIndex; kw...)
+    for x in (row, col)
+        x isa Union{Integer,AbstractUnitRange,Colon} || throw(
+            ODSError(
+                "`setFormula` takes rows and columns as an integer, a range such as `2:4`, or `:`, " *
+                "not `$x`: set the formula in each block of cells separately.",
+            ),
+        )
+    end
+    dim = get_dimension(ws)
+    rows = row isa Colon ? (row_number(dim.start):row_number(dim.stop)) : row
+    cols = col isa Colon ? (column_number(dim.start):column_number(dim.stop)) : col
+    return setFormula(
+        ws,
+        CellRange(CellRef(first(rows), first(cols)), CellRef(last(rows), last(cols)));
+        kw...,
+    )
+end
+function setFormula(ws::Worksheet, ::Colon; kw...)
+    return setFormula(ws, :, :; kw...)
 end
 function setFormula(
     ws::Worksheet,
@@ -721,11 +754,16 @@ function _set_formula_cell!(ws::Worksheet, r::Int, c::Int, f::String)
     return nothing
 end
 function setFormula(
-    ws::Worksheet, ref::Union{AbstractString,CellRef,CellRange}, val::AbstractString; kw...
+    ws::Worksheet,
+    ref::Union{AbstractString,CellRef,CellRange,Colon},
+    val::AbstractString;
+    kw...,
 )
     return setFormula(ws, ref; val, kw...)
 end
-function setFormula(ws::Worksheet, row::Integer, col::Integer, val::AbstractString; kw...)
+function setFormula(
+    ws::Worksheet, row::_FormulaIndex, col::_FormulaIndex, val::AbstractString; kw...
+)
     return setFormula(ws, row, col; val, kw...)
 end
 function setFormula(ws::Worksheet, ref::AbstractString; kw...)

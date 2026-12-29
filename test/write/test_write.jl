@@ -234,6 +234,38 @@ end
     @test_throws ODSError ws[1, 1] = [1, 2]
 end
 
+@testset "setdata! with rows and columns as ranges, as `ws[rows, cols] = v`" begin
+    one = Base.OneTo(3)
+    m = reshape(1:9, 3, 3)
+    for (rows, cols, v) in (
+        (2:4, 3, 0),
+        (3, 2:4, "x"),
+        (2:4, 2:3, missing),
+        (one, one, m),
+        (axes(m, 1), 2, [7, 8, 9]),
+        (2, axes(m, 2), [7, 8, 9]),
+        ([1, 3], 2, 5),
+        (1:2:3, [2, 4], 5),
+    )
+        ws, same = newods()[1], newods()[1]
+        for s in (ws, same)
+            s["A1:D4"] = 1
+        end
+        setdata!(ws, rows, cols, v)
+        same[rows, cols] = v
+        @test isequal(ws["A1:E5"], same["A1:E5"])
+        @test !isequal(ws["A1:D4"], ones(Int, 4, 4))
+    end
+    ws = newods()[1]
+    setdata!(ws, 2:3, 2:3, [1 2; 3 4])
+    @test ws["B2:C3"] == [1 2; 3 4]
+    setdata!(ws, 1, 1, [5, 6])                 # across from one cell, as before
+    @test ws["A1:B1"] == [5 6]
+    @test_throws ODSError setdata!(ws, 1:2, 1:2, [1, 2, 3])
+    @test_throws ODSError setdata!(ws, 1:2, 1:2, [1 2 3])
+    @test_throws ODSError setdata!(ws, 0:1, 1, 1)
+end
+
 @testset "whole rows and columns with `:`, as XLSX.jl" begin
     # a vector: along the row from column A, down the column from row 1
     ws = newods()[1]
@@ -909,6 +941,45 @@ end
         @test OpenDocumentSpreadsheets.getFormula(ws, r, 2) ==
             OpenDocumentSpreadsheets.getFormula(ws, r, 3) !=
             ""
+    end
+end
+
+@testset "setFormula with rows and columns as ranges" begin
+    function formulas(ws)
+        return [OpenDocumentSpreadsheets.getFormula(ws, r, c) for r in 1:5, c in 1:5]
+    end
+    for (rows, cols, ref) in (
+        (2:4, 4, "D2:D4"),
+        (2, 3:4, "C2:D2"),
+        (2:4, 3:4, "C2:D4"),
+        (Base.OneTo(3), Base.OneTo(2), "A1:B3"),
+        (2:2, 4:4, "D2"),
+        (:, 4, "D1:D4"),
+        (2:3, :, "A2:C3"),
+        (:, :, "A1:C4"),
+    )
+        for kw in ((;), (; array=true), (; spill=true))
+            ws, arg, same = newods()[1], newods()[1], newods()[1]
+            for s in (ws, arg, same)
+                s["A1:C4"] = 1
+            end
+            f = setFormula(same, ref; val="=F1*2", kw...)
+            @test setFormula(ws, rows, cols; val="=F1*2", kw...) == f
+            @test setFormula(arg, rows, cols, "=F1*2"; kw...) == f
+            @test formulas(ws) == formulas(arg) == formulas(same)
+        end
+    end
+    ws, arg = newods()[1], newods()[1]
+    for s in (ws, arg)
+        s["A1:B2"] = 1
+    end
+    setFormula(ws, :; val="=F1")
+    setFormula(arg, :, "=F1")
+    @test formulas(ws) == formulas(arg)
+    @test OpenDocumentSpreadsheets.getFormula(ws, 2, 2) == "=G2"
+    for (rows, cols) in (([1, 3], 1), (1, 1:2:3), ([1], :))
+        @test_throws "each block of cells" setFormula(ws, rows, cols; val="=F1")
+        @test_throws ODSError setFormula(ws, rows, cols, "=F1")
     end
 end
 

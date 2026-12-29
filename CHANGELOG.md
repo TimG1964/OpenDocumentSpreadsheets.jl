@@ -20,6 +20,8 @@ versions, which show what they can of them. Tested with 27.2's first release can
   when it saves.
 - **`setSeriesBinning` takes `underflow` and `overflow`**, a histogram's bins for all values up to one number and
   above another, and `getSeriesBinning` reads them. Versions before 27.2 draw the histogram without them.
+- **`setFormula(sh, 2:4, 3, "=A2*2")` and `setdata!(sh, 2:4, 3, 0)`** take rows and columns as ranges, as XLSX.jl's
+  do, or `:` for the used ones. Before, only `:` in `setdata!` was taken, and a range was a `MethodError`.
 
 ### Changed
 
