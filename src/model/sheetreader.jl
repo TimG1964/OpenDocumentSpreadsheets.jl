@@ -91,7 +91,7 @@ Base.print(io::IO, a::ArrayArea) = print(io, _range(a))
 
 """
     SheetReader(node::XML.LazyNode, styles::StyleIndex; skip_before=1, stop_after=MAX_ROWS,
-                scan=_SCAN[])
+                cols=1:MAX_COLS, scan=_SCAN[])
 
 A pull reader over one sheet. `next_row!` gives its rows with content in order. Rows
 before `skip_before` are skipped without reading their cells; reading ends once a row
@@ -99,6 +99,11 @@ starts after `stop_after`.
 
 With `scan` (the default), rows are read by the byte scanner (src/model/sheetscan.jl),
 which hands what it doesn't read itself to the XML.jl cursor walk below.
+
+`cols` are the columns wanted. The scanner reads only the cells in them, and steps over the rest.
+A row with content only in other columns is still given, with one of those cells, so that the same
+rows are given whatever `cols` is. Rows can have cells outside `cols`, and the merges and array
+formulas outside them are left out. (The cursor walk reads every column.)
 """
 mutable struct SheetReader
     node::XML.LazyNode{String}
@@ -110,6 +115,7 @@ mutable struct SheetReader
     arrays::Vector{ArrayArea}    # array formulas' areas
     skip_before::Int
     stop_after::Int
+    wanted::UnitRange{Int}       # the columns to read
     done::Bool
     # the byte scanner: the document's text, where the next item starts, and the
     # depth of row and column containers open at that point
@@ -130,6 +136,7 @@ function SheetReader(
     styles::StyleIndex;
     skip_before::Integer=1,
     stop_after::Integer=SheetCore.MAX_ROWS,
+    cols::AbstractUnitRange{<:Integer}=1:SheetCore.MAX_COLS,
     scan::Bool=_SCAN[],
 )
     c = XML.Cursor(node)
@@ -144,6 +151,7 @@ function SheetReader(
         ArrayArea[],
         Int(skip_before),
         Int(stop_after),
+        Int(first(cols)):Int(last(cols)),
         false,
         false,
         "",

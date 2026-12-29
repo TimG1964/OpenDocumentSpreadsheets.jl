@@ -100,9 +100,16 @@ end
 
 The rows of a sheet read as they are iterated, keeping nothing: [`eachrow`](@ref Base.eachrow(::Worksheet)) with the
 cache off. Each iteration from the start reads the sheet again.
+
+A table read gives the columns it uses (`cols`), and only their cells are sure to be in the rows
+(see `SheetReader`).
 """
 struct SheetRowStreamIterator
     sheet::Worksheet
+    cols::UnitRange{Int}
+end
+function SheetRowStreamIterator(ws::Worksheet)
+    return SheetRowStreamIterator(ws, 1:SheetCore.MAX_COLS)
 end
 
 function Base.show(io::IO, it::SheetRowStreamIterator)
@@ -113,7 +120,7 @@ Base.eltype(::Type{SheetRowStreamIterator}) = SheetRow
 Base.IteratorSize(::Type{SheetRowStreamIterator}) = Base.SizeUnknown()
 
 function Base.iterate(it::SheetRowStreamIterator)
-    reader = SheetReader(it.sheet.entry.node, get_odsfile(it.sheet).styles)
+    reader = SheetReader(it.sheet.entry.node, get_odsfile(it.sheet).styles; cols=it.cols)
     rd = next_row!(reader)
     rd === nothing && return nothing
     return SheetRow(it.sheet, Int(rd.row), rd, reader.pool), (reader, rd, 0)

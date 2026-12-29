@@ -417,3 +417,140 @@ end
         " xmlns:svg=\"$(O._URI_OF_PREFIX["svg"])\" xmlns:loext=\"$(O._URI_OF_PREFIX["loext"])\""
     @test O._styles_ns(O.StyleIndex(), "") == String[]
 end
+
+# The rows a reader gives with only `cols` wanted, against every column's: the same rows, the same
+# cells in `cols`, and a cell with content in every row
+function _same_columns(ws, cols; kw...)
+    all_rows = _sheet_read(ws, true; kw...)[1]
+    some = _sheet_read(ws, true; cols, kw...)[1]
+    within(rd) =
+        [x for x in rd.runs if x.col <= last(cols) && x.col + x.count > first(cols)]
+    # (texts are numbered as they are read, so only the cells' kinds and bits compare)
+    seen(rd) = [
+        (x.col, x.count, x.data.kind, x.data.bits, x.data.style, x.data.flags) for
+        x in within(rd)
+    ]
+    return length(all_rows) == length(some) && all(
+        a.row == b.row && a.count == b.count && !isempty(b.runs) && seen(a) == seen(b) for
+        (a, b) in zip(all_rows, some)
+    )
+end
+
+# A table read's result, or its error's message
+function _table_or_error(f)
+    try
+        t = f()
+        return t.column_labels, t.data, eltype.(t.data)
+    catch e
+        e isa ODSError ||
+            e isa OpenDocumentSpreadsheets.SheetCore.SpreadsheetError ||
+            rethrow()
+        return sprint(showerror, e)
+    end
+end
+
+# Whether `ws` (uncached) and `cached`, the same sheet, give the same tables in `cols`, with every
+# combination of the keywords that decide where a table starts and ends
+function _same_tables(ws, cached, cols)
+    for stop_in_empty_row in (true, false),
+        keep_empty_rows in (true, false), header in (true, false),
+        first_row in (nothing, 2)
+
+        kw = (; stop_in_empty_row, keep_empty_rows, header, first_row)
+        a = _table_or_error(() -> gettable(ws, cols; kw...))
+        b = _table_or_error(() -> gettable(cached, cols; kw...))
+        isequal(a, b) || return false
+    end
+    return true
+end
+
+@testset "some columns = the same columns of every cell, on every test file" begin
+    n = 0
+    for f in readdir(DATA; join=true)
+        endswith(f, r"\.(ods|fods|ots)") || continue
+        xf = openods(f; enable_cache=false)
+        cached = openods(f)
+        for i in 1:sheetcount(xf)
+            xf[i].entry === nothing && continue
+            for cols in (1:1, 2:3, 3:3, 5:9, 300:301)
+                @test _same_columns(xf[i], cols)
+            end
+            @test _same_columns(xf[i], 2:3; skip_before=3, stop_after=7)
+            for cols in ("A:B", "B:C", "C:C", "B2:D6")
+                @test _same_tables(xf[i], cached[i], cols)
+            end
+            n += 1
+        end
+    end
+    @test n > 50
+end
+
+@testset "some columns: shapes" begin
+    row(cells...) = "<table:table-row>" * join(cells) * "</table:table-row>"
+    float(x, attrs="") = _cell(
+        "$attrs office:value-type=\"float\" office:value=\"$x\"", "<text:p>$x</text:p>"
+    )
+    gap(n) = "<table:table-cell table:number-columns-repeated=\"$n\"/>"
+    inner = "<table:table>" * row(float(7), float(8)) * "</table:table>"
+    sheets = [
+        # rows with content only before, only after, and on neither side of B:C
+        row(_str("<text:p>a</text:p>"), _str("<text:p>b</text:p>"), float(1)) *
+        row(gap(1), float(2), float(3)) *
+        row(float(4)) *
+        row(gap(3), float(5), float(6)) *
+        row(gap(4)) *
+        row(gap(1), float(7), float(8)) *
+        row(gap(5), _str("<text:p>end</text:p>")),
+        # repeated cells that cross the columns' edges, and repeated rows
+        row(
+            float(1, "table:number-columns-repeated=\"2\""),
+            float(2, "table:number-columns-repeated='4'"),
+        ) *
+        "<table:table-row table:number-rows-repeated=\"3\">$(float(9))</table:table-row>" *
+        row(float(3, "table:number-columns-repeated=\"9\"")),
+        # after the columns: a table in a cell, comments, CDATA and names that begin alike
+        row(float(1), float(2), float(3), _cell("", inner), float(4)) *
+        row(
+            float(1),
+            float(2),
+            float(3),
+            "<!-- </table:table-row> --><?pi </table:table-row> ?>",
+            _str("<text:p><![CDATA[</table:table-row>]]></text:p>"),
+        ) *
+        "<table:table-rows>" *
+        row(float(5), float(6), float(7)) *
+        "</table:table-rows>" *
+        "<table:table-row>$(float(1))$(float(2))$(float(3))$(float(4))</table:table-row >" *
+        row(float(8), float(9)),
+        # before the columns: a table in a cell, and merged cells
+        row(_cell("", inner), float(2)) * row(
+            float(1, "table:number-columns-spanned=\"3\""),
+            "<table:covered-table-cell table:number-columns-repeated=\"2\"/>",
+            float(4),
+        ),
+        # formulas without a result, and an odd count, which leaves the row to XML.jl
+        row(_cell("table:formula=\"of:=1\""), gap(2), float(1)) * row(
+            "<table:table-cell table:number-columns-repeated=\"2\n\"/>", float(3), float(4)
+        ),
+    ]
+    for body in sheets
+        ws = open_fods(_sheet(body); cache=false)[1]
+        cached = open_fods(_sheet(body))[1]
+        for cols in (1:1, 2:3, 3:3, 4:4, 2:9, 6:6, 40:50)
+            @test _same_columns(ws, cols)
+        end
+        for cols in ("A:A", "B:C", "C:C", "D:F", "B1:C3", "B2:C7")
+            @test _same_tables(ws, cached, cols)
+        end
+    end
+    # a cell in another column whose number isn't one
+    bad = _sheet(row(float(1), float(2), float("x")) * row(float(3), float(4)))
+    ws = open_fods(bad; cache=false)[1]
+    @test gettable(ws, "A:B"; header=false).data == [[1, 3], [2, 4]]
+    # the same rows, from a file
+    p = writetable(
+        joinpath(mktempdir(), "c.ods"), (a=1:5, b=["x$i" for i in 1:5], c=(1:5) / 2)
+    )
+    @test readtable(p, 1, "B:B").data == [["x$i" for i in 1:5]]
+    @test isequal(readtable(p, 1, "B:C").data, gettable(readods(p)[1], "B:C").data)
+end

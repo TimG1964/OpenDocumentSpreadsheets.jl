@@ -356,35 +356,93 @@ function _scan_row!(r::SheetReader, s::String, stop::Int, empty::Bool)
         r.pos = empty ? stop + 1 : _sskip_content(s, stop + 1)
         return nothing
     end
-    runs = r.runs
-    empty!(runs)
+    empty!(r.runs)
+    r.pos = _scan_cells!(r, s, stop + 1, rowno, rowdefault, r.wanted, false)
+    if isempty(r.runs) && r.wanted != 1:SheetCore.MAX_COLS
+        # nothing in the columns wanted: the row's first cell with content, if it has one
+        nmerges = length(r.merges)
+        narrays = length(r.arrays)
+        _scan_cells!(r, s, stop + 1, rowno, rowdefault, 1:SheetCore.MAX_COLS, true)
+        resize!(r.merges, nmerges)
+        resize!(r.arrays, narrays)
+    end
+    isempty(r.runs) && return nothing
+    return RowData(rowno, count, copy(r.runs))
+end
+
+# Reads a row's cells in the columns `wanted`, from `j` (after its start tag), into `r.runs`: the
+# index after the row. With `onlyone`, stops at the first cell with content (the index is then 0).
+function _scan_cells!(
+    r::SheetReader,
+    s::String,
+    j::Int,
+    rowno::Int,
+    rowdefault::Int32,
+    wanted::UnitRange{Int},
+    onlyone::Bool,
+)
     col = 1
-    j = stop + 1
     while true
+        onlyone && !isempty(r.runs) && return 0
+        col > last(wanted) && return _sskip_row(s, j)
         j = _sfind(s, UInt8('<'), j)
         j == 0 && throw(_ScanFallback())
         b = _sbyte(s, j + 1)
         if b == UInt8('/')                        # </table:table-row>
             e = _sfind(s, UInt8('>'), j)
             e == 0 && throw(_ScanFallback())
-            j = e + 1
-            break
+            return e + 1
         elseif b == UInt8('!') || b == UInt8('?')
             j = _sskip_special(s, j)
             continue
         end
         name, cstop, cempty = _stag!(r.attrs, s, j)
-        if _seq(s, name, _SCELL)
-            col, j = _scan_cell!(r, s, j, cstop, cempty, rowno, col, rowdefault, false)
-        elseif _seq(s, name, _SCOVERED)
-            col, j = _scan_cell!(r, s, j, cstop, cempty, rowno, col, rowdefault, true)
+        covered = _seq(s, name, _SCOVERED)
+        if covered || _seq(s, name, _SCELL)
+            if col < first(wanted)
+                next = col + _scan_cell_count(r, s)
+                if next <= first(wanted)          # it ends before the columns wanted
+                    col = next
+                    j = cempty ? cstop + 1 : _sskip_content(s, cstop + 1)
+                    continue
+                end
+            end
+            col, j = _scan_cell!(r, s, j, cstop, cempty, rowno, col, rowdefault, covered)
         else
             j = cempty ? cstop + 1 : _sskip_content(s, cstop + 1)
         end
     end
-    r.pos = j
-    isempty(runs) && return nothing
-    return RowData(rowno, count, copy(runs))
+end
+
+# The columns a cell covers, from its start tag's attributes, when nothing else of it is wanted.
+function _scan_cell_count(r::SheetReader, s::String)
+    for (an, av) in r.attrs
+        _seq(s, an, "table:number-columns-repeated") || continue
+        return _file_count(_sattr_or_throw_value(s, av), 1, 1, SheetCore.MAX_COLS)
+    end
+    return 1
+end
+
+# From between two cells of a row (at `j`): the index after the row. Its end tag is looked for by
+# name, without reading the tags before it, unless a table in a cell has rows of its own.
+function _sskip_row(s::String, j::Int)
+    from = j
+    while true
+        j = _sfind(s, UInt8('<'), j)
+        j == 0 && throw(_ScanFallback())
+        b = _sbyte(s, j + 1)
+        if b == UInt8('!') || b == UInt8('?')
+            j = _sskip_special(s, j)
+        elseif b == UInt8('/') && _sat(s, j + 2, _SROW)
+            e = _sskip_spaces(s, j + 2 + ncodeunits(_SROW))
+            _sbyte(s, e) == UInt8('>') && return e + 1
+            j = e
+        elseif b == UInt8('t') && _sat(s, j + 1, _SROW)
+            return _sskip_content(s, from)
+        else
+            j += 1
+        end
+    end
 end
 
 # The cell whose start tag is at `start` and ends at `stop`: (the column after it, the

@@ -28,6 +28,8 @@ versions, which show what they can of them. Tested with 27.2's first release can
   formatting can be changed, but not their series.
 - Saving an edited file is faster: by about a fifth to two fifths in a table of 10,000 rows and 10 columns. What is
   saved is the same.
+- Reading some of a table's columns (`readtable(file, sheet, "A:C")`) is faster, as the other columns' cells are
+  no longer read: by about 30 to 40% for 3 columns in a table of 100,000 rows and 10 columns.
 
 ### Fixed
 

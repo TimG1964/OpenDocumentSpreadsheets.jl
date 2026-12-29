@@ -46,10 +46,23 @@ $TABLE_READ_KEYWORDS_DOC
 function eachtablerow(
     ws::Worksheet, cols::Union{ColumnRange,CellRange,AbstractString}; kw...
 )
-    return SheetCore.eachtablerow(eachrow(ws), cols; sheetname=ws.name, kw...)
+    return SheetCore.eachtablerow(_table_rows(ws, cols), cols; sheetname=ws.name, kw...)
 end
 function eachtablerow(ws::Worksheet; kw...)
     return SheetCore.eachtablerow(eachrow(ws); sheetname=ws.name, kw...)
+end
+
+# The rows a table in the columns `cols` is read from: with the cache off, only those columns' cells.
+# SheetCore's table reader looks at nothing else in a row but its number and whether it is empty.
+function _table_rows(ws::Worksheet, cols::Union{ColumnRange,CellRange,AbstractString})
+    is_cache_enabled(ws) && return eachrow(ws)
+    if cols isa AbstractString
+        cols = SheetCore.is_valid_cellrange(cols) ? CellRange(cols) : ColumnRange(cols)
+    end
+    cols isa CellRange && return SheetRowStreamIterator(
+        ws, column_number(cols.start):column_number(cols.stop)
+    )
+    return SheetRowStreamIterator(ws, cols.start:cols.stop)
 end
 
 """
