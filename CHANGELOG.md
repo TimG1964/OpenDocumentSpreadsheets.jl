@@ -30,6 +30,8 @@ versions, which show what they can of them. Tested with 27.2's first release can
   saved is the same.
 - Reading some of a table's columns (`readtable(file, sheet, "A:C")`) is faster, as the other columns' cells are
   no longer read: by about 30 to 40% for 3 columns in a table of 100,000 rows and 10 columns.
+- Large files are written faster when Julia has more than one thread, as they are compressed on another thread:
+  by about 15%, or 20 to 35% when streamed, for 100,000 rows. The files are the same.
 
 ### Fixed
 

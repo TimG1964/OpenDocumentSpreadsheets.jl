@@ -29,8 +29,7 @@ _ChunkedIO(dest::IO; limit::Int=1 << 20) = _ChunkedIO(IOBuffer(), dest, limit)
 
 function _flush!(c::_ChunkedIO)
     position(c.buf) == 0 && return nothing
-    v = take!(c.buf)
-    write(c.dest, v)
+    v = _pass_on!(c.dest, take!(c.buf))
     c.buf = IOBuffer(v; read=false, write=true, truncate=true)
     return nothing
 end
@@ -272,7 +271,11 @@ function _append_parts!(w::ZipArchives.ZipWriter, parts, manifest::Union{String,
             continue
         end
         ZipArchives.zip_newfile(w, p.name; compress=p.compress)
-        p.data isa Function ? _write_chunked(p.data, w) : write(w, p.data)
+        if p.data isa Function
+            _with_task(t -> _write_chunked(p.data, t), w)
+        else
+            write(w, p.data)
+        end
         ZipArchives.zip_commitfile(w)
     end
     ZipArchives.zip_newfile(w, "META-INF/manifest.xml"; compress=true)

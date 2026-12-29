@@ -1,6 +1,7 @@
 # Streaming a new file row by row: `streamods`, `addsheet!(::StreamWriter, …)`, `writerow!`,
-# `writerows!`. content.xml is deflated into the package as rows are written, so memory is
-# bounded by the zip writer's buffer, however many rows there are.
+# `writerows!`. content.xml is deflated into the package as rows are written, by a task of its own
+# (src/io/taskwriter.jl), so memory is bounded by the buffers between the two, however many rows
+# there are.
 #
 # The API follows XLSX.jl 0.13.4 (src/streamwrite.jl `streamxlsx`, `StreamWriter`,
 # `StreamSheet`, `addsheet!`, `writerow!`, `writerows!`), MIT License, Copyright (c)
@@ -8,16 +9,15 @@
 # in ODS, so a sheet is finished when the next one is added.
 
 # The rows not yet passed to the zip, and the zip's content.xml entry, shared by the writer
-# and its sheets. A flush hands the bytes to the zip (`take!`) and wraps the same memory in
+# and its sheets. A flush hands the bytes over (`take!`) and wraps memory already used in
 # a new buffer, so it is not allocated again for each chunk (as XLSX.jl's writer does).
 mutable struct _StreamBuffer
     io::IOBuffer
-    zip::IO
+    zip::_TaskWriter
 end
 
 function _flush!(b::_StreamBuffer)
-    v = take!(b.io)
-    write(b.zip, v)
+    v = _pass_on!(b.zip, take!(b.io))
     b.io = IOBuffer(v; read=false, write=true, truncate=true)
     return nothing
 end
@@ -162,36 +162,42 @@ function streamods(
     )
     mt = fmt == ".ots" ? MEDIATYPE_OTS : MEDIATYPE_ODS
     styles = _stream_styles()
-    produce(w) = begin
+    produce = function (w)
         ZipArchives.zip_newfile(w, "content.xml"; compress=true)
-        sw = StreamWriter(
-            _StreamBuffer(IOBuffer(), w),
-            styles,
-            String[],
-            nothing,
-            display_text,
-            IOBuffer(),
-            Dict{String,String}(),
-            Dict{String,Int32}(),
-            version,
-            false,
-            Tuple{String,StreamSheet,Int}[],
-        )
-        foreach(x -> _declare_width!(sw, x), declare_widths)
-        f(sw)
-        isempty(sw.names) && addsheet!(sw, "Sheet1")
-        _close_sheet!(sw)
-        isempty(sw.tables) || print(
-            sw.buf.io,
-            "<table:database-ranges>",
-            _stream_tables_xml(sw),
-            "</table:database-ranges>",
-        )
-        _flush!(sw.buf)
-        print(w, "</office:spreadsheet></office:body></office:document-content>")
+        columnstyles = IOBuffer()
+        _with_task(w) do t
+            sw = StreamWriter(
+                _StreamBuffer(IOBuffer(), t),
+                styles,
+                String[],
+                nothing,
+                display_text,
+                columnstyles,
+                Dict{String,String}(),
+                Dict{String,Int32}(),
+                version,
+                false,
+                Tuple{String,StreamSheet,Int}[],
+            )
+            foreach(x -> _declare_width!(sw, x), declare_widths)
+            f(sw)
+            isempty(sw.names) && addsheet!(sw, "Sheet1")
+            _close_sheet!(sw)
+            isempty(sw.tables) || print(
+                sw.buf.io,
+                "<table:database-ranges>",
+                _stream_tables_xml(sw),
+                "</table:database-ranges>",
+            )
+            print(
+                sw.buf.io,
+                "</office:spreadsheet></office:body></office:document-content>",
+            )
+            return _flush!(sw.buf)
+        end
         ZipArchives.zip_commitfile(w)
         # styles.xml last: it holds the named cell styles of the sheets' column formats
-        named = String(take!(sw.named))
+        named = String(take!(columnstyles))
         sh = styles.sheet[1]
         sh === nothing ||
             (named = join(sh.datastyles[n] for n in sh.added_data) * named)
@@ -200,7 +206,7 @@ function streamods(
             PackagePart("styles.xml", new_styles_xml(version, named, ns)),
             PackagePart("meta.xml", new_meta_xml(version)),
         ]
-        _append_parts!(
+        return _append_parts!(
             w,
             others,
             manifest_xml(vcat([PackagePart("content.xml", "")], others), mt, version),
@@ -401,7 +407,7 @@ function writerow!(sh::StreamSheet, row::Union{Tuple,NamedTuple,AbstractVector})
     any || print(io, "<table:table-cell/>")
     print(io, "</table:table-row>")
     sh.row += 1
-    position(io) > (1 << 20) && _flush!(sh.buf)
+    position(io) >= _BUFFER_SIZE && _flush!(sh.buf)
     return nothing
 end
 

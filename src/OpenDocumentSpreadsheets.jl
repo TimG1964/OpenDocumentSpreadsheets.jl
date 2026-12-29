@@ -44,6 +44,7 @@ include("io/namespaces.jl")
 include("io/container.jl")
 include("io/sheetindex.jl")
 include("io/prefix.jl")
+include("io/taskwriter.jl")
 include("io/writer.jl")
 
 # the read model; full cell styles

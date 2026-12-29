@@ -452,3 +452,107 @@ end
         @test occursin("shorter than the zip directory says", sprint(showerror, read_err()))
     end
 end
+
+# An `IO` that fails once it has been given `limit` bytes, or takes its time
+mutable struct _TestSink <: IO
+    data::IOBuffer
+    limit::Int
+    delay::Float64
+end
+function Base.unsafe_write(s::_TestSink, p::Ptr{UInt8}, n::UInt)
+    s.delay > 0 && sleep(s.delay)
+    position(s.data) + n > s.limit && throw(Base.IOError("disk full", 28))
+    return unsafe_write(s.data, p, n)
+end
+
+@testset "writing from a task" begin
+    O = OpenDocumentSpreadsheets
+    threads = Threads.nthreads(:default) + Threads.nthreads(:interactive)
+    sink(limit=typemax(Int), delay=0.0) = _TestSink(IOBuffer(), limit, delay)
+    # small and large writes, in order, to a slow destination: never more than the buffers allowed
+    s = sink(typemax(Int), 0.01)
+    expected = IOBuffer()
+    used = Ref{Any}(nothing)
+    big = rand(UInt8, 3 * O._BUFFER_SIZE + 123)
+    O._with_task(s) do t
+        used[] = t
+        O._write_chunked(t) do io
+            for i in 1:400_000
+                print(io, "line ", i, '\n')
+                i == 200_000 && write(io, big)
+            end
+            return nothing
+        end
+    end
+    for i in 1:400_000
+        print(expected, "line ", i, '\n')
+        i == 200_000 && write(expected, big)
+    end
+    @test take!(s.data) == take!(expected)
+    @test (used[].task !== nothing) == (threads > 1)
+    @test used[].made <= O._MAX_BUFFERS
+    @test used[].task === nothing || istaskdone(used[].task)
+    # a small part starts no task
+    s = sink()
+    O._with_task(s) do t
+        used[] = t
+        O._write_chunked(io -> print(io, "small"), t)
+        return write(t, 0x21)
+    end
+    @test String(take!(s.data)) == "small!" && used[].task === nothing
+    # an error of the destination's is raised as it is: while writing (the caller is stopped long before
+    # it has written everything), and when only the end of the part meets it
+    written = Ref(0)
+    @test_throws Base.IOError O._with_task(sink(2 * O._BUFFER_SIZE)) do t
+        used[] = t
+        return O._write_chunked(t) do io
+            for _ in 1:200
+                write(io, zeros(UInt8, O._BUFFER_SIZE ÷ 2))
+                written[] += 1
+            end
+            return nothing
+        end
+    end
+    @test written[] < 50
+    @test used[].task === nothing || istaskdone(used[].task)
+    @test_throws Base.IOError O._with_task(sink(O._BUFFER_SIZE, 0.05)) do t
+        return write(t, zeros(UInt8, O._BUFFER_SIZE + 1))
+    end
+    # the caller's own error, with the task running
+    @test_throws ErrorException O._with_task(sink(typemax(Int), 0.05)) do t
+        used[] = t
+        write(t, zeros(UInt8, 3 * O._BUFFER_SIZE))
+        return error("boom")
+    end
+    @test used[].task === nothing || istaskdone(used[].task)
+end
+
+@testset "a large write that fails leaves the file as it was" begin
+    dir = mktempdir()
+    p = writetable(joinpath(dir, "keep.ods"), (a=[1, 2],))
+    before = read(p)
+    # rows enough for several buffers, then a failure: streamed, and in a part made as it is written
+    @test_throws ErrorException streamods(p; overwrite=true) do s
+        sh = addsheet!(s, "S")
+        for i in 1:60_000
+            writerow!(sh, (i, "text $i", i / 3))
+        end
+        return error("boom")
+    end
+    @test_throws ErrorException write_package(
+        p, [PackagePart("content.xml", function (io)
+            for i in 1:500_000
+                print(io, "<a>", i, "</a>")
+            end
+            return error("boom")
+        end)]
+    )
+    @test read(p) == before && readdir(dir) == ["keep.ods"]
+    # and one that doesn't: every row, across the buffers' edges
+    streamods(p; overwrite=true) do s
+        sh = addsheet!(s, "S"; columns=["n", "t"])
+        foreach(i -> writerow!(sh, (i, "text $i")), 1:60_000)
+        return nothing
+    end
+    @test readtable(p, 1).data == [collect(1:60_000), ["text $i" for i in 1:60_000]]
+end

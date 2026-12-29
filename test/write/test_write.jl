@@ -680,7 +680,10 @@ end
     )
     size = position(io)
     writeods(tmp("warm.ods"), wide)
-    @test (@allocated writeods(tmp("big3.ods"), wide)) < size ÷ 4
+    # (the buffers of the task that compresses are a fixed cost, whatever the document's size)
+    buffers =
+        (OpenDocumentSpreadsheets._MAX_BUFFERS - 1) * OpenDocumentSpreadsheets._BUFFER_SIZE
+    @test (@allocated writeods(tmp("big3.ods"), wide)) < size ÷ 4 + buffers
 end
 
 @testset "LibreOffice opens what we write" begin
